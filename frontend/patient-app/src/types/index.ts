@@ -160,9 +160,32 @@ export interface PatientNotificationItem {
   message: string;
   time: string;
   type: 'URGENT' | 'APPOINTMENT' | 'RESULT' | 'ROUTE' | 'SYSTEM';
-  targetTab: 'profile' | 'packages' | 'advisor' | 'results' | 'appointments' | 'queues';
+  targetTab: 'profile' | 'packages' | 'advisor' | 'results' | 'appointments' | 'queues' | 'doctors';
   isRead: boolean;
   actionLabel?: string;
+}
+
+export type DayOfWeek = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY';
+
+export interface DoctorItem {
+  id: string;
+  fullName: string;
+  title: string;
+  age: number;
+  gender: 'Nam' | 'Nữ';
+  specialty: string;
+  specialtyCode: 'GASTRO' | 'CARDIO' | 'IMAGING' | 'ENDOCRINE' | 'GENERAL' | 'OCCUPATIONAL';
+  roomNumber: string;
+  facilityName: string;
+  facilityId: 'CS1' | 'CS2';
+  experienceYears: number;
+  previousWorkplace?: string;
+  strengths: string[];
+  scheduledDays: DayOfWeek[];
+  scheduledHours: string;
+  rating?: number;
+  consultationFee?: number;
+  avatarIcon?: string;
 }
 
 export interface ServiceResultDetail {

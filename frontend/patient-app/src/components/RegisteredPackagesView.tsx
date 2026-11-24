@@ -66,14 +66,6 @@ export const RegisteredPackagesView: React.FC<RegisteredPackagesViewProps> = ({
   // Hồ sơ bệnh nhân đang kích hoạt xem
   const activeProfile = sortedProfiles.find((p) => p.id === selectedProfileFilterId);
 
-  // Đếm số lượng gói khám tương ứng của từng hồ sơ
-  const getBookingsCountForProfile = (p: PatientProfile) => {
-    return registeredBookings.filter((b) => {
-      if (b.profileId) return b.profileId === p.id;
-      return b.contactName.trim().toLowerCase() === p.fullName.trim().toLowerCase();
-    }).length;
-  };
-
   // Danh sách các gói khám sau khi lọc theo hồ sơ đã chọn
   const displayedBookings = useMemo(() => {
     if (selectedProfileFilterId === 'ALL') {
@@ -188,13 +180,12 @@ export const RegisteredPackagesView: React.FC<RegisteredPackagesViewProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {sortedProfiles.map((p) => {
             const isSelected = p.id === selectedProfileFilterId;
-            const count = getBookingsCountForProfile(p);
 
             return (
               <div
                 key={p.id}
                 onClick={() => setSelectedProfileFilterId(p.id)}
-                className={`p-3.5 rounded-2xl border-2 transition-all cursor-pointer relative flex items-start gap-3 ${
+                className={`p-3.5 rounded-2xl border-2 transition-all cursor-pointer relative flex items-center gap-3 ${
                   isSelected
                     ? 'border-blue-600 bg-blue-50/70 shadow-md ring-2 ring-blue-500/20'
                     : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
@@ -227,22 +218,6 @@ export const RegisteredPackagesView: React.FC<RegisteredPackagesViewProps> = ({
                     <span>•</span>
                     <span>{p.gender === 'FEMALE' ? 'Nữ' : 'Nam'}</span>
                   </div>
-
-                  <div className="flex items-center justify-between pt-1 text-[11px]">
-                    <span className="font-bold">
-                      {count > 0 ? (
-                        <span className="text-blue-900">{count} gói đăng ký</span>
-                      ) : (
-                        <span className="text-slate-400 font-normal">Chưa có gói</span>
-                      )}
-                    </span>
-                    {isSelected && (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-black text-blue-700 bg-white px-2 py-0.5 rounded-full border border-blue-200 shadow-2xs">
-                        <CheckCircle2 className="w-3 h-3 text-blue-600" />
-                        Đang Xem
-                      </span>
-                    )}
-                  </div>
                 </div>
               </div>
             );
@@ -267,9 +242,6 @@ export const RegisteredPackagesView: React.FC<RegisteredPackagesViewProps> = ({
             <div className="flex-1 min-w-0">
               <div className="text-xs font-black text-slate-900">Tất Cả Thành Viên</div>
               <div className="text-[11px] text-slate-500 font-medium">Toàn bộ hồ sơ gia đình</div>
-              <div className="text-xs font-bold text-indigo-700 mt-0.5">
-                {registeredBookings.length} gói khám
-              </div>
             </div>
           </div>
         </div>
@@ -283,9 +255,6 @@ export const RegisteredPackagesView: React.FC<RegisteredPackagesViewProps> = ({
               {selectedProfileFilterId === 'ALL'
                 ? 'Tất Cả Các Gói Khám Đã Đăng Ký'
                 : `Danh Sách Gói Khám Của: ${activeProfile?.fullName} (${activeProfile?.relationshipLabel || 'Bản thân'})`}
-            </span>
-            <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">
-              {displayedBookings.length} gói
             </span>
           </h3>
           <p className="text-xs text-slate-500 mt-0.5">

@@ -12,12 +12,13 @@ import {
   Building2,
   FileText,
   ShieldCheck,
-  Info
+  Info,
+  Plus
 } from 'lucide-react';
 import { DoctorFollowUpAppointment } from '../types';
 
-// Danh sách lịch hẹn tái khám mẫu do Bác sĩ chỉ định
-const mockFollowUpAppointments: DoctorFollowUpAppointment[] = [
+// Danh sách lịch hẹn tái khám mặc định do Bác sĩ chỉ định (1 UPCOMING, 1 COMPLETED)
+export const defaultFollowUpAppointments: DoctorFollowUpAppointment[] = [
   {
     id: 'apt-001',
     appointmentCode: 'TH-20261125-0101',
@@ -68,14 +69,35 @@ const mockFollowUpAppointments: DoctorFollowUpAppointment[] = [
   }
 ];
 
-export const FollowUpAppointmentsView: React.FC = () => {
-  const [selectedAppointment, setSelectedAppointment] = useState<DoctorFollowUpAppointment>(
-    mockFollowUpAppointments[0]
+export interface FollowUpAppointmentsViewProps {
+  appointments?: DoctorFollowUpAppointment[];
+  onCompleteAppointment?: (appointmentId: string) => void;
+  onAddAppointment?: () => void;
+  onReopenAppointment?: (appointmentId: string) => void;
+}
+
+export const FollowUpAppointmentsView: React.FC<FollowUpAppointmentsViewProps> = ({
+  appointments = defaultFollowUpAppointments,
+  onCompleteAppointment,
+  onAddAppointment,
+  onReopenAppointment
+}) => {
+  const upcomingAppointments = appointments.filter((a) => a.status === 'UPCOMING');
+  const pastAppointments = appointments.filter((a) => a.status === 'COMPLETED');
+
+  // ID của lịch hẹn đang được chọn xem chi tiết
+  const [selectedId, setSelectedId] = useState<string>(
+    upcomingAppointments[0]?.id || pastAppointments[0]?.id || appointments[0]?.id || 'apt-001'
   );
   const [showQrModal, setShowQrModal] = useState(false);
 
-  const upcomingAppointments = mockFollowUpAppointments.filter((a) => a.status === 'UPCOMING');
-  const pastAppointments = mockFollowUpAppointments.filter((a) => a.status === 'COMPLETED');
+  // Lịch hẹn hiện tại tương ứng với ID đã chọn, hoặc fallback sang lịch hẹn sắp tới đầu tiên
+  const selectedAppointment =
+    appointments.find((a) => a.id === selectedId) ||
+    upcomingAppointments[0] ||
+    pastAppointments[0] ||
+    appointments[0] ||
+    defaultFollowUpAppointments[0];
 
   return (
     <div className="space-y-6">
@@ -94,10 +116,20 @@ export const FollowUpAppointmentsView: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-bold px-3 py-1.5 bg-blue-600 text-white rounded-xl shadow-sm">
             {upcomingAppointments.length} Lịch Hẹn Sắp Tới
           </span>
+          {onAddAppointment && (
+            <button
+              onClick={onAddAppointment}
+              className="px-3.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95"
+              title="Mô phỏng Bác sĩ kê thêm 1 lịch tái khám mới (tăng số lịch hẹn)"
+            >
+              <Plus className="w-3.5 h-3.5 text-indigo-600" />
+              <span>+ Kê Thêm Lịch Hẹn</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -114,6 +146,26 @@ export const FollowUpAppointmentsView: React.FC = () => {
           </span>
         </p>
       </div>
+
+      {/* Tab chọn nhanh nếu có nhiều hơn 1 lịch hẹn sắp tới */}
+      {upcomingAppointments.length > 1 && (
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          <span className="text-xs font-bold text-slate-500 shrink-0">Lịch sắp tới:</span>
+          {upcomingAppointments.map((apt, idx) => (
+            <button
+              key={apt.id}
+              onClick={() => setSelectedId(apt.id)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
+                selectedAppointment.id === apt.id
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              Lịch #{idx + 1}: {apt.appointmentDate} ({apt.doctorName})
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* 3. Lịch Hẹn Tái Khám Sắp Tới Nổi Bật */}
       {upcomingAppointments.length > 0 ? (
@@ -215,14 +267,25 @@ export const FollowUpAppointmentsView: React.FC = () => {
               </div>
             </div>
 
-            {/* Nút In Phiếu Hẹn */}
+            {/* Nút Hành Động: Đã Khám Xong, Mã QR & In Phiếu Hẹn */}
             <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
               <div className="text-xs text-slate-500 flex items-center gap-1.5">
                 <Building2 className="w-3.5 h-3.5 text-slate-400" />
                 <span>Đến quầy tiếp nhận trước 15 phút để lấy số thứ tự ưu tiên</span>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {onCompleteAppointment && selectedAppointment.status === 'UPCOMING' && (
+                  <button
+                    onClick={() => onCompleteAppointment(selectedAppointment.id)}
+                    className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
+                    title="Xác nhận đã khám xong lịch hẹn này (số lượng hẹn sắp tới sẽ giảm đi)"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>Xác Nhận Đã Khám (Hoàn Tất)</span>
+                  </button>
+                )}
+
                 <button
                   onClick={() => setShowQrModal(true)}
                   className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 cursor-pointer"
@@ -243,12 +306,23 @@ export const FollowUpAppointmentsView: React.FC = () => {
           </div>
         </div>
       ) : (
-        <div className="p-8 text-center bg-white rounded-3xl border border-slate-200 space-y-2">
-          <Clock className="w-8 h-8 text-slate-400 mx-auto" />
-          <h3 className="text-sm font-bold text-slate-800">Không có lịch hẹn tái khám nào đang chờ</h3>
+        <div className="p-8 text-center bg-white rounded-3xl border border-slate-200 space-y-3">
+          <Clock className="w-10 h-10 text-slate-400 mx-auto" />
+          <h3 className="text-base font-bold text-slate-800">Không có lịch hẹn tái khám nào đang chờ</h3>
           <p className="text-xs text-slate-500 max-w-md mx-auto">
-            Khi kết thúc đợt khám, nếu cần theo dõi thêm, Bác sĩ điều trị sẽ trực tiếp tạo lịch hẹn và hệ thống sẽ hiển thị tại đây.
+            Bạn đã hoàn tất tất cả các lịch hẹn tái khám hoặc chưa có chỉ định mới từ bác sĩ.
           </p>
+          {onAddAppointment && (
+            <div className="pt-2">
+              <button
+                onClick={onAddAppointment}
+                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>+ Bác Sĩ Kê Thêm Lịch Tái Khám Mới</span>
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -263,7 +337,7 @@ export const FollowUpAppointmentsView: React.FC = () => {
             {pastAppointments.map((past) => (
               <div
                 key={past.id}
-                onClick={() => setSelectedAppointment(past)}
+                onClick={() => setSelectedId(past.id)}
                 className={`p-4 bg-white rounded-2xl border transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs ${
                   selectedAppointment.id === past.id ? 'border-blue-400 ring-1 ring-blue-300' : 'border-slate-200 hover:border-slate-300'
                 }`}
@@ -289,6 +363,18 @@ export const FollowUpAppointmentsView: React.FC = () => {
                   <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200 shrink-0">
                     ✓ Đã hoàn tất
                   </span>
+                  {onReopenAppointment && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onReopenAppointment(past.id);
+                      }}
+                      className="text-[10px] font-bold text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2 py-1 rounded-lg transition-all cursor-pointer"
+                      title="Đặt lại thành chưa khám (tăng số lịch hẹn)"
+                    >
+                      Khôi phục chưa khám
+                    </button>
+                  )}
                 </div>
               </div>
             ))}

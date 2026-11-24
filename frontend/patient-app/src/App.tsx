@@ -16,7 +16,8 @@ import {
   BellRing,
   CheckCheck,
   AlertTriangle,
-  FileCheck2
+  FileCheck2,
+  Stethoscope
 } from 'lucide-react';
 import { PackageAdvisor } from './pages/PackageAdvisor';
 import { QueueBoard } from './pages/QueueBoard';
@@ -25,14 +26,16 @@ import { RouteDecisionModal } from './components/RouteDecisionModal';
 import { RegisteredPackagesView } from './components/RegisteredPackagesView';
 import { PatientProfileView } from './components/PatientProfileView';
 import { MedicalResultsView } from './components/MedicalResultsView';
-import { FollowUpAppointmentsView } from './components/FollowUpAppointmentsView';
+import { FollowUpAppointmentsView, defaultFollowUpAppointments } from './components/FollowUpAppointmentsView';
+import { DoctorsListView } from './components/DoctorsListView';
 import { buildRouteForBooking } from './utils/routeGenerator';
 import {
   PatientUser,
   Route,
   BookingAppointment,
   PatientProfile,
-  PatientNotificationItem
+  PatientNotificationItem,
+  DoctorFollowUpAppointment
 } from './types';
 import { defaultPatientProfilesList } from './utils/mockImagingData';
 
@@ -196,8 +199,8 @@ export const App: React.FC = () => {
   // Hồ sơ mặc định hiện tại
   const patientProfile = patientProfiles.find((p) => p.isDefault) || patientProfiles[0] || defaultPatientProfilesList[0];
 
-  // Tab đang hoạt động: 'profile' (Hồ Sơ Cá Nhân), 'packages' (Các Gói Khám Đã Đăng Ký), 'advisor' (Đăng Ký Gói Khám), 'results' (Kết Quả Khám), 'appointments' (Hẹn Tái Khám), 'queues' (Bảng Chờ Viện)
-  const [activeTab, setActiveTab] = useState<'profile' | 'packages' | 'advisor' | 'results' | 'appointments' | 'queues'>('packages');
+  // Tab đang hoạt động: 'profile' (Hồ Sơ Cá Nhân), 'packages' (Các Gói Khám Đã Đăng Ký), 'advisor' (Đăng Ký Gói Khám), 'doctors' (Danh Sách Bác Sĩ), 'results' (Kết Quả Khám), 'appointments' (Hẹn Tái Khám), 'queues' (Bảng Chờ Viện)
+  const [activeTab, setActiveTab] = useState<'profile' | 'packages' | 'advisor' | 'doctors' | 'results' | 'appointments' | 'queues'>('packages');
 
   // Danh sách các gói khám / dịch vụ lẻ đã đăng ký thành công
   // Khởi tạo sẵn các gói mẫu đồng bộ với các hồ sơ trong tài khoản (Bản thân, Ba, Mẹ)
@@ -253,6 +256,84 @@ export const App: React.FC = () => {
 
   const [isNotifDropdownOpen, setIsNotifDropdownOpen] = useState<boolean>(false);
   const notifDropdownRef = useRef<HTMLDivElement>(null);
+
+  // Danh sách các lịch hẹn tái khám của bệnh nhân (đồng bộ và lưu trữ cục bộ)
+  const [followUpAppointments, setFollowUpAppointments] = useState<DoctorFollowUpAppointment[]>(() => {
+    try {
+      const saved = localStorage.getItem('smart_opd_patient_followups');
+      if (saved) return JSON.parse(saved);
+    } catch {
+      // ignore
+    }
+    return defaultFollowUpAppointments;
+  });
+
+  // Đếm số lượng lịch hẹn tái khám sắp tới (status: 'UPCOMING')
+  const upcomingFollowUpCount = followUpAppointments.filter((a) => a.status === 'UPCOMING').length;
+
+  // Xử lý khi bệnh nhân hoặc nhân viên ghi nhận đã hoàn thành khám tái khám
+  const handleCompleteAppointment = (appointmentId: string) => {
+    const updated = followUpAppointments.map((apt) =>
+      apt.id === appointmentId ? { ...apt, status: 'COMPLETED' as const } : apt
+    );
+    setFollowUpAppointments(updated);
+    try {
+      localStorage.setItem('smart_opd_patient_followups', JSON.stringify(updated));
+    } catch {
+      // ignore
+    }
+    showToast('Đã ghi nhận khám xong lượt tái khám. Số lượng lịch hẹn sắp tới giảm đi 1.', 'Đã Hoàn Tất Khám');
+  };
+
+  // Xử lý mô phỏng khi Bác sĩ kê thêm 1 lịch tái khám mới
+  const handleAddAppointment = () => {
+    const newApt: DoctorFollowUpAppointment = {
+      id: `apt-${Date.now()}`,
+      appointmentCode: `TH-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(100 + Math.random() * 900)}`,
+      appointmentDate: '28/11/2026',
+      appointmentTime: '09:15',
+      dayOfWeek: 'Thứ Năm',
+      doctorName: 'BSCKI. Lê Thanh Hải',
+      doctorTitle: 'Bác sĩ chuyên khoa Tim Mạch & Lồng Ngực',
+      department: 'Khoa Nội Tim Mạch & Thăm Dò Chức Năng',
+      roomNumber: 'Phòng 205 - Tầng 2',
+      facilityName: 'Bệnh viện Đa Khoa Smart OPD (Cơ sở 1)',
+      facilityAddress: 'Số 215 Hồng Bàng, Phường 11, Quận 5, TP. Hồ Chí Minh',
+      purpose: 'Tái khám theo dõi huyết áp & đo điện tim gắng sức sau đợt điều trị mới.',
+      originalExamDate: '20/11/2026',
+      originalRecordCode: 'HSBA-20261120-09',
+      preparationInstructions: [
+        'Nghỉ ngơi yên tĩnh 15 phút trước khi vào phòng khám.',
+        'Mang theo hồ sơ đơn thuốc trước đó và kết quả đo huyết áp tại nhà.'
+      ],
+      status: 'UPCOMING',
+      isDoctorAssignedOnly: true,
+      notes: 'Bác sĩ chỉ định thêm lịch tái khám mới.'
+    };
+
+    const updated = [newApt, ...followUpAppointments];
+    setFollowUpAppointments(updated);
+    try {
+      localStorage.setItem('smart_opd_patient_followups', JSON.stringify(updated));
+    } catch {
+      // ignore
+    }
+    showToast('Bác sĩ đã chỉ định thêm 1 lịch hẹn tái khám mới. Số lượng lịch hẹn tăng thêm 1.', 'Kê Thêm Lịch Hẹn');
+  };
+
+  // Xử lý khi muốn hoàn tác / khôi phục một lịch hẹn đã hoàn thành về trạng thái UPCOMING
+  const handleReopenAppointment = (appointmentId: string) => {
+    const updated = followUpAppointments.map((apt) =>
+      apt.id === appointmentId ? { ...apt, status: 'UPCOMING' as const } : apt
+    );
+    setFollowUpAppointments(updated);
+    try {
+      localStorage.setItem('smart_opd_patient_followups', JSON.stringify(updated));
+    } catch {
+      // ignore
+    }
+    showToast('Đã khôi phục lịch hẹn về trạng thái Chưa Khám. Số lượng lịch hẹn tăng thêm 1.', 'Khôi Phục Lịch Hẹn');
+  };
 
   // Đếm số lượng thông báo chưa đọc
   const unreadNotifCount = notifications.filter((n) => !n.isRead).length;
@@ -546,14 +627,19 @@ export const App: React.FC = () => {
       id: 'packages' as const,
       name: 'Các Gói Khám Đã Đăng Ký',
       desc: 'Danh sách gói & xem lộ trình',
-      icon: Layers,
-      badge: registeredBookings.length > 0 ? `${registeredBookings.length} gói` : undefined
+      icon: Layers
     },
     {
       id: 'advisor' as const,
       name: 'Đăng Ký Gói Khám',
       desc: 'Khám cá nhân & doanh nghiệp',
       icon: Sparkles
+    },
+    {
+      id: 'doctors' as const,
+      name: 'Danh Sách Bác Sĩ',
+      desc: 'Bác sĩ tiêu biểu theo ngày',
+      icon: Stethoscope
     },
     {
       id: 'results' as const,
@@ -566,7 +652,7 @@ export const App: React.FC = () => {
       name: 'Hẹn Tái Khám',
       desc: 'Lịch hẹn do bác sĩ chỉ định',
       icon: CalendarClock,
-      badge: '1 lịch'
+      count: upcomingFollowUpCount
     },
     {
       id: 'queues' as const,
@@ -800,14 +886,17 @@ export const App: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5">
-                    {item.badge && (
+                  <div className="flex items-center gap-2">
+                    {item.count !== undefined && item.count > 0 && (
                       <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                          isActive ? 'bg-white text-blue-700' : 'bg-blue-100 text-blue-700'
+                        className={`min-w-[20px] h-5 px-1.5 text-[11px] font-black rounded-full flex items-center justify-center shrink-0 transition-all ${
+                          isActive
+                            ? 'bg-white text-blue-700 shadow-xs'
+                            : 'bg-rose-500 text-white shadow-sm shadow-rose-500/30'
                         }`}
+                        title={`${item.count} lịch hẹn tái khám chưa khám`}
                       >
-                        {item.badge}
+                        {item.count}
                       </span>
                     )}
                     <ChevronRight className={`w-4 h-4 ${isActive ? 'text-white' : 'text-slate-300'}`} />
@@ -884,6 +973,15 @@ export const App: React.FC = () => {
             />
           )}
 
+          {activeTab === 'doctors' && (
+            <DoctorsListView
+              onBookDoctor={(doc) => {
+                setActiveTab('advisor');
+                showToast(`Đã chọn bác sĩ khám: ${doc.fullName} (${doc.specialty})`, 'Đặt Khám Bác Sĩ');
+              }}
+            />
+          )}
+
           {activeTab === 'results' && (
             <MedicalResultsView
               profiles={patientProfiles}
@@ -893,7 +991,14 @@ export const App: React.FC = () => {
             />
           )}
 
-          {activeTab === 'appointments' && <FollowUpAppointmentsView />}
+          {activeTab === 'appointments' && (
+            <FollowUpAppointmentsView
+              appointments={followUpAppointments}
+              onCompleteAppointment={handleCompleteAppointment}
+              onAddAppointment={handleAddAppointment}
+              onReopenAppointment={handleReopenAppointment}
+            />
+          )}
 
           {activeTab === 'queues' && <QueueBoard />}
         </main>
