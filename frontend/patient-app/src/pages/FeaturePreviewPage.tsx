@@ -3,7 +3,6 @@ import { vi } from '../i18n/vi';
 import type { PreviewFeature } from '../types/navigation';
 
 const previewCopy: Record<PreviewFeature, { title: string; description: string }> = {
-  healthRecord: { title: vi.menuHealthRecord, description: vi.previewHealthRecord },
   results: { title: vi.menuResults, description: vi.previewResults },
 };
 

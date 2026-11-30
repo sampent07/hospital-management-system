@@ -18,7 +18,9 @@ class Visit(Base):
     appointment_id = Column(String(36), ForeignKey("appointments.id"), nullable=True, unique=True)
     package_id = Column(String(36), ForeignKey("packages.id"), nullable=True)
     company_registration_id = Column(String(36), ForeignKey("company_package_registrations.id"), nullable=True)
-    visit_type = Column(String(30), nullable=False, default="PACKAGE")  # PACKAGE, SYMPTOM_ORDER
+    visit_type = Column(String(30), nullable=False, default="PACKAGE")  # OUTPATIENT, INPATIENT, HEALTH_CHECKUP, PACKAGE, SYMPTOM_ORDER
+    department_name = Column(String(100), nullable=True)  # Khoa phòng phụ trách / điều trị
+    admission_days = Column(Integer, nullable=True, default=0)  # Số ngày nằm viện (nếu nội trú)
     reception_channel = Column(String(30), nullable=False, default="COUNTER")  # KIOSK, COUNTER, APP
     is_priority = Column(Boolean, nullable=False, default=False)  # Bệnh nhân ưu tiên
     queue_number = Column(Integer, nullable=False)

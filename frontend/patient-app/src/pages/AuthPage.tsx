@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Activity, ArrowLeft, LoaderCircle } from 'lucide-react';
+import { Activity, ArrowLeft, Building2, CheckCircle2, LoaderCircle, ShieldAlert, User } from 'lucide-react';
 import type { AuthSession, DemoRegistration } from '../types/api';
 import { ApiError, patientApi } from '../services/api';
 import { vi } from '../i18n/vi';
@@ -11,12 +11,15 @@ interface AuthPageProps {
 }
 
 type Mode = 'login' | 'register' | 'verify';
+type RegisterType = 'patient' | 'enterprise';
 
 export function AuthPage({ onAuthenticated, facilityTimezone }: AuthPageProps) {
   const [mode, setMode] = useState<Mode>('login');
+  const [registerType, setRegisterType] = useState<RegisterType>('patient');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [registration, setRegistration] = useState<DemoRegistration | null>(null);
+  const [companySuccess, setCompanySuccess] = useState<{ company_name: string; username: string } | null>(null);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
@@ -27,7 +30,6 @@ export function AuthPage({ onAuthenticated, facilityTimezone }: AuthPageProps) {
     setError(null);
     try {
       const session = await patientApi.login(username, password);
-      if (session.role !== 'PATIENT') throw new Error('Tài khoản này không thuộc cổng bệnh nhân.');
       onAuthenticated(session);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : vi.networkIssue);
@@ -42,24 +44,41 @@ export function AuthPage({ onAuthenticated, facilityTimezone }: AuthPageProps) {
     setBusy(true);
     setError(null);
     try {
-      const values: Record<string, string> = {
-        username: String(form.get('username') ?? ''),
-        password: String(form.get('password') ?? ''),
-        full_name: String(form.get('full_name') ?? ''),
-        date_of_birth: String(form.get('date_of_birth') ?? ''),
-        gender: String(form.get('gender') ?? 'OTHER'),
-        marital_status: String(form.get('marital_status') ?? 'SINGLE'),
-        phone_number: String(form.get('phone_number') ?? ''),
-        address: String(form.get('address') ?? ''),
-      };
-      const email = String(form.get('email') ?? '').trim();
-      if (email) values.email = email;
-      const response = await patientApi.register(values);
-      setRegistration(response);
-      setUsername(response.username);
-      setPassword('');
-      setCode(response.demo_verification_code);
-      setMode('verify');
+      if (registerType === 'enterprise') {
+        const compValues: Record<string, string> = {
+          username: String(form.get('username') ?? '').trim(),
+          password: String(form.get('password') ?? '').trim(),
+          full_name: String(form.get('full_name') ?? '').trim(),
+          phone_number: String(form.get('phone_number') ?? '').trim(),
+          company_name: String(form.get('company_name') ?? '').trim(),
+          tax_code: String(form.get('tax_code') ?? '').trim(),
+          company_address: String(form.get('company_address') ?? '').trim(),
+        };
+        const email = String(form.get('email') ?? '').trim();
+        if (email) compValues.email = email;
+
+        const res = await patientApi.registerCompany(compValues);
+        setCompanySuccess({ company_name: res.company_name, username: res.username });
+      } else {
+        const values: Record<string, string> = {
+          username: String(form.get('username') ?? ''),
+          password: String(form.get('password') ?? ''),
+          full_name: String(form.get('full_name') ?? ''),
+          date_of_birth: String(form.get('date_of_birth') ?? ''),
+          gender: String(form.get('gender') ?? 'OTHER'),
+          marital_status: String(form.get('marital_status') ?? 'SINGLE'),
+          phone_number: String(form.get('phone_number') ?? ''),
+          address: String(form.get('address') ?? ''),
+        };
+        const email = String(form.get('email') ?? '').trim();
+        if (email) values.email = email;
+        const response = await patientApi.register(values);
+        setRegistration(response);
+        setUsername(response.username);
+        setPassword('');
+        setCode(response.demo_verification_code);
+        setMode('verify');
+      }
     } catch (reason) {
       setError(reason instanceof ApiError ? reason.message : reason instanceof Error ? reason.message : vi.networkIssue);
     } finally {

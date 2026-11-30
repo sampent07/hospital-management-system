@@ -1,10 +1,14 @@
 from fastapi import APIRouter, Depends
+from typing import List
 from sqlalchemy.orm import Session
 from app.core.database import get_db
-from app.core.permissions import get_current_user_payload
+from app.core.permissions import get_current_user_payload, require_permission
 from app.services.auth_service import AuthService
 from app.schemas.auth import LoginRequest, TokenResponse, RegisterStaffRequest, AccountResponse
-from app.schemas.patient import PatientRegistrationRequest, PatientRegistrationResponse, PatientVerificationRequest
+from app.schemas.patient import (
+    PatientRegistrationRequest, PatientRegistrationResponse, PatientVerificationRequest,
+    CompanyRegistrationRequest, CompanyRegistrationResponse,
+)
 from app.services.patient_service import PatientService
 from app.repositories.account_repository import AccountRepository
 
@@ -46,3 +50,38 @@ def get_current_user(
     repo = AccountRepository(db)
     user = repo.get_by_id(payload.get("sub"))
     return user
+
+
+@router.post("/register-company", response_model=CompanyRegistrationResponse, summary="Đăng ký tài khoản Doanh nghiệp")
+def register_company(req: CompanyRegistrationRequest, db: Session = Depends(get_db)):
+    """Tạo tài khoản quản trị Doanh nghiệp — cần Admin duyệt trước khi sử dụng."""
+    return PatientService(db).register_company(req)
+
+
+@router.get("/pending-companies", summary="Danh sách doanh nghiệp chờ duyệt")
+def list_pending_companies(
+    payload: dict = Depends(require_permission("admin:manage")),
+    db: Session = Depends(get_db),
+):
+    """Admin xem danh sách tài khoản doanh nghiệp chờ duyệt."""
+    return PatientService(db).list_pending_company_registrations()
+
+
+@router.post("/pending-companies/{account_id}/approve", summary="Duyệt đăng ký doanh nghiệp")
+def approve_company(
+    account_id: str,
+    payload: dict = Depends(require_permission("admin:manage")),
+    db: Session = Depends(get_db),
+):
+    """Admin duyệt tài khoản doanh nghiệp."""
+    return PatientService(db).approve_company_registration(payload["sub"], account_id)
+
+
+@router.post("/pending-companies/{account_id}/reject", summary="Từ chối đăng ký doanh nghiệp")
+def reject_company(
+    account_id: str,
+    payload: dict = Depends(require_permission("admin:manage")),
+    db: Session = Depends(get_db),
+):
+    """Admin từ chối đăng ký doanh nghiệp."""
+    return PatientService(db).reject_company_registration(payload["sub"], account_id)

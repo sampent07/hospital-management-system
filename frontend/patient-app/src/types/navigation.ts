@@ -1,17 +1,23 @@
 export type PatientPage =
   | 'home'
+  | 'batches'
+  | 'members'
+  | 'summaries'
+  | 'profile'
+  | 'packages'
+  | 'notifications'
   | 'booking'
   | 'bookingHistory'
   | 'features'
-  | 'packages'
   | 'appointments'
   | 'journey'
   | 'queues'
-  | 'profile'
-  | 'notifications'
   | 'guide'
   | 'hospitalFees'
   | 'invoices'
+  | 'healthRecordHub'
+  | 'labResultsShortcut'
+  | 'manageProfiles'
   | 'featurePreview';
 
-export type PreviewFeature = 'healthRecord' | 'results';
+export type PreviewFeature = 'results';

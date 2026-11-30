@@ -28,6 +28,7 @@ import { ErrorState, LoadingState } from '../components/PageState';
 interface FeaturesPageProps {
   onNavigate: (page: PatientPage) => void;
   onPreview: (feature: PreviewFeature) => void;
+  onRegisterBack?: (handler: (() => boolean) | null) => void;
 }
 
 type FeatureTab = 'doctors' | 'contact';
@@ -43,7 +44,7 @@ const DAYS_OF_WEEK_OPTIONS = [
   { value: '7', label: 'Thứ Bảy (Sáng)' },
 ];
 
-export function FeaturesPage({ onNavigate }: FeaturesPageProps) {
+export function FeaturesPage({ onNavigate, onRegisterBack }: FeaturesPageProps) {
   const [activeTab, setActiveTab] = useState<FeatureTab>('doctors');
 
   // Doctor Directory state
@@ -59,6 +60,21 @@ export function FeaturesPage({ onNavigate }: FeaturesPageProps) {
 
   // Doctor Detail modal
   const [selectedDoctorId, setSelectedDoctorId] = useState<string | null>(null);
+
+  // Đăng ký bộ xử lý nút Back:
+  // Nếu đang mở modal chi tiết bác sĩ -> bấm Back sẽ đóng modal trước
+  useEffect(() => {
+    if (!onRegisterBack) return;
+    if (selectedDoctorId) {
+      onRegisterBack(() => {
+        setSelectedDoctorId(null);
+        return true;
+      });
+    } else {
+      onRegisterBack(null);
+    }
+    return () => onRegisterBack(null);
+  }, [selectedDoctorId, onRegisterBack]);
   const [doctorDetail, setDoctorDetail] = useState<DoctorDetail | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [detailTab, setDoctorDetailTab] = useState<DoctorDetailTab>('schedules');

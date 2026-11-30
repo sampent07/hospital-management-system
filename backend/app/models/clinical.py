@@ -1,5 +1,5 @@
 import uuid
-from sqlalchemy import Column, String, Integer, Text, Boolean, DateTime, ForeignKey
+from sqlalchemy import Column, String, Integer, Text, Boolean, DateTime, ForeignKey, Numeric
 from sqlalchemy.orm import relationship
 from app.core.database import Base, get_utc_now
 
@@ -16,8 +16,17 @@ class ExamResult(Base):
     visit_progress_id = Column(String(36), ForeignKey("visit_progress.id"), nullable=False)
     result_content = Column(Text, nullable=False)
     attachment_url = Column(String(255), nullable=True)
+    test_value = Column(String(50), nullable=True)  # Chỉ số xét nghiệm (e.g. 5.2, 135)
+    reference_range = Column(String(50), nullable=True)  # Khoảng tham chiếu chuẩn (e.g. 4.0 - 6.2)
+    unit = Column(String(20), nullable=True)  # Đơn vị đo (e.g. mmol/L, g/L)
+    is_abnormal = Column(Boolean, nullable=False, default=False)  # Cờ bất thường
+    modality = Column(String(20), nullable=True)  # Loại chẩn đoán hình ảnh: XR, US, CT, MR
+    body_part = Column(String(100), nullable=True)  # Vị trí chụp: Ngực thẳng, Ổ bụng tổng quát...
+    image_urls = Column(Text, nullable=True)  # Danh sách URL ảnh DICOM/JPEG (cách nhau bởi dấu phẩy hoặc JSON)
     recorded_by_id = Column(String(36), ForeignKey("accounts.id"), nullable=False)
     recorded_at = Column(DateTime(timezone=True), default=get_utc_now, nullable=False)
+
+    visit_progress = relationship("VisitProgress")
 
 
 class Diagnosis(Base):
@@ -82,7 +91,29 @@ class Conclusion(Base):
     doctor_id = Column(String(36), ForeignKey("doctors.id"), nullable=False)
     conclusion_text = Column(Text, nullable=False)
     doctor_recommendation = Column(Text, nullable=True)
+    health_rating = Column(String(20), nullable=True)  # Xếp loại sức khỏe: LOAI_1, LOAI_2, LOAI_3, LOAI_4, LOAI_5
+    certificate_type = Column(String(50), nullable=True)  # GIAY_NGHI_VIEC_BHXH, GIAY_RA_VIEN, CHUNG_NHAN_SUC_KHOE
     concluded_at = Column(DateTime(timezone=True), default=get_utc_now, nullable=False)
+
+
+class Invoice(Base):
+    """Hóa đơn / Biên lai viện phí (HOADON trong ERD)."""
+    __tablename__ = "invoices"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    invoice_code = Column(String(50), unique=True, nullable=False, index=True)
+    visit_id = Column(String(36), ForeignKey("visits.id"), nullable=True)
+    patient_id = Column(String(36), ForeignKey("patients.id"), nullable=False)
+    payer_name = Column(String(100), nullable=False)
+    payer_phone = Column(String(20), nullable=True)
+    total_amount = Column(Numeric(12, 2), nullable=False, default=0)
+    payment_status = Column(String(20), nullable=False, default="PAID")  # PAID, UNPAID, REFUNDED
+    payment_method = Column(String(30), nullable=True, default="CASH")  # CASH, TRANSFER, VNPAY, DEMO
+    issued_at = Column(DateTime(timezone=True), default=get_utc_now, nullable=False)
+    description = Column(Text, nullable=True)
+
+    visit = relationship("Visit")
+    patient = relationship("Patient")
 
 
 class Notification(Base):

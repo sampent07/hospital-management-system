@@ -68,6 +68,17 @@ button { -webkit-tap-highlight-color: transparent; }
   .primary-button { display: flex; min-height: 3rem; align-items: center; justify-content: center; gap: .5rem; border: 0; border-radius: .95rem; background: #175ed8; padding: .75rem 1rem; color: white; font-size: .88rem; font-weight: 750; box-shadow: 0 8px 16px rgb(23 94 216 / 18%); }
   .primary-button:disabled { opacity: .55; box-shadow: none; }
   .secondary-button { display: flex; min-height: 2.8rem; align-items: center; justify-content: center; gap: .5rem; border: 1px solid #cbdcf6; border-radius: .9rem; background: #fff; padding: .7rem .9rem; color: #1a5dc3; font-size: .84rem; font-weight: 700; }
+
+  /* Ẩn hoàn toàn thanh cuộn khi cuộn ngang trên mọi trình duyệt và thiết bị */
+  .no-scrollbar::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none !important;
+    scrollbar-width: none !important;
+  }
 }
 
 @media (min-width: 380px) {

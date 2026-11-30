@@ -14,11 +14,14 @@ from app.models.customer import (
     Patient,
     Company,
     CompanyPackageRegistration,
+    CompanyExamBatch,
+    CompanyBatchPatient,
     DoctorSchedule,
     Appointment,
     PatientVerification,
     PatientPackageRegistration,
     MedicalRecord,
+    HealthSummary,
 )
 from app.models.visit import Visit, VisitProgress
 from app.models.route import Route, RouteStep, RouteDecision
@@ -30,6 +33,7 @@ from app.models.clinical import (
     PrescriptionItem,
     Conclusion,
     Notification,
+    Invoice,
 )
 
 __all__ = [
@@ -51,11 +55,14 @@ __all__ = [
     "Patient",
     "Company",
     "CompanyPackageRegistration",
+    "CompanyExamBatch",
+    "CompanyBatchPatient",
     "DoctorSchedule",
     "Appointment",
     "PatientVerification",
     "PatientPackageRegistration",
     "MedicalRecord",
+    "HealthSummary",
     "Visit",
     "VisitProgress",
     "Route",
@@ -68,4 +75,5 @@ __all__ = [
     "PrescriptionItem",
     "Conclusion",
     "Notification",
+    "Invoice",
 ]

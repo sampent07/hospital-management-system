@@ -202,7 +202,45 @@
       "phone_number": "0900000001",
       "email": "minh.an@example.com",
       "address": "Khu vực Quận 1, TP.HCM",
-      "id_card_number": "DEMO-ID-000001"
+      "id_card_number": "DEMO-ID-000001",
+      "is_account_owner": true,
+      "patient_code": "BN-8BC95B01725B"
+    },
+    {
+      "id": "pat-grandpa-01",
+      "account_id": "acc-04-patient",
+      "full_name": "Nguyễn Văn Hùng",
+      "date_of_birth": "1950-03-12",
+      "gender": "MALE",
+      "phone_number": "0987111222",
+      "address": "215 Hồng Bàng, P.11, Q.5, TP.HCM",
+      "id_card_number": "079050012345",
+      "is_account_owner": false,
+      "patient_code": "BN-ONGHUNG"
+    },
+    {
+      "id": "pat-grandma-01",
+      "account_id": "acc-04-patient",
+      "full_name": "Lê Thị Mai",
+      "date_of_birth": "1955-08-20",
+      "gender": "FEMALE",
+      "phone_number": "0987333444",
+      "address": "215 Hồng Bàng, P.11, Q.5, TP.HCM",
+      "id_card_number": "079055012346",
+      "is_account_owner": false,
+      "patient_code": "BN-BAMAI"
+    },
+    {
+      "id": "pat-relative-khanh-01",
+      "account_id": "acc-04-patient",
+      "full_name": "Tô Quốc Khánh",
+      "date_of_birth": "2005-12-17",
+      "gender": "MALE",
+      "phone_number": "0853953386",
+      "address": "Hồ Chí Minh",
+      "id_card_number": "090909000090",
+      "is_account_owner": false,
+      "patient_code": "BN-RELATIVE-01"
     }
   ],
   "patient_package_registrations": [

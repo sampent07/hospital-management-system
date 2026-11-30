@@ -1,5 +1,6 @@
-from typing import List
-from fastapi import APIRouter, Depends
+from datetime import date
+from typing import List, Optional
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.permissions import require_permission
@@ -8,6 +9,9 @@ from app.schemas.patient import (
     AppointmentCreateRequest,
     AppointmentResponse,
     CheckInRequest,
+    HealthRecordTabResponse,
+    ImagingPacsItemResponse,
+    LabResultItemResponse,
     LinkPatientByCodeRequest,
     PackageRegistrationCreate,
     PackageRegistrationResponse,
@@ -16,6 +20,25 @@ from app.schemas.patient import (
     PatientProfileCreate,
     PatientProfileResponse,
     PatientProfileUpdate,
+    CompanySummaryResponse,
+    CompanyProfileUpdateRequest,
+    CompanyJoinRequest,
+    CompanyConsentUpdateRequest,
+    CompanyMemberListItem,
+    CompanyMemberProxyCreateRequest,
+    HealthSummaryResponse,
+    HealthSummaryCreateRequest,
+    CompanyExamBatchCreate,
+    CompanyExamBatchUpdate,
+    CompanyExamBatchResponse,
+    CompanyBatchPatientItem,
+    CompanyPackageOption,
+    CompanyPackageOrderRequest,
+    BatchAssignPatientsRequest,
+    CompanyMemberRejectRequest,
+    CompanyBatchUnlockRequest,
+    NotificationResponse,
+    PatientCompanyBatchSummary,
 )
 from app.schemas.route import RouteResponse
 from app.schemas.queue import PatientQueueSummary
@@ -23,7 +46,8 @@ from app.schemas.visit import VisitResponse
 from app.services.patient_service import PatientService
 from app.services.route_service import RouteService
 from app.services.queue_service import QueueService
-from app.core.exceptions import ResourceNotFound
+from app.core.exceptions import ResourceNotFound, PermissionDenied
+from app.models.customer import Company
 
 router = APIRouter(tags=["Nghiệp vụ bệnh nhân"])
 # v2.0 - profiles endpoints added
@@ -94,6 +118,28 @@ def update_my_profile(
 ):
     """Cập nhật các trường hồ sơ của chính bệnh nhân đang đăng nhập."""
     return PatientService(db).update_profile(payload["sub"], req)
+
+
+@router.patch("/patients/me/profiles/{patient_id}", response_model=PatientProfileResponse, summary="Cập nhật hồ sơ người thân")
+def update_relative_profile(
+    patient_id: str,
+    req: PatientProfileUpdate,
+    payload: dict = Depends(require_permission("account:self_update")),
+    db: Session = Depends(get_db),
+):
+    """Cập nhật thông tin hồ sơ người thân (is_account_owner=False) trong cùng tài khoản."""
+    return PatientService(db).update_relative_profile(payload["sub"], patient_id, req)
+
+
+@router.delete("/patients/me/profiles/{patient_id}", status_code=204, summary="Xóa hồ sơ người thân")
+def delete_relative_profile(
+    patient_id: str,
+    payload: dict = Depends(require_permission("account:self_update")),
+    db: Session = Depends(get_db),
+):
+    """Xóa hồ sơ người thân khỏi tài khoản. Không được xóa hồ sơ chính chủ."""
+    PatientService(db).delete_relative_profile(payload["sub"], patient_id)
+
 
 
 @router.get("/patients/me/package-registrations", response_model=List[PackageRegistrationResponse], summary="Danh sách đăng ký gói của tôi")
@@ -217,5 +263,408 @@ async def start_my_route(
     return await RouteService(db).calculate_or_recalculate_route(
         visit_id, is_initial=True, actor_id=payload["sub"]
     )
+
+
+# ==========================================
+# CÁC ENDPOINT CHO HỒ SƠ SỨC KHỎE (HEALTH RECORDS)
+# ==========================================
+
+@router.get("/patients/me/health-records", response_model=HealthRecordTabResponse, summary="Hồ sơ sức khỏe theo 3 Tab")
+def get_my_health_records(
+    patient_id: Optional[str] = Query(None, description="ID hồ sơ bệnh nhân cần xem (mặc định là hồ sơ chính)"),
+    tab: str = Query("outpatient", description="Tab cần xem: outpatient, inpatient, health_checkup"),
+    from_date: Optional[date] = Query(None, description="Lọc từ ngày (YYYY-MM-DD)"),
+    to_date: Optional[date] = Query(None, description="Lọc đến ngày (YYYY-MM-DD)"),
+    payload: dict = Depends(require_permission("account:self_view")),
+    db: Session = Depends(get_db),
+):
+    """Lấy danh sách các đợt khám/điều trị tương ứng với 3 tab: Khám bệnh, Nhập viện, Khám sức khỏe."""
+    return PatientService(db).get_health_records(
+        account_id=payload["sub"],
+        patient_id=patient_id,
+        tab=tab,
+        from_date=from_date,
+        to_date=to_date,
+    )
+
+
+@router.get("/patients/me/lab-results", response_model=List[LabResultItemResponse], summary="Kết quả xét nghiệm cận lâm sàng")
+def get_my_lab_results(
+    patient_id: Optional[str] = Query(None, description="ID hồ sơ bệnh nhân cần xem"),
+    payload: dict = Depends(require_permission("account:self_view")),
+    db: Session = Depends(get_db),
+):
+    """Lấy toàn bộ kết quả xét nghiệm (máu, nước tiểu, sinh hóa...) của hồ sơ bệnh nhân."""
+    return PatientService(db).get_lab_results(account_id=payload["sub"], patient_id=patient_id)
+
+
+@router.get("/patients/me/imaging-pacs", response_model=List[ImagingPacsItemResponse], summary="Hình ảnh chụp chẩn đoán hình ảnh (PACS)")
+def get_my_imaging_pacs(
+    patient_id: Optional[str] = Query(None, description="ID hồ sơ bệnh nhân cần xem"),
+    payload: dict = Depends(require_permission("account:self_view")),
+    db: Session = Depends(get_db),
+):
+    """Lấy toàn bộ kết quả chẩn đoán hình ảnh PACS (X-Quang, Siêu âm, CT, MRI)."""
+    return PatientService(db).get_imaging_pacs(account_id=payload["sub"], patient_id=patient_id)
+
+
+@router.get("/patients/me/medical-history", summary="Thông tin hồ sơ và tiền sử bệnh lý")
+def get_my_medical_history(
+    patient_id: Optional[str] = Query(None, description="ID hồ sơ bệnh nhân cần xem"),
+    payload: dict = Depends(require_permission("account:self_view")),
+    db: Session = Depends(get_db),
+):
+    """Lấy thông tin hành chính, thẻ BHYT và tiền sử bệnh án của hồ sơ bệnh nhân."""
+    return PatientService(db).get_patient_medical_history(account_id=payload["sub"], patient_id=patient_id)
+
+
+# =========================================================================
+# ENDPOINTS DOANH NGHIỆP & TÓM TẮT SỨC KHỎE (ERD MỚI)
+# =========================================================================
+
+@router.get("/companies", response_model=List[CompanySummaryResponse], summary="Tra cứu danh sách doanh nghiệp")
+def list_companies(
+    search: Optional[str] = Query(None, description="Từ khóa tìm kiếm theo tên, mã hoặc mã số thuế"),
+    db: Session = Depends(get_db),
+):
+    """Bệnh nhân tra cứu doanh nghiệp để đăng ký gia nhập."""
+    return PatientService(db).list_companies(search=search)
+
+
+@router.post("/patients/me/company/join", response_model=PatientProfileResponse, summary="Gửi yêu cầu gia nhập doanh nghiệp")
+def join_company(
+    req: CompanyJoinRequest,
+    patient_id: Optional[str] = Query(None, description="ID hồ sơ bệnh nhân"),
+    payload: dict = Depends(require_permission("account:self_view")),
+    db: Session = Depends(get_db),
+):
+    """Bệnh nhân yêu cầu tham gia doanh nghiệp và chọn quyền chia sẻ tóm tắt sức khỏe."""
+    return PatientService(db).request_join_company(account_id=payload["sub"], patient_id=patient_id, req=req)
+
+
+@router.patch("/patients/me/company/consent", response_model=PatientProfileResponse, summary="Cập nhật quyền chia sẻ tóm tắt sức khỏe")
+def update_company_consent(
+    req: CompanyConsentUpdateRequest,
+    patient_id: Optional[str] = Query(None, description="ID hồ sơ bệnh nhân"),
+    payload: dict = Depends(require_permission("account:self_view")),
+    db: Session = Depends(get_db),
+):
+    """Bệnh nhân chủ động bật/tắt quyền chia sẻ tóm tắt sức khỏe cho doanh nghiệp."""
+    return PatientService(db).update_company_health_share_consent(account_id=payload["sub"], patient_id=patient_id, req=req)
+
+
+@router.post("/patients/me/company/leave", response_model=PatientProfileResponse, summary="Rời khỏi doanh nghiệp")
+def leave_company(
+    patient_id: Optional[str] = Query(None, description="ID hồ sơ bệnh nhân"),
+    payload: dict = Depends(require_permission("account:self_view")),
+    db: Session = Depends(get_db),
+):
+    """Bệnh nhân rời khỏi doanh nghiệp và hủy chia sẻ dữ liệu tóm tắt sức khỏe."""
+    return PatientService(db).leave_company(account_id=payload["sub"], patient_id=patient_id)
+
+
+# --- Endpoints Quản lý Doanh nghiệp & Đoàn khám ---
+
+def _check_company_access(company_id: str, payload: dict, db: Session):
+    role = payload.get("role")
+    if role in ["ADMIN", "COORDINATOR"]:
+        return
+    comp = db.query(Company).filter(Company.id == company_id, Company.account_id == payload["sub"]).first()
+    if not comp:
+        raise PermissionDenied("Bạn không có quyền quản lý doanh nghiệp này.")
+
+
+@router.get("/patients/me/managed-company", response_model=Optional[CompanySummaryResponse], summary="Doanh nghiệp do tài khoản này đại diện")
+def get_my_managed_company(
+    payload: dict = Depends(require_permission("account:self_view")),
+    db: Session = Depends(get_db),
+):
+    """Lấy thông tin công ty mà tài khoản hiện tại đại diện/quản lý (nếu có)."""
+    return PatientService(db).get_managed_company(payload["sub"])
+
+
+@router.patch("/companies/{company_id}", response_model=CompanySummaryResponse, summary="Cập nhật hồ sơ doanh nghiệp")
+def update_company_profile(
+    company_id: str,
+    req: CompanyProfileUpdateRequest,
+    payload: dict = Depends(require_permission("account:self_view")),
+    db: Session = Depends(get_db),
+):
+    """Cập nhật thông tin pháp nhân và người đại diện (D02)."""
+    _check_company_access(company_id, payload, db)
+    return PatientService(db).update_company_profile(actor_id=payload["sub"], company_id=company_id, req=req)
+
+
+@router.get("/companies/{company_id}/members", response_model=List[CompanyMemberListItem], summary="Danh sách nhân viên doanh nghiệp")
+def get_company_members(
+    company_id: str,
+    status: Optional[str] = Query(None, description="Lọc theo trạng thái: CHO_DUYET, DA_THAM_GIA"),
+    payload: dict = Depends(require_permission("account:self_view")),
+    db: Session = Depends(get_db),
+):
+    """Nhân viên hoặc đại diện doanh nghiệp xem danh sách nhân viên."""
+    _check_company_access(company_id, payload, db)
+    return PatientService(db).list_company_members(company_id=company_id, status=status)
+
+
+@router.post("/companies/{company_id}/members/{patient_id}/approve", summary="Duyệt nhân viên gia nhập doanh nghiệp")
+def approve_company_member(
+    company_id: str,
+    patient_id: str,
+    payload: dict = Depends(require_permission("account:self_view")),
+    db: Session = Depends(get_db),
+):
+    """Duyệt hồ sơ nhân viên vào công ty."""
+    _check_company_access(company_id, payload, db)
+    PatientService(db).approve_company_member(actor_id=payload["sub"], company_id=company_id, patient_id=patient_id)
+    return {"message": "Duyệt nhân viên thành công"}
+
+
+@router.post("/companies/{company_id}/members/{patient_id}/reject", summary="Từ chối yêu cầu gia nhập")
+def reject_company_member(
+    company_id: str,
+    patient_id: str,
+    req: Optional[CompanyMemberRejectRequest] = None,
+    payload: dict = Depends(require_permission("account:self_view")),
+    db: Session = Depends(get_db),
+):
+    """Từ chối yêu cầu gia nhập công ty (D03)."""
+    _check_company_access(company_id, payload, db)
+    PatientService(db).reject_company_member(actor_id=payload["sub"], company_id=company_id, patient_id=patient_id, req=req)
+    return {"message": "Đã từ chối yêu cầu gia nhập"}
+
+
+@router.delete("/companies/{company_id}/members/{patient_id}", summary="Xóa nhân viên khỏi doanh nghiệp")
+def remove_company_member(
+    company_id: str,
+    patient_id: str,
+    payload: dict = Depends(require_permission("account:self_view")),
+    db: Session = Depends(get_db),
+):
+    """Xóa nhân viên khỏi danh sách công ty (D04.3)."""
+    _check_company_access(company_id, payload, db)
+    PatientService(db).remove_company_member(actor_id=payload["sub"], company_id=company_id, patient_id=patient_id)
+    return {"message": "Đã xóa nhân viên khỏi doanh nghiệp"}
+
+
+@router.post("/companies/{company_id}/members/proxy", response_model=PatientProfileResponse, summary="Doanh nghiệp tạo hộ nhân viên")
+def create_proxy_member(
+    company_id: str,
+    req: CompanyMemberProxyCreateRequest,
+    payload: dict = Depends(require_permission("account:self_view")),
+    db: Session = Depends(get_db),
+):
+    """Doanh nghiệp tạo hộ nhân viên chưa dùng app. Mặc định cờ chia sẻ sức khỏe = False."""
+    _check_company_access(company_id, payload, db)
+    return PatientService(db).create_proxy_company_member(actor_id=payload["sub"], company_id=company_id, req=req)
+
+
+# --- Endpoints Quản lý Đợt khám Doanh nghiệp (D05, D06, D07) ---
+
+@router.get("/companies/{company_id}/packages", response_model=List[CompanyPackageOption], summary="Gói khám đoàn của doanh nghiệp")
+def get_company_packages(
+    company_id: str,
+    payload: dict = Depends(require_permission("account:self_view")),
+    db: Session = Depends(get_db),
+):
+    """Lấy danh sách các gói khám đoàn doanh nghiệp đang sở hữu để chọn khi tạo đợt khám."""
+    _check_company_access(company_id, payload, db)
+    return PatientService(db).list_company_packages(company_id=company_id)
+
+
+@router.post("/companies/{company_id}/packages", response_model=CompanyPackageOption, summary="Đặt mua gói khám đoàn")
+def order_company_package(
+    company_id: str,
+    req: CompanyPackageOrderRequest,
+    payload: dict = Depends(require_permission("account:self_view")),
+    db: Session = Depends(get_db),
+):
+    """Doanh nghiệp đặt mua gói khám đoàn mới."""
+    _check_company_access(company_id, payload, db)
+    return PatientService(db).order_company_package(actor_id=payload["sub"], company_id=company_id, req=req)
+
+
+@router.post("/companies/{company_id}/batches", response_model=CompanyExamBatchResponse, summary="Tạo đợt khám mới")
+def create_batch(
+    company_id: str,
+    req: CompanyExamBatchCreate,
+    payload: dict = Depends(require_permission("account:self_view")),
+    db: Session = Depends(get_db),
+):
+    """Tạo đợt khám mới (D05)."""
+    _check_company_access(company_id, payload, db)
+    return PatientService(db).create_exam_batch(actor_id=payload["sub"], company_id=company_id, req=req)
+
+
+@router.get("/companies/{company_id}/batches", response_model=List[CompanyExamBatchResponse], summary="Danh sách đợt khám của doanh nghiệp")
+def list_batches(
+    company_id: str,
+    payload: dict = Depends(require_permission("account:self_view")),
+    db: Session = Depends(get_db),
+):
+    """Danh sách đợt khám và tiến độ thời gian thực (D06, D07)."""
+    _check_company_access(company_id, payload, db)
+    return PatientService(db).list_exam_batches(company_id=company_id)
+
+
+@router.get("/companies/{company_id}/batches/{batch_id}", response_model=CompanyExamBatchResponse, summary="Chi tiết đợt khám")
+def get_batch(
+    company_id: str,
+    batch_id: str,
+    payload: dict = Depends(require_permission("account:self_view")),
+    db: Session = Depends(get_db),
+):
+    """Chi tiết đợt khám kèm các chỉ số tiến độ: Tổng số NV, Đã khám, Vắng mặt (D07)."""
+    _check_company_access(company_id, payload, db)
+    return PatientService(db).get_exam_batch(company_id=company_id, batch_id=batch_id)
+
+
+@router.patch("/companies/{company_id}/batches/{batch_id}", response_model=CompanyExamBatchResponse, summary="Chỉnh sửa đợt khám")
+def update_batch(
+    company_id: str,
+    batch_id: str,
+    req: CompanyExamBatchUpdate,
+    payload: dict = Depends(require_permission("account:self_view")),
+    db: Session = Depends(get_db),
+):
+    """Chỉnh sửa thông tin đợt khám trước ngày bắt đầu (D06.1)."""
+    _check_company_access(company_id, payload, db)
+    return PatientService(db).update_exam_batch(actor_id=payload["sub"], company_id=company_id, batch_id=batch_id, req=req)
+
+
+@router.post("/companies/{company_id}/batches/{batch_id}/cancel", response_model=CompanyExamBatchResponse, summary="Hủy đợt khám")
+def cancel_batch(
+    company_id: str,
+    batch_id: str,
+    payload: dict = Depends(require_permission("account:self_view")),
+    db: Session = Depends(get_db),
+):
+    """Hủy đợt khám trước khi bắt đầu (D06.2)."""
+    _check_company_access(company_id, payload, db)
+    return PatientService(db).cancel_exam_batch(actor_id=payload["sub"], company_id=company_id, batch_id=batch_id)
+
+
+@router.post("/companies/{company_id}/batches/{batch_id}/lock", response_model=CompanyExamBatchResponse, summary="Khóa đợt khám")
+def lock_batch(
+    company_id: str,
+    batch_id: str,
+    payload: dict = Depends(require_permission("account:self_view")),
+    db: Session = Depends(get_db),
+):
+    """Doanh nghiệp khóa đợt khám để chốt danh sách nhân viên tham gia."""
+    _check_company_access(company_id, payload, db)
+    return PatientService(db).lock_exam_batch(actor_id=payload["sub"], company_id=company_id, batch_id=batch_id)
+
+
+@router.post("/companies/{company_id}/batches/{batch_id}/unlock", response_model=CompanyExamBatchResponse, summary="Mở lại đợt khám")
+def unlock_batch(
+    company_id: str,
+    batch_id: str,
+    req: CompanyBatchUnlockRequest,
+    payload: dict = Depends(require_permission("account:self_view")),
+    db: Session = Depends(get_db),
+):
+    """Doanh nghiệp mở lại đợt khám đã khóa (yêu cầu cung cấp lý do mở lại)."""
+    _check_company_access(company_id, payload, db)
+    return PatientService(db).unlock_exam_batch(actor_id=payload["sub"], company_id=company_id, batch_id=batch_id, req=req)
+
+
+
+@router.post("/companies/{company_id}/batches/{batch_id}/assign", response_model=List[CompanyBatchPatientItem], summary="Gán nhân viên vào đợt khám")
+def assign_patients(
+    company_id: str,
+    batch_id: str,
+    req: BatchAssignPatientsRequest,
+    payload: dict = Depends(require_permission("account:self_view")),
+    db: Session = Depends(get_db),
+):
+    """Gán danh sách nhân viên vào đợt khám (D05)."""
+    _check_company_access(company_id, payload, db)
+    return PatientService(db).assign_patients_to_batch(actor_id=payload["sub"], company_id=company_id, batch_id=batch_id, req=req)
+
+
+@router.get("/companies/{company_id}/batches/{batch_id}/patients", response_model=List[CompanyBatchPatientItem], summary="Danh sách nhân viên trong đợt khám")
+def list_batch_patients(
+    company_id: str,
+    batch_id: str,
+    payload: dict = Depends(require_permission("account:self_view")),
+    db: Session = Depends(get_db),
+):
+    """Danh sách nhân viên tham gia đợt khám (PHANBODOTKHAM)."""
+    _check_company_access(company_id, payload, db)
+    return PatientService(db).list_batch_patients(company_id=company_id, batch_id=batch_id)
+
+
+@router.delete("/companies/{company_id}/batches/{batch_id}/patients/{patient_id}", summary="Xóa nhân viên khỏi đợt khám")
+def remove_patient_from_batch(
+    company_id: str,
+    batch_id: str,
+    patient_id: str,
+    payload: dict = Depends(require_permission("account:self_view")),
+    db: Session = Depends(get_db),
+):
+    """Xóa nhân viên khỏi đợt khám trước khi khám (D06.1)."""
+    _check_company_access(company_id, payload, db)
+    PatientService(db).remove_patient_from_batch(actor_id=payload["sub"], company_id=company_id, batch_id=batch_id, patient_id=patient_id)
+    return {"message": "Đã xóa nhân viên khỏi đợt khám"}
+
+
+@router.get("/companies/{company_id}/health-summaries", response_model=List[HealthSummaryResponse], summary="Báo cáo tóm tắt sức khỏe đoàn")
+def get_company_health_summaries(
+    company_id: str,
+    payload: dict = Depends(require_permission("account:self_view")),
+    db: Session = Depends(get_db),
+):
+    """Doanh nghiệp xem tóm tắt sức khỏe (chỉ hiển thị nhân viên đã tham gia và đồng ý chia sẻ)."""
+    _check_company_access(company_id, payload, db)
+    return PatientService(db).get_company_health_summaries(company_id=company_id)
+
+
+@router.post("/health-summaries/publish", response_model=HealthSummaryResponse, summary="Bác sĩ công bố tóm tắt sức khỏe")
+def publish_health_summary(
+    req: HealthSummaryCreateRequest,
+    payload: dict = Depends(require_permission("order:create")),
+    db: Session = Depends(get_db),
+):
+    """Bác sĩ kết luận tạo tóm tắt sức khỏe sau đợt khám đoàn."""
+    return PatientService(db).publish_health_summary(actor_id=payload["sub"], req=req)
+
+
+# --- Thông báo & Lịch đợt khám doanh nghiệp cho Bệnh nhân cá nhân ---
+
+@router.get("/patients/me/notifications", response_model=List[NotificationResponse], summary="Danh sách thông báo của tôi")
+@router.get("/patient/notifications", response_model=List[NotificationResponse], summary="Danh sách thông báo của tôi (alias)")
+def get_my_notifications(
+    payload: dict = Depends(require_permission("account:self_view")),
+    db: Session = Depends(get_db),
+):
+    """Bệnh nhân nhận danh sách thông báo (đợt khám, kết quả, hàng đợi...)."""
+    return PatientService(db).list_notifications(account_id=payload["sub"])
+
+
+@router.post("/patients/me/notifications/{notification_id}/read", summary="Đánh dấu thông báo đã đọc")
+@router.post("/patient/notifications/{notification_id}/read", summary="Đánh dấu thông báo đã đọc (alias)")
+def mark_notification_read(
+    notification_id: str,
+    payload: dict = Depends(require_permission("account:self_view")),
+    db: Session = Depends(get_db),
+):
+    """Bệnh nhân đánh dấu đã đọc thông báo."""
+    PatientService(db).mark_notification_as_read(account_id=payload["sub"], notification_id=notification_id)
+    return {"message": "Đã đánh dấu thông báo đã đọc"}
+
+
+@router.get("/patients/me/company-batches", response_model=List[PatientCompanyBatchSummary], summary="Các đợt khám doanh nghiệp tôi tham gia")
+@router.get("/patient/company-batches", response_model=List[PatientCompanyBatchSummary], summary="Các đợt khám doanh nghiệp tôi tham gia (alias)")
+def get_my_company_batches(
+    payload: dict = Depends(require_permission("account:self_view")),
+    db: Session = Depends(get_db),
+):
+    """Bệnh nhân xem danh sách đợt khám doanh nghiệp mà mình được phân bổ tham gia."""
+    return PatientService(db).list_my_company_batches(account_id=payload["sub"])
+
+
+
+
 
 

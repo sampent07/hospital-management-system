@@ -221,3 +221,141 @@ def test_patient_multiple_profiles_and_linking(db_session):
     assert apt.patient_id == linked.id
     assert apt.package_id == pkg.id
     assert apt.status == "CONFIRMED"
+
+
+def test_health_records_hub_flow(db_session):
+    account = make_patient(db_session, "acc-hr-test", "pat-hr-test", "hr_user")
+    service = PatientService(db_session)
+
+    from app.models.visit import Visit, VisitProgress
+    from app.models.clinical import Diagnosis, Conclusion, Prescription, PrescriptionItem, ExamResult, Invoice
+    from app.models.customer import MedicalRecord
+
+    # 1. Thêm tiền sử bệnh lý
+    db_session.add(MedicalRecord(
+        id="mr-test-01",
+        patient_id="pat-hr-test",
+        medical_history="Viêm dạ dày nhẹ",
+        family_history="Không có",
+        allergies="Không dị ứng",
+    ))
+
+    # 2. Thêm 1 đợt khám ngoại trú có đơn thuốc và hóa đơn
+    v_out = Visit(
+        id="visit-out-test",
+        visit_code="VK-OUT-001",
+        patient_id="pat-hr-test",
+        visit_type="OUTPATIENT",
+        department_name="Khoa Khám Nội",
+        queue_number=10,
+        status="COMPLETED",
+        check_in_at=datetime(2026, 11, 20, 8, 0, tzinfo=timezone.utc),
+        completed_at=datetime(2026, 11, 20, 10, 0, tzinfo=timezone.utc),
+    )
+    db_session.add(v_out)
+    db_session.flush()
+
+    db_session.add(Diagnosis(
+        id="diag-test-01",
+        visit_id=v_out.id,
+        doctor_id="acc-doctor-01",
+        icd10_code="J00",
+        diagnosis_description="Viêm mũi họng cấp",
+    ))
+    db_session.add(Conclusion(
+        id="conc-test-01",
+        visit_id=v_out.id,
+        doctor_id="acc-doctor-01",
+        conclusion_text="Bệnh nhân ổn định, dùng thuốc 5 ngày",
+        certificate_type="GIAY_CHUNG_NHAN_KHAM_BENH",
+    ))
+    db_session.add(Invoice(
+        id="inv-test-01",
+        invoice_code="HD-TEST-001",
+        visit_id=v_out.id,
+        patient_id="pat-hr-test",
+        payer_name="Nguyễn Minh An",
+        total_amount=Decimal("350000"),
+        payment_status="PAID",
+    ))
+
+    # Đơn thuốc
+    pres = Prescription(
+        id="pres-test-01",
+        visit_id=v_out.id,
+        doctor_id="acc-doctor-01",
+        prescribed_at=v_out.completed_at,
+        doctor_advice="Uống nhiều nước ấm",
+    )
+    db_session.add(pres)
+    db_session.flush()
+    db_session.add(PrescriptionItem(
+        id="pres-it-test-01",
+        prescription_id=pres.id,
+        drug_name="Paracetamol 500mg",
+        dosage="500mg",
+        unit="Viên",
+        quantity=10,
+        usage_instructions="Ngày 2 lần mỗi lần 1 viên",
+    ))
+
+    # Cận lâm sàng & PACS
+    vp = VisitProgress(
+        id="vp-test-01",
+        visit_id=v_out.id,
+        exam_service_id="es-kham-noi",
+        service_point_id="sp-internal",
+        status="COMPLETED",
+    )
+    db_session.add(vp)
+    db_session.flush()
+
+    db_session.add(ExamResult(
+        id="res-test-lab",
+        visit_progress_id=vp.id,
+        result_content="Bạch cầu bình thường",
+        test_value="7.2",
+        reference_range="4.0 - 10.0",
+        unit="10^9/L",
+        is_abnormal=False,
+        recorded_by_id="acc-doctor-01",
+    ))
+    db_session.add(ExamResult(
+        id="res-test-pacs",
+        visit_progress_id=vp.id,
+        result_content="Phổi sáng đều 2 bên",
+        modality="XR",
+        body_part="Ngực thẳng",
+        image_urls="http://test.com/xray.jpg",
+        recorded_by_id="acc-doctor-01",
+    ))
+    db_session.commit()
+
+    # Kiểm tra 1: Lấy hồ sơ sức khỏe Tab Khám bệnh
+    res_out = service.get_health_records(account.id, patient_id="pat-hr-test", tab="outpatient")
+    assert res_out.tab == "outpatient"
+    assert res_out.total_count == 1
+    assert len(res_out.outpatient_records) == 1
+    rec = res_out.outpatient_records[0]
+    assert rec.visit_code == "VK-OUT-001"
+    assert rec.icd10_code == "J00"
+    assert rec.prescription is not None
+    assert len(rec.prescription.items) == 1
+    assert rec.invoice is not None
+    assert rec.invoice.invoice_code == "HD-TEST-001"
+
+    # Kiểm tra 2: Lấy kết quả cận lâm sàng
+    labs = service.get_lab_results(account.id, patient_id="pat-hr-test")
+    assert len(labs) >= 1
+    assert any(l.test_value == "7.2" for l in labs)
+
+    # Kiểm tra 3: Lấy chẩn đoán hình ảnh PACS
+    pacs = service.get_imaging_pacs(account.id, patient_id="pat-hr-test")
+    assert len(pacs) >= 1
+    assert any(p.modality == "XR" for p in pacs)
+
+    # Kiểm tra 4: Lấy thông tin hồ sơ & tiền sử bệnh
+    hist = service.get_patient_medical_history(account.id, patient_id="pat-hr-test")
+    assert hist["medical_history"] == "Viêm dạ dày nhẹ"
+    assert hist["profile"]["full_name"] == "Nguyễn Minh An"
+

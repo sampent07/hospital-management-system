@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { CalendarClock, QrCode, RotateCw } from 'lucide-react';
+import { CalendarClock, QrCode, RotateCw, Building2, User } from 'lucide-react';
 import { patientApi } from '../services/api';
-import type { PatientAppointment, PatientPackageRegistration, PatientVisit } from '../types/api';
+import type { PatientAppointment, PatientPackageRegistration, PatientVisit, PatientCompanyBatchSummary } from '../types/api';
 import { vi } from '../i18n/vi';
 import { EmptyState, ErrorState, LoadingState } from '../components/PageState';
 import { PageTitle } from './ProfilePage';
@@ -12,6 +12,7 @@ import { facilityDateStartToUtc, formatFacilityDate } from '../utils/facilityTim
 export function AppointmentsPage({ token, facilityTimezone, onCheckIn, onNavigate }: { token: string; facilityTimezone: string; onCheckIn: (visit: PatientVisit) => void; onNavigate: (page: 'packages') => void }) {
   const [appointments, setAppointments] = useState<PatientAppointment[]>([]);
   const [registrations, setRegistrations] = useState<PatientPackageRegistration[]>([]);
+  const [companyBatches, setCompanyBatches] = useState<PatientCompanyBatchSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -23,11 +24,14 @@ export function AppointmentsPage({ token, facilityTimezone, onCheckIn, onNavigat
     setLoading(true);
     setError(null);
     try {
-      const [appointmentItems, registrationItems] = await Promise.all([
-        patientApi.appointments(token), patientApi.registrations(token),
+      const [appointmentItems, registrationItems, batchItems] = await Promise.all([
+        patientApi.appointments(token),
+        patientApi.registrations(token),
+        patientApi.myCompanyBatches(token).catch(() => []),
       ]);
       setAppointments(appointmentItems);
       setRegistrations(registrationItems);
+      setCompanyBatches(batchItems);
     } catch (reason) { setError(reason instanceof Error ? reason.message : vi.networkIssue); }
     finally { setLoading(false); }
   }, [token]);
@@ -95,11 +99,59 @@ export function AppointmentsPage({ token, facilityTimezone, onCheckIn, onNavigat
         <button disabled={busy} className="primary-button w-full"><CalendarClock size={17} />{busy ? vi.loading : vi.bookingConfirm}</button>
       </form>}
 
+      {/* KHỐI HIỂN THỊ ĐỢT KHÁM SỨC KHỎE DOANH NGHIỆP NẾU CÓ */}
+      {companyBatches.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex items-center gap-2">
+            <Building2 size={18} className="text-blue-600" />
+            <h3 className="text-base font-bold text-slate-900">Đợt khám sức khỏe đoàn (Doanh nghiệp)</h3>
+          </div>
+          <div className="space-y-3">
+            {companyBatches.map((batch) => (
+              <article key={batch.batch_id} className="rounded-3xl border border-blue-200 bg-gradient-to-br from-white to-blue-50/50 p-5 shadow-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2.5 py-0.5 text-[11px] font-bold text-blue-800">
+                      <Building2 size={12} />
+                      {batch.company_name}
+                    </span>
+                    <h4 className="mt-1 text-base font-black text-slate-900">{batch.batch_name}</h4>
+                    <p className="mt-0.5 text-xs font-semibold text-blue-700">{batch.package_name}</p>
+                  </div>
+                  <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
+                    {batch.assignment_status === 'COMPLETED' ? 'Đã hoàn thành' : batch.assignment_status === 'CHECKED_IN' ? 'Đang khám' : 'Đã phân bổ'}
+                  </span>
+                </div>
+                {/* QR code để quét khi đến khám — tương tự lịch hẹn cá nhân */}
+                <div className="mt-4 flex flex-col items-center gap-3 rounded-2xl bg-white p-4 border border-blue-100 sm:flex-row">
+                  <AppointmentQr value={batch.qr_payload} />
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Mã đợt khám</p>
+                    <p className="mt-1 break-all font-mono text-lg font-black tracking-wider text-slate-900">{batch.batch_code}</p>
+                    <p className="mt-2 text-xs leading-relaxed text-slate-600">Xuất trình mã QR này tại quầy tiếp nhận để vào luồng khám đoàn.</p>
+                  </div>
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-2 rounded-2xl bg-white p-3 text-xs border border-blue-100">
+                  <div>
+                    <span className="text-slate-400 font-medium">Khoảng thời gian:</span>
+                    <p className="font-bold text-slate-800">{batch.start_date.split('T')[0]} → {batch.end_date.split('T')[0]}</p>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 font-medium">Ngày phân bổ:</span>
+                    <p className="font-bold text-slate-800">{batch.assigned_at.split('T')[0]}</p>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
       <div className="flex items-center justify-between"><h3 className="text-lg font-extrabold text-slate-900">{vi.appointmentList}</h3><button onClick={() => void load()} aria-label={vi.refresh} className="rounded-lg p-2 text-slate-600"><RotateCw size={17} /></button></div>
       {loading ? <LoadingState /> : appointments.length === 0 ? <EmptyState message={vi.noAppointments} /> : <div className="space-y-3">
         {appointments.map((appointment) => (
           <article key={appointment.id} className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-start justify-between gap-3"><div><p className="section-eyebrow">{vi.appointmentDay}</p><p className="mt-1 text-xl font-black text-slate-900">{formatFacilityDate(appointment.appointment_time, facilityTimezone)}</p><h4 className="mt-1 text-sm font-semibold text-slate-600">{appointment.package_id ? vi.packageAppointment : vi.generalAppointment}</h4></div><AppointmentStatus status={appointment.status} /></div>
+            <div className="flex items-start justify-between gap-3"><div><p className="section-eyebrow">{vi.appointmentDay}</p><p className="mt-1 text-xl font-black text-slate-900">{formatFacilityDate(appointment.appointment_time, facilityTimezone)}</p><h4 className="mt-1 text-sm font-semibold text-slate-600">{appointment.package_id ? vi.packageAppointment : vi.generalAppointment}</h4>{appointment.patient_name && <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700"><User size={11} />Hồ sơ: {appointment.patient_name}</p>}</div><AppointmentStatus status={appointment.status} /></div>
             <div className="mt-4 flex flex-col items-center gap-3 rounded-2xl bg-slate-50 p-4 sm:flex-row"><AppointmentQr value={appointment.qr_payload} /><div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{vi.appointmentCode}</p><p className="mt-1 break-all font-mono text-lg font-black tracking-wider text-slate-900">{appointment.appointment_code}</p><p className="mt-2 text-xs leading-relaxed text-slate-600">{vi.qrNote}</p></div></div>
             {appointment.status === 'CONFIRMED' && <div className="mt-3 grid gap-2 sm:grid-cols-2">
               <button onClick={() => setShowScanner(true)} disabled={busy} className="flex items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-3 text-sm font-bold text-blue-800"><QrCode size={17} />{vi.scanQr}</button>

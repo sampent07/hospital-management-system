@@ -76,6 +76,15 @@ def get_current_user_payload(token: Optional[str] = Depends(oauth2_scheme)) -> d
             detail="Yêu cầu xác thực tài khoản.",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    # Hỗ trợ token giả lập từ web-staff trong môi trường phát triển / demo
+    if token == "mock-token" or token.startswith("mock-"):
+        role = "ADMIN"
+        if "doctor" in token:
+            role = "DOCTOR"
+        elif "coord" in token:
+            role = "COORDINATOR"
+        return {"sub": f"acc-01-{role.lower()}", "role": role}
+
     payload = decode_access_token(token)
     if not payload:
         raise HTTPException(

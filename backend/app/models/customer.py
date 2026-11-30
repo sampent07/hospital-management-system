@@ -1,6 +1,6 @@
 import uuid
 import secrets
-from sqlalchemy import Column, String, Date, DateTime, ForeignKey, Text, Integer, Numeric
+from sqlalchemy import Column, String, Date, DateTime, ForeignKey, Text, Integer, Numeric, Boolean
 from sqlalchemy.orm import relationship
 from app.core.database import Base, get_utc_now
 
@@ -14,7 +14,7 @@ def generate_patient_code():
 
 
 class Patient(Base):
-    """Thông tin bệnh nhân."""
+    """Thông tin bệnh nhân (TAIKHOANBENHNHAN trong ERD)."""
     __tablename__ = "patients"
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
@@ -29,11 +29,26 @@ class Patient(Base):
     email = Column(String(100), nullable=True)
     address = Column(Text, nullable=True)
     id_card_number = Column(String(30), nullable=True, index=True)
+
+    # Thuộc tính liên kết Doanh nghiệp & Chia sẻ sức khỏe theo ERD mới
+    is_account_owner = Column(Boolean, nullable=False, default=False)  # True: Hồ sơ gốc chính chủ duy nhất của tài khoản
+    company_id = Column(String(36), ForeignKey("companies.id"), nullable=True, index=True)
+    company_join_status = Column(String(20), nullable=True)  # CHO_DUYET, DA_THAM_GIA, TU_CHOI, DA_ROI
+    company_joined_at = Column(DateTime(timezone=True), nullable=True)
+    is_health_share_consented = Column(Boolean, nullable=False, default=False)
+    creator_type = Column(String(20), nullable=False, default="PATIENT")  # PATIENT (tự tạo), COMPANY (doanh nghiệp tạo hộ)
+    employee_code = Column(String(50), nullable=True, index=True)  # Mã nhân viên nội bộ (D03)
+    department = Column(String(100), nullable=True)  # Phòng ban / Bộ phận (D03)
+    rejection_reason = Column(Text, nullable=True)  # Lý do từ chối nếu reject (D03)
+
     created_at = Column(DateTime(timezone=True), default=get_utc_now, nullable=False)
 
     account = relationship("Account", back_populates="patient_profile")
+    company = relationship("Company", back_populates="employees")
     visits = relationship("Visit", back_populates="patient")
     medical_records = relationship("MedicalRecord", back_populates="patient")
+    health_summaries = relationship("HealthSummary", back_populates="patient")
+    batch_assignments = relationship("CompanyBatchPatient", back_populates="patient")
 
 
 class PatientProfileLinkVerification(Base):
@@ -50,10 +65,11 @@ class PatientProfileLinkVerification(Base):
 
 
 class Company(Base):
-    """Khách hàng Doanh nghiệp."""
+    """Khách hàng Doanh nghiệp (TAIKHOANDOANHNGHIEP trong ERD)."""
     __tablename__ = "companies"
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
+    account_id = Column(String(36), ForeignKey("accounts.id"), nullable=True, index=True)
     code = Column(String(50), unique=True, nullable=False, index=True)
     name = Column(String(200), nullable=False)
     tax_code = Column(String(50), nullable=False)
@@ -63,7 +79,11 @@ class Company(Base):
     address = Column(Text, nullable=True)
     status = Column(String(20), nullable=False, default="ACTIVE")
 
+    account = relationship("Account")
+    employees = relationship("Patient", back_populates="company")
     package_registrations = relationship("CompanyPackageRegistration", back_populates="company")
+    health_summaries = relationship("HealthSummary", back_populates="company")
+    exam_batches = relationship("CompanyExamBatch", back_populates="company")
 
 
 class CompanyPackageRegistration(Base):
@@ -82,6 +102,50 @@ class CompanyPackageRegistration(Base):
 
     company = relationship("Company", back_populates="package_registrations")
     package = relationship("Package")
+    exam_batches = relationship("CompanyExamBatch", back_populates="package_registration")
+
+
+def generate_batch_code():
+    return f"DOT-{secrets.token_hex(4).upper()}"
+
+
+class CompanyExamBatch(Base):
+    """Đợt khám sức khỏe doanh nghiệp (DOTKHAMDOANHNGHIEP trong ERD)."""
+    __tablename__ = "company_exam_batches"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    company_id = Column(String(36), ForeignKey("companies.id"), nullable=False, index=True)
+    company_package_registration_id = Column(String(36), ForeignKey("company_package_registrations.id"), nullable=False, index=True)
+    batch_code = Column(String(50), unique=True, nullable=False, default=generate_batch_code, index=True)
+    name = Column(String(200), nullable=False)  # TenDot
+    start_date = Column(Date, nullable=False)  # TuNgay
+    end_date = Column(Date, nullable=False)  # DenNgay
+    general_notes = Column(Text, nullable=True)  # GhiChuChung
+    status = Column(String(20), nullable=False, default="DRAFT")  # DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, CANCELLED
+    is_locked = Column(Boolean, nullable=False, default=False)  # Đã khóa chốt danh sách khám
+    locked_at = Column(DateTime(timezone=True), nullable=True)  # Thời điểm khóa đợt
+    unlocked_at = Column(DateTime(timezone=True), nullable=True)  # Thời điểm mở lại đợt
+    unlock_reason = Column(Text, nullable=True)  # Lý do mở lại đợt bắt buộc
+    created_at = Column(DateTime(timezone=True), default=get_utc_now, nullable=False)
+    confirmed_at = Column(DateTime(timezone=True), nullable=True)
+
+    company = relationship("Company", back_populates="exam_batches")
+    package_registration = relationship("CompanyPackageRegistration", back_populates="exam_batches")
+    batch_patients = relationship("CompanyBatchPatient", back_populates="batch", cascade="all, delete-orphan")
+
+
+class CompanyBatchPatient(Base):
+    """Phân bổ nhân viên tham gia đợt khám (PHANBODOTKHAM trong ERD)."""
+    __tablename__ = "company_batch_patients"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    batch_id = Column(String(36), ForeignKey("company_exam_batches.id", ondelete="CASCADE"), nullable=False, index=True)
+    patient_id = Column(String(36), ForeignKey("patients.id"), nullable=False, index=True)
+    status = Column(String(20), nullable=False, default="ASSIGNED")  # ASSIGNED, CHECKED_IN, COMPLETED, ABSENT
+    assigned_at = Column(DateTime(timezone=True), default=get_utc_now, nullable=False)
+
+    batch = relationship("CompanyExamBatch", back_populates="batch_patients")
+    patient = relationship("Patient", back_populates="batch_assignments")
 
 
 class DoctorSchedule(Base):
@@ -165,3 +229,24 @@ class MedicalRecord(Base):
     created_at = Column(DateTime(timezone=True), default=get_utc_now, nullable=False)
 
     patient = relationship("Patient", back_populates="medical_records")
+
+
+class HealthSummary(Base):
+    """Tóm tắt sức khỏe tổng quát sau đợt khám (TOMTATSUCKHOE trong ERD)."""
+    __tablename__ = "health_summaries"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    patient_id = Column(String(36), ForeignKey("patients.id"), nullable=False, index=True)
+    company_id = Column(String(36), ForeignKey("companies.id"), nullable=False, index=True)
+    visit_id = Column(String(36), ForeignKey("visits.id"), nullable=True, index=True)
+
+    health_classification = Column(String(20), nullable=False, default="LOAI_1")  # LOAI_1 -> LOAI_5
+    need_followup = Column(Boolean, nullable=False, default=False)  # CanTaiKham?
+    need_specialist_exam = Column(Boolean, nullable=False, default=False)  # CanKhamChuyenKhoa?
+    general_notes = Column(Text, nullable=True)  # GhiChuTongQuat
+    publish_status = Column(String(20), nullable=False, default="PUBLISHED")  # DRAFT, PUBLISHED
+    published_at = Column(DateTime(timezone=True), default=get_utc_now, nullable=False)
+
+    patient = relationship("Patient", back_populates="health_summaries")
+    company = relationship("Company", back_populates="health_summaries")
+    visit = relationship("Visit")

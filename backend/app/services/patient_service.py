@@ -1,5 +1,5 @@
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import List, Optional
 from sqlalchemy.orm import Session
 from app.core.config import settings
@@ -7,7 +7,30 @@ from app.core.database import get_utc_now
 from app.core.exceptions import AppException, PermissionDenied, ResourceNotFound
 from app.core.security import create_access_token, get_password_hash, verify_password
 from app.models.account import Account, Doctor, SystemLog
-from app.models.customer import Appointment, DoctorSchedule, Patient, PatientPackageRegistration, PatientVerification
+from app.models.customer import (
+    Appointment,
+    DoctorSchedule,
+    Patient,
+    PatientPackageRegistration,
+    PatientVerification,
+    Company,
+    CompanyPackageRegistration,
+    CompanyExamBatch,
+    CompanyBatchPatient,
+    HealthSummary,
+    MedicalRecord,
+)
+from app.models.package import Package
+from app.models.clinical import (
+    Diagnosis,
+    Conclusion,
+    Prescription,
+    PrescriptionItem,
+    ExamResult,
+    Invoice,
+    Notification,
+)
+from app.models.visit import Visit, VisitProgress
 from app.repositories.patient_repository import PatientRepository
 from app.schemas.auth import TokenResponse
 from app.schemas.patient import (
@@ -19,9 +42,40 @@ from app.schemas.patient import (
     PatientLookupRequest,
     PatientPackageApprovalResponse,
     PatientProfileCreate,
+    PatientProfileResponse,
     PatientProfileUpdate,
     PatientRegistrationRequest,
     PatientVerificationRequest,
+    HealthRecordTabResponse,
+    HealthRecordOutpatientItem,
+    HealthRecordInpatientItem,
+    HealthRecordCheckupItem,
+    PrescriptionDetail,
+    PrescriptionItemDetail,
+    ServiceOrderItemDetail,
+    MedicalCertificateDetail,
+    InvoiceDetail,
+    LabResultItemResponse,
+    ImagingPacsItemResponse,
+    CompanySummaryResponse,
+    CompanyProfileUpdateRequest,
+    CompanyJoinRequest,
+    CompanyConsentUpdateRequest,
+    CompanyMemberRejectRequest,
+    CompanyMemberProxyCreateRequest,
+    CompanyMemberListItem,
+    HealthSummaryResponse,
+    HealthSummaryCreateRequest,
+    CompanyExamBatchCreate,
+    CompanyExamBatchUpdate,
+    CompanyExamBatchResponse,
+    CompanyBatchPatientItem,
+    CompanyPackageOption,
+    CompanyPackageOrderRequest,
+    BatchAssignPatientsRequest,
+    CompanyBatchUnlockRequest,
+    NotificationResponse,
+    PatientCompanyBatchSummary,
 )
 from app.schemas.visit import VisitCreateRequest
 from app.schemas.visit import VisitResponse, VisitProgressResponse
@@ -50,6 +104,7 @@ class PatientService:
         self.db.flush()
         patient = Patient(
             account_id=account.id,
+            is_account_owner=True,
             full_name=req.full_name,
             date_of_birth=req.date_of_birth,
             gender=req.gender,
@@ -74,6 +129,138 @@ class PatientService:
             "demo_verification_code": code,
             "expires_at": expires_at,
         }
+
+    def register_company(self, req) -> dict:
+        """Đăng ký tài khoản quản trị Doanh nghiệp — tạo Account (PENDING) + Company (PENDING_APPROVAL).
+
+        Args:
+            req: CompanyRegistrationRequest chứa thông tin đăng ký.
+
+        Returns:
+            Thông tin đăng ký gồm account_id, username, company_name, status.
+
+        Raises:
+            AppException: USERNAME_EXISTS nếu tên đăng nhập đã tồn tại.
+            AppException: TAX_CODE_EXISTS nếu mã số thuế đã tồn tại.
+        """
+        if self.repo.get_account_by_username(req.username):
+            raise AppException("USERNAME_EXISTS", "Tên đăng nhập đã tồn tại.", 409)
+        # Kiểm tra mã số thuế trùng
+        existing_company = self.db.query(Company).filter(Company.tax_code == req.tax_code).first()
+        if existing_company:
+            raise AppException("TAX_CODE_EXISTS", "Mã số thuế đã được đăng ký bởi doanh nghiệp khác.", 409)
+        # Tạo tài khoản chờ duyệt
+        account = Account(
+            username=req.username,
+            hashed_password=get_password_hash(req.password),
+            full_name=req.full_name,
+            role="PATIENT",
+            status="PENDING_COMPANY",
+        )
+        self.db.add(account)
+        self.db.flush()
+        # Tạo company gắn vào tài khoản
+        company = Company(
+            account_id=account.id,
+            code=f"DN-{account.id[:8].upper()}",
+            name=req.company_name.strip(),
+            tax_code=req.tax_code.strip(),
+            contact_person=req.full_name.strip(),
+            phone_number=req.phone_number.strip(),
+            email=req.email,
+            address=req.company_address,
+            status="PENDING_APPROVAL",
+        )
+        self.db.add(company)
+        # Tạo hồ sơ bệnh nhân chính chủ cho người đại diện
+        patient = Patient(
+            account_id=account.id,
+            is_account_owner=True,
+            full_name=req.full_name.strip(),
+            date_of_birth=date(1990, 1, 1),  # Mặc định — người dùng sửa sau
+            gender="OTHER",
+            phone_number=req.phone_number.strip(),
+            email=req.email,
+        )
+        self.db.add(patient)
+        self._log(account.id, "COMPANY_REGISTRATION_REQUESTED", "COMPANY", company.id)
+        self.db.commit()
+        return {
+            "account_id": account.id,
+            "username": account.username,
+            "company_name": company.name,
+            "status": "PENDING_APPROVAL",
+            "message": "Đăng ký thành công! Vui lòng chờ Quản trị viên duyệt tài khoản.",
+        }
+
+    def list_pending_company_registrations(self) -> list:
+        """Danh sách tài khoản doanh nghiệp chờ Admin duyệt."""
+        rows = (
+            self.db.query(Account, Company)
+            .join(Company, Company.account_id == Account.id)
+            .filter(Account.status == "PENDING_COMPANY")
+            .order_by(Account.created_at.asc())
+            .all()
+        )
+        return [
+            {
+                "account_id": acc.id,
+                "username": acc.username,
+                "full_name": acc.full_name,
+                "company_id": comp.id,
+                "company_name": comp.name,
+                "tax_code": comp.tax_code,
+                "phone_number": comp.phone_number,
+                "email": comp.email,
+                "address": comp.address,
+                "created_at": acc.created_at,
+            }
+            for acc, comp in rows
+        ]
+
+    def approve_company_registration(self, admin_id: str, account_id: str) -> dict:
+        """Admin duyệt đăng ký doanh nghiệp — kích hoạt Account + Company.
+
+        Args:
+            admin_id: ID tài khoản Admin thực hiện duyệt.
+            account_id: ID tài khoản doanh nghiệp cần duyệt.
+
+        Raises:
+            ResourceNotFound: Tài khoản không tồn tại.
+            AppException: Tài khoản không ở trạng thái chờ duyệt.
+        """
+        account = self.db.query(Account).filter(Account.id == account_id).first()
+        if not account:
+            raise ResourceNotFound("Account", account_id)
+        if account.status != "PENDING_COMPANY":
+            raise AppException("NOT_PENDING", "Tài khoản không ở trạng thái chờ duyệt.", 400)
+        account.status = "ACTIVE"
+        company = self.db.query(Company).filter(Company.account_id == account_id).first()
+        if company:
+            company.status = "ACTIVE"
+        self._log(admin_id, "COMPANY_REGISTRATION_APPROVED", "ACCOUNT", account.id)
+        self.db.commit()
+        return {"account_id": account.id, "status": "ACTIVE", "message": "Đã duyệt doanh nghiệp."}
+
+    def reject_company_registration(self, admin_id: str, account_id: str) -> dict:
+        """Admin từ chối đăng ký doanh nghiệp.
+
+        Args:
+            admin_id: ID tài khoản Admin thực hiện.
+            account_id: ID tài khoản doanh nghiệp bị từ chối.
+        """
+        account = self.db.query(Account).filter(Account.id == account_id).first()
+        if not account:
+            raise ResourceNotFound("Account", account_id)
+        if account.status != "PENDING_COMPANY":
+            raise AppException("NOT_PENDING", "Tài khoản không ở trạng thái chờ duyệt.", 400)
+        account.status = "REJECTED"
+        company = self.db.query(Company).filter(Company.account_id == account_id).first()
+        if company:
+            company.status = "REJECTED"
+        self._log(admin_id, "COMPANY_REGISTRATION_REJECTED", "ACCOUNT", account.id)
+        self.db.commit()
+        return {"account_id": account.id, "status": "REJECTED", "message": "Đã từ chối đăng ký doanh nghiệp."}
 
     def verify_registration(self, req: PatientVerificationRequest) -> TokenResponse:
         """Xác nhận đăng ký demo và cấp token cho bệnh nhân."""
@@ -103,8 +290,24 @@ class PatientService:
         )
 
     def get_profile(self, account_id: str) -> Patient:
-        """Trả hồ sơ bệnh nhân gắn với tài khoản hiện tại."""
-        patient = self.repo.get_by_account_id(account_id)
+        """Trả hồ sơ bệnh nhân chính chủ duy nhất gắn với tài khoản hiện tại."""
+        patient = (
+            self.db.query(Patient)
+            .filter(Patient.account_id == account_id, Patient.is_account_owner == True)
+            .first()
+        )
+        if not patient:
+            # Fallback cho bản ghi đầu tiên nếu chưa gán cờ chính chủ
+            patient = (
+                self.db.query(Patient)
+                .filter(Patient.account_id == account_id)
+                .order_by(Patient.created_at.asc())
+                .first()
+            )
+            if patient:
+                patient.is_account_owner = True
+                self.db.commit()
+                self.db.refresh(patient)
         if not patient:
             raise ResourceNotFound("PatientProfile", account_id)
         return patient
@@ -122,6 +325,7 @@ class PatientService:
         """Tạo hồ sơ người bệnh mới gắn với tài khoản hiện tại."""
         patient = Patient(
             account_id=account_id,
+            is_account_owner=False,
             full_name=req.full_name.strip(),
             date_of_birth=req.date_of_birth,
             gender=req.gender,
@@ -144,6 +348,8 @@ class PatientService:
         patient = self.repo.get_by_patient_code(req.patient_code.strip())
         if not patient:
             raise ResourceNotFound("Patient", req.patient_code)
+        if patient.is_account_owner and patient.account_id and patient.account_id != account_id:
+            raise AppException("CANNOT_LINK_OWNER_PROFILE", "Không thể liên kết hồ sơ chính chủ của một tài khoản khác.", 400)
         patient.account_id = account_id
         self._log(account_id, "PATIENT_PROFILE_LINKED", "PATIENT", patient.id)
         self.db.commit()
@@ -176,6 +382,79 @@ class PatientService:
         self.db.commit()
         self.db.refresh(patient)
         return patient
+
+    def update_relative_profile(self, account_id: str, patient_id: str, req: PatientProfileUpdate) -> Patient:
+        """Cập nhật hồ sơ người thân (is_account_owner=False) trong cùng tài khoản.
+
+        Args:
+            account_id: ID tài khoản đang đăng nhập.
+            patient_id: ID hồ sơ người thân cần sửa.
+            req: Các trường muốn cập nhật.
+
+        Returns:
+            Hồ sơ sau khi cập nhật.
+
+        Raises:
+            ResourceNotFound: Hồ sơ không thuộc tài khoản.
+            AppException: Không được sửa hồ sơ chính chủ qua endpoint này.
+        """
+        patient = (
+            self.db.query(Patient)
+            .filter(Patient.id == patient_id, Patient.account_id == account_id)
+            .first()
+        )
+        if not patient:
+            raise ResourceNotFound("PatientProfile", patient_id)
+        if patient.is_account_owner:
+            raise AppException("CANNOT_EDIT_OWNER_HERE", "Dùng endpoint /patients/me để sửa hồ sơ chính chủ.", 400)
+        changes = req.model_dump(exclude_unset=True)
+        if "date_of_birth" in changes and changes["date_of_birth"] and changes["date_of_birth"] >= datetime.now(timezone.utc).date():
+            raise AppException("INVALID_DATE_OF_BIRTH", "Ngày sinh phải trước ngày hiện tại.", 422)
+        for field, value in changes.items():
+            setattr(patient, field, value)
+        self._log(account_id, "PATIENT_RELATIVE_UPDATED", "PATIENT", patient.id)
+        self.db.commit()
+        self.db.refresh(patient)
+        return patient
+
+    def delete_relative_profile(self, account_id: str, patient_id: str) -> None:
+        """Xóa hồ sơ người thân khỏi tài khoản (xóa cứng vì chưa có lịch sử y tế).
+
+        Args:
+            account_id: ID tài khoản đang đăng nhập.
+            patient_id: ID hồ sơ người thân cần xóa.
+
+        Raises:
+            ResourceNotFound: Hồ sơ không thuộc tài khoản.
+            AppException: Không được xóa hồ sơ chính chủ; hoặc hồ sơ còn lịch khám chưa hoàn thành.
+        """
+        patient = (
+            self.db.query(Patient)
+            .filter(Patient.id == patient_id, Patient.account_id == account_id)
+            .first()
+        )
+        if not patient:
+            raise ResourceNotFound("PatientProfile", patient_id)
+        if patient.is_account_owner:
+            raise AppException("CANNOT_DELETE_OWNER", "Không thể xóa hồ sơ chính chủ.", 400)
+        # Chặn xóa nếu còn lịch khám chưa kết thúc
+        active_appointments = (
+            self.db.query(Appointment)
+            .filter(
+                Appointment.patient_id == patient_id,
+                Appointment.status == "CONFIRMED",
+            )
+            .count()
+        )
+        if active_appointments > 0:
+            raise AppException(
+                "PROFILE_HAS_ACTIVE_APPOINTMENTS",
+                "Hồ sơ còn lịch hẹn chưa hoàn thành, không thể xóa.",
+                400,
+            )
+        self._log(account_id, "PATIENT_RELATIVE_DELETED", "PATIENT", patient.id)
+        self.db.delete(patient)
+        self.db.commit()
 
     def create_package_registration(
         self, account_id: str, req: PackageRegistrationCreate
@@ -588,12 +867,967 @@ class PatientService:
             ) for item in visit.progress_items],
         )
 
-    def _log(self, actor_id: str, action_type: str, target_type: str, target_id: str) -> None:
+    def _profile_response(self, patient: Patient) -> PatientProfileResponse:
+        """Chuyển đổi Patient model sang PatientProfileResponse schema.
+
+        Args:
+            patient: Bản ghi bệnh nhân cần chuyển đổi.
+
+        Returns:
+            PatientProfileResponse đã được điền dữ liệu.
+        """
+        company_name: Optional[str] = None
+        if patient.company_id:
+            company = self.db.query(Company).filter(Company.id == patient.company_id).first()
+            company_name = company.name if company else None
+        return PatientProfileResponse(
+            id=patient.id,
+            account_id=patient.account_id,
+            patient_code=patient.patient_code,
+            full_name=patient.full_name,
+            date_of_birth=patient.date_of_birth,
+            gender=patient.gender,
+            marital_status=patient.marital_status,
+            phone_number=patient.phone_number,
+            country=getattr(patient, "country", None),
+            email=patient.email,
+            address=patient.address,
+            id_card_number=patient.id_card_number,
+            created_at=patient.created_at,
+            company_id=patient.company_id,
+            company_name=company_name,
+            company_join_status=patient.company_join_status,
+            company_joined_at=patient.company_joined_at,
+            is_health_share_consented=patient.is_health_share_consented or False,
+            creator_type=patient.creator_type or "PATIENT",
+        )
+
+    def _log(
+        self,
+        actor_id: str,
+        action_type: str,
+        target_type: str,
+        target_id: str,
+        details: Optional[dict] = None,
+    ) -> None:
+        payload_details = {"source": "PATIENT_APP"}
+        if details:
+            payload_details.update(details)
         self.db.add(SystemLog(
             actor_id=actor_id,
             action_type=action_type,
             target_type=target_type,
             target_id=target_id,
-            details={"source": "PATIENT_APP"},
+            details=payload_details,
             created_at=get_utc_now(),
         ))
+
+    def get_health_records(self, account_id: str, patient_id: Optional[str] = None, tab: Optional[str] = None, from_date: Optional[date] = None, to_date: Optional[date] = None) -> HealthRecordTabResponse:
+        patient = self._resolve_patient(account_id, patient_id)
+        current_tab = tab or "outpatient"
+        visits_query = self.db.query(Visit).filter(Visit.patient_id == patient.id)
+        # Áp bộ lọc ngày nếu được cung cấp (from_date, to_date dạng date)
+        if from_date:
+            visits_query = visits_query.filter(
+                Visit.check_in_at >= datetime(from_date.year, from_date.month, from_date.day, tzinfo=timezone.utc)
+            )
+        if to_date:
+            # Lấy đến cuối ngày to_date — dùng timedelta để tránh lỗi cuối tháng
+            next_day = datetime(to_date.year, to_date.month, to_date.day, tzinfo=timezone.utc) + timedelta(days=1)
+            visits_query = visits_query.filter(Visit.check_in_at < next_day)
+        outpatient_records = []
+        inpatient_records = []
+        checkup_records = []
+
+        if current_tab == "outpatient":
+            visits = visits_query.filter(Visit.visit_type == "OUTPATIENT").order_by(Visit.check_in_at.desc()).all()
+            for v in visits:
+                diag = self.db.query(Diagnosis).filter(Diagnosis.visit_id == v.id).first()
+                conc = self.db.query(Conclusion).filter(Conclusion.visit_id == v.id).first()
+                pres = self.db.query(Prescription).filter(Prescription.visit_id == v.id).first()
+                inv = self.db.query(Invoice).filter(Invoice.visit_id == v.id).first()
+
+                pres_detail = None
+                if pres:
+                    items = self.db.query(PrescriptionItem).filter(PrescriptionItem.prescription_id == pres.id).all()
+                    doctor_name = None
+                    if pres.doctor_id:
+                        doc_acc = self.db.query(Account).filter(Account.id == pres.doctor_id).first()
+                        if doc_acc:
+                            doctor_name = doc_acc.full_name
+                    pres_detail = PrescriptionDetail(
+                        id=pres.id,
+                        prescribed_at=pres.prescribed_at or v.check_in_at,
+                        doctor_name=doctor_name,
+                        doctor_advice=pres.doctor_advice,
+                        items=[
+                            PrescriptionItemDetail(
+                                id=it.id,
+                                drug_name=it.drug_name,
+                                dosage=it.dosage,
+                                unit=it.unit,
+                                quantity=it.quantity,
+                                usage_instructions=it.usage_instructions,
+                            ) for it in items
+                        ]
+                    )
+
+                inv_detail = None
+                if inv:
+                    inv_detail = InvoiceDetail(
+                        id=inv.id,
+                        invoice_code=inv.invoice_code,
+                        payer_name=inv.payer_name or patient.full_name,
+                        payer_phone=inv.payer_phone,
+                        total_amount=inv.total_amount,
+                        payment_status=inv.payment_status,
+                        payment_method=inv.payment_method,
+                        issued_at=inv.issued_at,
+                        description=inv.description,
+                    )
+
+                doc_name = None
+                if diag and diag.doctor_id:
+                    doc_acc = self.db.query(Account).filter(Account.id == diag.doctor_id).first()
+                    if doc_acc:
+                        doc_name = doc_acc.full_name
+
+                outpatient_records.append(
+                    HealthRecordOutpatientItem(
+                        visit_id=v.id,
+                        visit_code=v.visit_code,
+                        visit_date=v.check_in_at,
+                        doctor_name=doc_name,
+                        department_name=v.department_name,
+                        diagnosis=diag.diagnosis_description if diag else None,
+                        icd10_code=diag.icd10_code if diag else None,
+                        prescription=pres_detail,
+                        invoice=inv_detail,
+                    )
+                )
+
+        total_count = len(outpatient_records) + len(inpatient_records) + len(checkup_records)
+        return HealthRecordTabResponse(
+            patient=self._profile_response(patient),
+            tab=current_tab,
+            total_count=total_count,
+            outpatient_records=outpatient_records,
+            inpatient_records=inpatient_records,
+            checkup_records=checkup_records,
+        )
+
+    def get_lab_results(self, account_id: str, patient_id: Optional[str] = None) -> List[LabResultItemResponse]:
+        patient = self._resolve_patient(account_id, patient_id)
+        results = (
+            self.db.query(ExamResult, VisitProgress, Visit)
+            .join(VisitProgress, ExamResult.visit_progress_id == VisitProgress.id)
+            .join(Visit, VisitProgress.visit_id == Visit.id)
+            .filter(Visit.patient_id == patient.id, ExamResult.test_value.is_not(None))
+            .order_by(ExamResult.recorded_at.desc())
+            .all()
+        )
+        return [
+            LabResultItemResponse(
+                id=res.ExamResult.id,
+                visit_code=res.Visit.visit_code,
+                test_name=res.ExamResult.result_content or "Xét nghiệm",
+                category="Xét nghiệm",
+                test_value=res.ExamResult.test_value,
+                reference_range=res.ExamResult.reference_range,
+                unit=res.ExamResult.unit,
+                is_abnormal=res.ExamResult.is_abnormal or False,
+                recorded_at=res.ExamResult.recorded_at,
+                result_content=res.ExamResult.result_content,
+                attachment_url=res.ExamResult.attachment_url,
+            ) for res in results
+        ]
+
+    def get_imaging_pacs(self, account_id: str, patient_id: Optional[str] = None) -> List[ImagingPacsItemResponse]:
+        patient = self._resolve_patient(account_id, patient_id)
+        results = (
+            self.db.query(ExamResult, VisitProgress, Visit)
+            .join(VisitProgress, ExamResult.visit_progress_id == VisitProgress.id)
+            .join(Visit, VisitProgress.visit_id == Visit.id)
+            .filter(Visit.patient_id == patient.id, ExamResult.modality.is_not(None))
+            .order_by(ExamResult.recorded_at.desc())
+            .all()
+        )
+        return [
+            ImagingPacsItemResponse(
+                id=res.ExamResult.id,
+                visit_code=res.Visit.visit_code,
+                service_name=res.ExamResult.body_part or "Chẩn đoán hình ảnh",
+                modality=res.ExamResult.modality or "XR",
+                body_part=res.ExamResult.body_part or "Ngực thẳng",
+                recorded_at=res.ExamResult.recorded_at,
+                result_content=res.ExamResult.result_content or "",
+                image_urls=res.ExamResult.image_urls.split(",") if res.ExamResult.image_urls else [],
+            ) for res in results
+        ]
+
+    def get_patient_medical_history(self, account_id: str, patient_id: Optional[str] = None) -> dict:
+        patient = self._resolve_patient(account_id, patient_id)
+        mr = self.db.query(MedicalRecord).filter(MedicalRecord.patient_id == patient.id).first()
+        return {
+            "medical_history": mr.medical_history if mr else None,
+            "family_history": mr.family_history if mr else None,
+            "allergies": mr.allergies if mr else None,
+            "profile": {
+                "id": patient.id,
+                "full_name": patient.full_name,
+                "patient_code": patient.patient_code,
+                "phone_number": patient.phone_number,
+            }
+        }
+
+    def _resolve_patient(self, account_id: str, patient_id: Optional[str] = None) -> Patient:
+        if patient_id:
+            p = self.db.query(Patient).filter(Patient.id == patient_id).first()
+            if p:
+                return p
+        return self.get_profile(account_id)
+
+    # --- Doanh nghiệp & Đoàn khám ---
+
+    def list_companies(self, search: Optional[str] = None) -> List[CompanySummaryResponse]:
+        query = self.db.query(Company).filter(Company.status == "ACTIVE")
+        if search:
+            kw = f"%{search.strip()}%"
+            query = query.filter((Company.name.ilike(kw)) | (Company.tax_code.ilike(kw)) | (Company.code.ilike(kw)))
+        companies = query.order_by(Company.name.asc()).all()
+        return [
+            CompanySummaryResponse(
+                id=c.id,
+                code=c.code,
+                name=c.name,
+                tax_code=c.tax_code,
+                contact_person=c.contact_person,
+                phone_number=c.phone_number,
+                email=c.email,
+                address=c.address,
+                status=c.status,
+            )
+            for c in companies
+        ]
+
+    def get_managed_company(self, account_id: str) -> Optional[CompanySummaryResponse]:
+        comp = self.db.query(Company).filter(Company.account_id == account_id).first()
+        if not comp:
+            return None
+        return CompanySummaryResponse(
+            id=comp.id,
+            code=comp.code,
+            name=comp.name,
+            tax_code=comp.tax_code,
+            contact_person=comp.contact_person,
+            phone_number=comp.phone_number,
+            email=comp.email,
+            address=comp.address,
+            status=comp.status,
+        )
+
+    def update_company_profile(self, actor_id: str, company_id: str, req: CompanyProfileUpdateRequest) -> CompanySummaryResponse:
+        comp = self.db.query(Company).filter(Company.id == company_id).first()
+        if not comp:
+            raise ResourceNotFound("Company", company_id)
+        if req.contact_person is not None:
+            comp.contact_person = req.contact_person.strip()
+        if req.phone_number is not None:
+            comp.phone_number = req.phone_number.strip()
+        if req.email is not None:
+            comp.email = req.email.strip()
+        if req.address is not None:
+            comp.address = req.address.strip()
+        self._log(actor_id, "COMPANY_PROFILE_UPDATED", "COMPANY", comp.id)
+        self.db.commit()
+        self.db.refresh(comp)
+        return CompanySummaryResponse(
+            id=comp.id,
+            code=comp.code,
+            name=comp.name,
+            tax_code=comp.tax_code,
+            contact_person=comp.contact_person,
+            phone_number=comp.phone_number,
+            email=comp.email,
+            address=comp.address,
+            status=comp.status,
+        )
+
+    def request_join_company(self, account_id: str, patient_id: Optional[str], req: CompanyJoinRequest) -> PatientProfileResponse:
+        patient = self._resolve_patient(account_id, patient_id)
+        comp = self.db.query(Company).filter(Company.id == req.company_id, Company.status == "ACTIVE").first()
+        if not comp:
+            raise ResourceNotFound("Company", req.company_id)
+        patient.company_id = comp.id
+        patient.company_join_status = "CHO_DUYET"
+        patient.employee_code = req.employee_code.strip() if req.employee_code else None
+        patient.department = req.department.strip() if req.department else None
+        patient.is_health_share_consented = req.consent_share_health
+        patient.rejection_reason = None
+        self._log(account_id, "COMPANY_JOIN_REQUESTED", "PATIENT", patient.id)
+        self.db.commit()
+        self.db.refresh(patient)
+        return self._profile_response(patient)
+
+    def update_company_health_share_consent(self, account_id: str, patient_id: Optional[str], req: CompanyConsentUpdateRequest) -> PatientProfileResponse:
+        patient = self._resolve_patient(account_id, patient_id)
+        patient.is_health_share_consented = req.is_health_share_consented
+        self._log(account_id, "COMPANY_CONSENT_UPDATED", "PATIENT", patient.id)
+        self.db.commit()
+        self.db.refresh(patient)
+        return self._profile_response(patient)
+
+    def leave_company(self, account_id: str, patient_id: Optional[str]) -> PatientProfileResponse:
+        patient = self._resolve_patient(account_id, patient_id)
+        patient.company_id = None
+        patient.company_join_status = None
+        patient.employee_code = None
+        patient.department = None
+        patient.is_health_share_consented = False
+        self._log(account_id, "COMPANY_LEFT", "PATIENT", patient.id)
+        self.db.commit()
+        self.db.refresh(patient)
+        return self._profile_response(patient)
+
+    def list_company_members(self, company_id: str, status: Optional[str] = None) -> List[CompanyMemberListItem]:
+        comp = self.db.query(Company).filter(Company.id == company_id).first()
+        query = self.db.query(Patient).filter(Patient.company_id == company_id)
+        # Loại trừ tài khoản người đại diện doanh nghiệp (không phải nhân sự đi khám)
+        if comp and comp.account_id:
+            query = query.filter((Patient.account_id != comp.account_id) | (Patient.account_id.is_(None)))
+        query = query.filter(Patient.id != "pat-fpt-rep")
+        if status:
+            query = query.filter(Patient.company_join_status == status)
+        members = query.order_by(Patient.full_name.asc()).all()
+        return [
+            CompanyMemberListItem(
+                patient_id=m.id,
+                patient_code=m.patient_code,
+                employee_code=m.employee_code,
+                department=m.department,
+                full_name=m.full_name,
+                date_of_birth=m.date_of_birth,
+                gender=m.gender,
+                phone_number=m.phone_number,
+                email=m.email,
+                company_join_status=m.company_join_status or "CHO_DUYET",
+                company_joined_at=m.company_joined_at,
+                rejection_reason=m.rejection_reason,
+                is_health_share_consented=m.is_health_share_consented,
+                creator_type=m.creator_type,
+            )
+            for m in members
+        ]
+
+    def approve_company_member(self, actor_id: str, company_id: str, patient_id: str) -> None:
+        patient = self.db.query(Patient).filter(Patient.id == patient_id, Patient.company_id == company_id).first()
+        if not patient:
+            raise ResourceNotFound("CompanyMember", patient_id)
+        patient.company_join_status = "DA_THAM_GIA"
+        patient.company_joined_at = get_utc_now()
+        patient.rejection_reason = None
+        self._log(actor_id, "COMPANY_MEMBER_APPROVED", "PATIENT", patient.id)
+        self.db.commit()
+
+    def reject_company_member(self, actor_id: str, company_id: str, patient_id: str, req: Optional[CompanyMemberRejectRequest] = None) -> None:
+        patient = self.db.query(Patient).filter(Patient.id == patient_id, Patient.company_id == company_id).first()
+        if not patient:
+            raise ResourceNotFound("CompanyMember", patient_id)
+        patient.company_join_status = "TU_CHOI"
+        patient.company_id = None
+        patient.is_health_share_consented = False
+        if req and req.rejection_reason:
+            patient.rejection_reason = req.rejection_reason.strip()
+        self._log(actor_id, "COMPANY_MEMBER_REJECTED", "PATIENT", patient.id)
+        self.db.commit()
+
+    def remove_company_member(self, actor_id: str, company_id: str, patient_id: str) -> None:
+        patient = self.db.query(Patient).filter(Patient.id == patient_id, Patient.company_id == company_id).first()
+        if not patient:
+            raise ResourceNotFound("CompanyMember", patient_id)
+        patient.company_id = None
+        patient.company_join_status = None
+        patient.is_health_share_consented = False
+        patient.employee_code = None
+        patient.department = None
+        self._log(actor_id, "COMPANY_MEMBER_REMOVED", "PATIENT", patient.id)
+        self.db.commit()
+
+    def create_proxy_company_member(self, actor_id: str, company_id: str, req: CompanyMemberProxyCreateRequest) -> PatientProfileResponse:
+        comp = self.db.query(Company).filter(Company.id == company_id).first()
+        if not comp:
+            raise ResourceNotFound("Company", company_id)
+        patient = Patient(
+            account_id=None,
+            full_name=req.full_name.strip(),
+            date_of_birth=req.date_of_birth,
+            gender=req.gender,
+            phone_number=req.phone_number.strip(),
+            id_card_number=req.id_card_number.strip() if req.id_card_number else None,
+            employee_code=req.employee_code.strip() if req.employee_code else None,
+            department=req.department.strip() if req.department else None,
+            email=req.email,
+            address=req.address,
+            company_id=comp.id,
+            company_join_status="DA_THAM_GIA",
+            company_joined_at=get_utc_now(),
+            is_health_share_consented=False,
+            creator_type="COMPANY",
+        )
+        self.db.add(patient)
+        self.db.flush()
+        self._log(actor_id, "COMPANY_MEMBER_PROXY_CREATED", "PATIENT", patient.id)
+        self.db.commit()
+        self.db.refresh(patient)
+        return self._profile_response(patient)
+
+    def get_company_health_summaries(self, company_id: str) -> List[HealthSummaryResponse]:
+        summaries = (
+            self.db.query(HealthSummary)
+            .join(Patient, HealthSummary.patient_id == Patient.id)
+            .filter(
+                HealthSummary.company_id == company_id,
+                Patient.company_join_status == "DA_THAM_GIA",
+                Patient.is_health_share_consented.is_(True),
+                HealthSummary.publish_status == "PUBLISHED",
+            )
+            .order_by(HealthSummary.published_at.desc())
+            .all()
+        )
+        res = []
+        for s in summaries:
+            visit_code = s.visit.visit_code if s.visit else None
+            res.append(
+                HealthSummaryResponse(
+                    id=s.id,
+                    patient_id=s.patient_id,
+                    patient_code=s.patient.patient_code,
+                    patient_name=s.patient.full_name,
+                    company_id=s.company_id,
+                    company_name=s.company.name,
+                    visit_id=s.visit_id,
+                    visit_code=visit_code,
+                    health_classification=s.health_classification,
+                    need_followup=s.need_followup,
+                    need_specialist_exam=s.need_specialist_exam,
+                    general_notes=s.general_notes,
+                    publish_status=s.publish_status,
+                    published_at=s.published_at,
+                )
+            )
+        return res
+
+    def publish_health_summary(self, actor_id: str, req: HealthSummaryCreateRequest) -> HealthSummaryResponse:
+        pat = self.db.query(Patient).filter(Patient.id == req.patient_id).first()
+        if not pat:
+            raise ResourceNotFound("Patient", req.patient_id)
+        comp = self.db.query(Company).filter(Company.id == req.company_id).first()
+        if not comp:
+            raise ResourceNotFound("Company", req.company_id)
+        now = get_utc_now()
+        summary = HealthSummary(
+            patient_id=pat.id,
+            company_id=comp.id,
+            visit_id=req.visit_id,
+            health_classification=req.health_classification,
+            need_followup=req.need_followup,
+            need_specialist_exam=req.need_specialist_exam,
+            general_notes=req.general_notes,
+            publish_status="PUBLISHED",
+            published_at=now,
+        )
+        self.db.add(summary)
+        self.db.flush()
+        self._log(actor_id, "HEALTH_SUMMARY_PUBLISHED", "HEALTH_SUMMARY", summary.id)
+        self.db.commit()
+        self.db.refresh(summary)
+        return HealthSummaryResponse(
+            id=summary.id,
+            patient_id=pat.id,
+            patient_code=pat.patient_code,
+            patient_name=pat.full_name,
+            company_id=comp.id,
+            company_name=comp.name,
+            visit_id=summary.visit_id,
+            visit_code=None,
+            health_classification=summary.health_classification,
+            need_followup=summary.need_followup,
+            need_specialist_exam=summary.need_specialist_exam,
+            general_notes=summary.general_notes,
+            publish_status=summary.publish_status,
+            published_at=summary.published_at,
+        )
+
+    def list_company_packages(self, company_id: str) -> List[CompanyPackageOption]:
+        regs = (
+            self.db.query(CompanyPackageRegistration)
+            .filter(CompanyPackageRegistration.company_id == company_id, CompanyPackageRegistration.status == "ACTIVE")
+            .all()
+        )
+        res = []
+        for r in regs:
+            used_count = (
+                self.db.query(CompanyBatchPatient)
+                .join(CompanyExamBatch, CompanyExamBatch.id == CompanyBatchPatient.batch_id)
+                .filter(CompanyExamBatch.company_package_registration_id == r.id)
+                .count()
+            )
+            avail = max(0, r.quantity_registered - used_count)
+            pkg_name = r.package.name if r.package else "Gói khám"
+            res.append(
+                CompanyPackageOption(
+                    registration_id=r.id,
+                    package_id=r.package_id,
+                    package_name=pkg_name,
+                    target_group=r.target_group,
+                    quantity_registered=r.quantity_registered,
+                    quantity_used=used_count,
+                    quantity_available=avail,
+                    valid_from=r.valid_from,
+                    valid_to=r.valid_to,
+                    status=r.status,
+                )
+            )
+        return res
+
+    def order_company_package(self, actor_id: str, company_id: str, req: CompanyPackageOrderRequest) -> CompanyPackageOption:
+        comp = self.db.query(Company).filter(Company.id == company_id).first()
+        if not comp:
+            raise ResourceNotFound("Company", company_id)
+        pkg = self.db.query(Package).filter(Package.id == req.package_id, Package.status == "ACTIVE").first()
+        if not pkg:
+            raise ResourceNotFound("Package", req.package_id)
+        now = get_utc_now()
+        reg = CompanyPackageRegistration(
+            company_id=comp.id,
+            package_id=pkg.id,
+            target_group=req.target_group.strip() if req.target_group else (pkg.target_group or "Mọi đối tượng"),
+            quantity_registered=req.quantity,
+            registered_at=now,
+            valid_from=now,
+            valid_to=now + timedelta(days=365),
+            status="ACTIVE",
+        )
+        self.db.add(reg)
+        self.db.flush()
+        self._log(actor_id, "COMPANY_PACKAGE_ORDERED", "COMPANY_PACKAGE_REGISTRATION", reg.id)
+        self.db.commit()
+        self.db.refresh(reg)
+        return CompanyPackageOption(
+            registration_id=reg.id,
+            package_id=reg.package_id,
+            package_name=pkg.name,
+            target_group=reg.target_group,
+            quantity_registered=reg.quantity_registered,
+            quantity_used=0,
+            quantity_available=reg.quantity_registered,
+            valid_from=reg.valid_from,
+            valid_to=reg.valid_to,
+            status=reg.status,
+        )
+
+    def _batch_response(self, batch: CompanyExamBatch) -> CompanyExamBatchResponse:
+        pts = self.db.query(CompanyBatchPatient).filter(CompanyBatchPatient.batch_id == batch.id).all()
+        total = len(pts)
+        completed = sum(1 for p in pts if p.status == "COMPLETED")
+        absent = sum(1 for p in pts if p.status == "ABSENT")
+        pending = sum(1 for p in pts if p.status in ("ASSIGNED", "CHECKED_IN"))
+        pkg_name = "Gói khám đoàn"
+        if batch.package_registration and batch.package_registration.package:
+            pkg_name = batch.package_registration.package.name
+        return CompanyExamBatchResponse(
+            id=batch.id,
+            company_id=batch.company_id,
+            company_package_registration_id=batch.company_package_registration_id,
+            package_name=pkg_name,
+            batch_code=batch.batch_code,
+            name=batch.name,
+            start_date=batch.start_date,
+            end_date=batch.end_date,
+            general_notes=batch.general_notes,
+            status=batch.status,
+            is_locked=bool(batch.is_locked),
+            locked_at=batch.locked_at,
+            unlocked_at=batch.unlocked_at,
+            unlock_reason=batch.unlock_reason,
+            created_at=batch.created_at,
+            confirmed_at=batch.confirmed_at,
+            total_patients=total,
+            completed_patients=completed,
+            absent_patients=absent,
+            pending_patients=pending,
+        )
+
+    def create_exam_batch(self, actor_id: str, company_id: str, req: CompanyExamBatchCreate) -> CompanyExamBatchResponse:
+        reg = (
+            self.db.query(CompanyPackageRegistration)
+            .filter(CompanyPackageRegistration.id == req.company_package_registration_id, CompanyPackageRegistration.company_id == company_id)
+            .first()
+        )
+        if not reg:
+            raise ResourceNotFound("CompanyPackageRegistration", req.company_package_registration_id)
+        if req.end_date < req.start_date:
+            raise AppException("INVALID_DATE_RANGE", "Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.", 400)
+        batch = CompanyExamBatch(
+            company_id=company_id,
+            company_package_registration_id=reg.id,
+            name=req.name.strip(),
+            start_date=req.start_date,
+            end_date=req.end_date,
+            general_notes=req.general_notes.strip() if req.general_notes else None,
+            status="DRAFT",
+        )
+        self.db.add(batch)
+        self.db.flush()
+        self._log(actor_id, "COMPANY_EXAM_BATCH_CREATED", "COMPANY_EXAM_BATCH", batch.id)
+        self.db.commit()
+        self.db.refresh(batch)
+        return self._batch_response(batch)
+
+    def list_exam_batches(self, company_id: str) -> List[CompanyExamBatchResponse]:
+        batches = (
+            self.db.query(CompanyExamBatch)
+            .filter(CompanyExamBatch.company_id == company_id)
+            .order_by(CompanyExamBatch.created_at.desc())
+            .all()
+        )
+        return [self._batch_response(b) for b in batches]
+
+    def get_exam_batch(self, company_id: str, batch_id: str) -> CompanyExamBatchResponse:
+        batch = (
+            self.db.query(CompanyExamBatch)
+            .filter(CompanyExamBatch.id == batch_id, CompanyExamBatch.company_id == company_id)
+            .first()
+        )
+        if not batch:
+            raise ResourceNotFound("CompanyExamBatch", batch_id)
+        return self._batch_response(batch)
+
+    def update_exam_batch(self, actor_id: str, company_id: str, batch_id: str, req: CompanyExamBatchUpdate) -> CompanyExamBatchResponse:
+        batch = (
+            self.db.query(CompanyExamBatch)
+            .filter(CompanyExamBatch.id == batch_id, CompanyExamBatch.company_id == company_id)
+            .first()
+        )
+        if not batch:
+            raise ResourceNotFound("CompanyExamBatch", batch_id)
+        if batch.is_locked:
+            raise AppException("BATCH_LOCKED", "Đợt khám đang bị khóa. Vui lòng mở lại đợt trước khi chỉnh sửa thông tin.", 400)
+        if batch.status in ("COMPLETED", "CANCELLED"):
+            raise AppException("INVALID_BATCH_STATUS", "Không thể chỉnh sửa đợt khám đã hoàn thành hoặc đã hủy.", 400)
+        if req.name is not None:
+            batch.name = req.name.strip()
+        if req.start_date is not None:
+            batch.start_date = req.start_date
+        if req.end_date is not None:
+            batch.end_date = req.end_date
+        if req.general_notes is not None:
+            batch.general_notes = req.general_notes.strip()
+        if batch.end_date < batch.start_date:
+            raise AppException("INVALID_DATE_RANGE", "Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.", 400)
+        self._log(actor_id, "COMPANY_EXAM_BATCH_UPDATED", "COMPANY_EXAM_BATCH", batch.id)
+        self.db.commit()
+        self.db.refresh(batch)
+        return self._batch_response(batch)
+
+    def cancel_exam_batch(self, actor_id: str, company_id: str, batch_id: str) -> CompanyExamBatchResponse:
+        batch = (
+            self.db.query(CompanyExamBatch)
+            .filter(CompanyExamBatch.id == batch_id, CompanyExamBatch.company_id == company_id)
+            .first()
+        )
+        if not batch:
+            raise ResourceNotFound("CompanyExamBatch", batch_id)
+        if batch.status == "COMPLETED":
+            raise AppException("INVALID_BATCH_STATUS", "Không thể hủy đợt khám đã hoàn thành.", 400)
+        batch.status = "CANCELLED"
+
+        # Gửi thông báo thu hồi vé — chỉ cho hồ sơ chính chủ (is_account_owner)
+        comp_name = batch.company.name if batch.company else "Doanh nghiệp"
+        pts = self.db.query(CompanyBatchPatient).filter(CompanyBatchPatient.batch_id == batch.id).all()
+        for bp in pts:
+            pat = bp.patient or self.db.query(Patient).filter(Patient.id == bp.patient_id).first()
+            if pat and pat.account_id and pat.is_account_owner:
+                notif = Notification(
+                    recipient_account_id=pat.account_id,
+                    notification_type="COMPANY_BATCH_CANCELLED",
+                    content=f"Đợt khám sức khỏe '{batch.name}' của công ty '{comp_name}' đã bị hủy. Vé và lịch phân bổ khám của bạn đã được thu hồi.",
+                    channel="IN_APP",
+                    status="SENT",
+                    is_read=False,
+                )
+                self.db.add(notif)
+
+        self._log(actor_id, "COMPANY_EXAM_BATCH_CANCELLED", "COMPANY_EXAM_BATCH", batch.id)
+        self.db.commit()
+        self.db.refresh(batch)
+        return self._batch_response(batch)
+
+    def assign_patients_to_batch(self, actor_id: str, company_id: str, batch_id: str, req: BatchAssignPatientsRequest) -> List[CompanyBatchPatientItem]:
+        batch = (
+            self.db.query(CompanyExamBatch)
+            .filter(CompanyExamBatch.id == batch_id, CompanyExamBatch.company_id == company_id)
+            .first()
+        )
+        if not batch:
+            raise ResourceNotFound("CompanyExamBatch", batch_id)
+        if batch.is_locked:
+            raise AppException("BATCH_LOCKED", "Đợt khám đang bị khóa. Vui lòng mở lại đợt trước khi chỉnh sửa thông tin.", 400)
+        if batch.status in ("COMPLETED", "CANCELLED"):
+            raise AppException("INVALID_BATCH_STATUS", "Không thể gán nhân sự vào đợt khám đã kết thúc hoặc đã hủy.", 400)
+        reg = batch.package_registration
+        if not reg:
+            raise ResourceNotFound("CompanyPackageRegistration", batch.company_package_registration_id)
+        used_count = (
+            self.db.query(CompanyBatchPatient)
+            .join(CompanyExamBatch, CompanyExamBatch.id == CompanyBatchPatient.batch_id)
+            .filter(CompanyExamBatch.company_package_registration_id == reg.id)
+            .count()
+        )
+        existing_in_batch = {
+            bp.patient_id
+            for bp in self.db.query(CompanyBatchPatient).filter(CompanyBatchPatient.batch_id == batch.id).all()
+        }
+        new_patient_ids = [pid for pid in req.patient_ids if pid not in existing_in_batch]
+        if used_count + len(new_patient_ids) > reg.quantity_registered:
+            raise AppException(
+                "QUOTA_EXCEEDED",
+                f"Vượt quá hạn mức số lượng của gói (Còn lại: {max(0, reg.quantity_registered - used_count)}, Cần gán: {len(new_patient_ids)}).",
+                400,
+            )
+        assigned_now = []
+        for pid in new_patient_ids:
+            p = (
+                self.db.query(Patient)
+                .filter(Patient.id == pid, Patient.company_id == company_id, Patient.company_join_status == "DA_THAM_GIA")
+                .first()
+            )
+            if not p:
+                continue
+            bp = CompanyBatchPatient(
+                batch_id=batch.id,
+                patient_id=p.id,
+                status="ASSIGNED",
+            )
+            self.db.add(bp)
+            assigned_now.append(p)
+
+            # Chỉ gửi thông báo nếu hồ sơ là chính chủ (is_account_owner),
+            # hồ sơ phụ thuộc doanh nghiệp khác thì do tài khoản riêng quản lý
+            if p.account_id and p.is_account_owner:
+                comp_name = batch.company.name if batch.company else "Doanh nghiệp"
+                start_fmt = batch.start_date.strftime("%d/%m/%Y")
+                end_fmt = batch.end_date.strftime("%d/%m/%Y")
+                notif = Notification(
+                    recipient_account_id=p.account_id,
+                    notification_type="COMPANY_BATCH_ASSIGNED",
+                    content=f"Bạn đã được công ty '{comp_name}' thêm vào đợt khám sức khỏe '{batch.name}' (từ ngày {start_fmt} đến ngày {end_fmt}). Vui lòng kiểm tra lịch khám và thông tin sức khỏe.",
+                    channel="IN_APP",
+                    status="SENT",
+                    is_read=False,
+                )
+                self.db.add(notif)
+        if batch.status == "DRAFT" and (len(existing_in_batch) + len(assigned_now) > 0):
+            batch.status = "CONFIRMED"
+            batch.confirmed_at = get_utc_now()
+        self.db.commit()
+        return self.list_batch_patients(company_id=company_id, batch_id=batch.id)
+
+    def list_batch_patients(self, company_id: str, batch_id: str) -> List[CompanyBatchPatientItem]:
+        pts = (
+            self.db.query(CompanyBatchPatient)
+            .join(CompanyExamBatch, CompanyExamBatch.id == CompanyBatchPatient.batch_id)
+            .filter(CompanyBatchPatient.batch_id == batch_id, CompanyExamBatch.company_id == company_id)
+            .all()
+        )
+        res = []
+        for bp in pts:
+            p = bp.patient
+            res.append(
+                CompanyBatchPatientItem(
+                    id=bp.id,
+                    patient_id=p.id,
+                    patient_code=p.patient_code,
+                    employee_code=p.employee_code,
+                    department=p.department,
+                    full_name=p.full_name,
+                    phone_number=p.phone_number,
+                    gender=p.gender,
+                    date_of_birth=p.date_of_birth,
+                    status=bp.status,
+                    assigned_at=bp.assigned_at,
+                    is_health_share_consented=p.is_health_share_consented,
+                )
+            )
+        return res
+
+    def remove_patient_from_batch(self, actor_id: str, company_id: str, batch_id: str, patient_id: str) -> None:
+        batch = (
+            self.db.query(CompanyExamBatch)
+            .filter(CompanyExamBatch.id == batch_id, CompanyExamBatch.company_id == company_id)
+            .first()
+        )
+        if not batch:
+            raise ResourceNotFound("CompanyExamBatch", batch_id)
+        if batch.is_locked:
+            raise AppException("BATCH_LOCKED", "Đợt khám đã bị khóa chốt danh sách. Vui lòng mở lại đợt (kèm lý do) để thay đổi nhân sự.", 400)
+        bp = (
+            self.db.query(CompanyBatchPatient)
+            .filter(CompanyBatchPatient.batch_id == batch.id, CompanyBatchPatient.patient_id == patient_id)
+            .first()
+        )
+        if not bp:
+            raise ResourceNotFound("CompanyBatchPatient", patient_id)
+        if bp.status in ("COMPLETED", "CHECKED_IN"):
+            raise AppException("PATIENT_ALREADY_EXAMINED", "Không thể xóa nhân viên đã tiếp nhận hoặc đã hoàn thành khám.", 400)
+
+        # Chỉ gửi thông báo nếu hồ sơ là chính chủ (is_account_owner)
+        pat = bp.patient or self.db.query(Patient).filter(Patient.id == patient_id).first()
+        if pat and pat.account_id and pat.is_account_owner:
+            comp_name = batch.company.name if batch.company else "Doanh nghiệp"
+            notif = Notification(
+                recipient_account_id=pat.account_id,
+                notification_type="COMPANY_BATCH_REMOVED",
+                content=f"Công ty '{comp_name}' đã gỡ bạn khỏi đợt khám sức khỏe '{batch.name}'. Vé và lịch hẹn phân bổ của bạn trong đợt này đã được thu hồi.",
+                channel="IN_APP",
+                status="SENT",
+                is_read=False,
+            )
+            self.db.add(notif)
+
+        self.db.delete(bp)
+        self._log(actor_id, "PATIENT_REMOVED_FROM_BATCH", "COMPANY_BATCH_PATIENT", bp.id)
+        self.db.commit()
+
+    def lock_exam_batch(self, actor_id: str, company_id: str, batch_id: str) -> CompanyExamBatchResponse:
+        """Doanh nghiệp khóa đợt khám để chốt danh sách nhân sự tham gia."""
+        batch = (
+            self.db.query(CompanyExamBatch)
+            .filter(CompanyExamBatch.id == batch_id, CompanyExamBatch.company_id == company_id)
+            .first()
+        )
+        if not batch:
+            raise ResourceNotFound("CompanyExamBatch", batch_id)
+        if batch.status in ("COMPLETED", "CANCELLED"):
+            raise AppException("INVALID_BATCH_STATUS", "Không thể khóa đợt khám đã hoàn thành hoặc đã hủy.", 400)
+        batch.is_locked = True
+        batch.locked_at = get_utc_now()
+        self._log(actor_id, "COMPANY_EXAM_BATCH_LOCKED", "COMPANY_EXAM_BATCH", batch.id)
+        self.db.commit()
+        self.db.refresh(batch)
+        return self._batch_response(batch)
+
+    def unlock_exam_batch(
+        self, actor_id: str, company_id: str, batch_id: str, req: CompanyBatchUnlockRequest
+    ) -> CompanyExamBatchResponse:
+        """Mở lại đợt khám đã khóa - bắt buộc cung cấp lý do mở lại."""
+        batch = (
+            self.db.query(CompanyExamBatch)
+            .filter(CompanyExamBatch.id == batch_id, CompanyExamBatch.company_id == company_id)
+            .first()
+        )
+        if not batch:
+            raise ResourceNotFound("CompanyExamBatch", batch_id)
+        if batch.status in ("COMPLETED", "CANCELLED"):
+            raise AppException("INVALID_BATCH_STATUS", "Không thể mở lại đợt khám đã hoàn thành hoặc đã hủy.", 400)
+        reason = req.unlock_reason.strip()
+        if len(reason) < 5:
+            raise AppException("INVALID_UNLOCK_REASON", "Lý do mở lại đợt khám phải có ít nhất 5 ký tự.", 400)
+        batch.is_locked = False
+        batch.unlocked_at = get_utc_now()
+        batch.unlock_reason = reason
+        self._log(
+            actor_id,
+            "COMPANY_EXAM_BATCH_UNLOCKED",
+            "COMPANY_EXAM_BATCH",
+            batch.id,
+            details={"unlock_reason": reason},
+        )
+        self.db.commit()
+        self.db.refresh(batch)
+        return self._batch_response(batch)
+
+    # --- Thông báo và Lịch khám đoàn của Bệnh nhân cá nhân ---
+
+    def list_notifications(self, account_id: str) -> List[Notification]:
+        """Danh sách thông báo gửi đến tài khoản bệnh nhân."""
+        return (
+            self.db.query(Notification)
+            .filter(Notification.recipient_account_id == account_id)
+            .order_by(Notification.created_at.desc())
+            .limit(50)
+            .all()
+        )
+
+    def mark_notification_as_read(self, account_id: str, notification_id: str) -> None:
+        """Đánh dấu thông báo đã đọc."""
+        notif = (
+            self.db.query(Notification)
+            .filter(Notification.id == notification_id, Notification.recipient_account_id == account_id)
+            .first()
+        )
+        if not notif:
+            raise ResourceNotFound("Notification", notification_id)
+        notif.is_read = True
+        self.db.commit()
+
+    def list_my_company_batches(self, account_id: str) -> List[PatientCompanyBatchSummary]:
+        """Danh sách các đợt khám doanh nghiệp mà hồ sơ chính của tài khoản đã được phân bổ.
+
+        Chỉ lấy đợt khám của hồ sơ chính (is_account_owner=True) để đảm bảo
+        tính nhất quán: hồ sơ phụ nếu có công ty riêng thì do tài khoản riêng
+        của họ quản lý, không gộp vào tài khoản này.
+        Lọc bỏ đợt đã CANCELLED.
+        """
+        # Chỉ lấy hồ sơ chính chủ (is_account_owner) — không lấy hồ sơ phụ
+        owner_patient = (
+            self.db.query(Patient)
+            .filter(Patient.account_id == account_id, Patient.is_account_owner == True)
+            .first()
+        )
+        if not owner_patient:
+            return []
+
+        assignments = (
+            self.db.query(CompanyBatchPatient)
+            .filter(CompanyBatchPatient.patient_id == owner_patient.id)
+            .order_by(CompanyBatchPatient.assigned_at.desc())
+            .all()
+        )
+        res = []
+        seen_batch_ids: set = set()
+        for a in assignments:
+            b = a.batch
+            if not b:
+                continue
+            # Bỏ qua đợt đã hủy — nhân viên nhận thông báo riêng khi bị hủy/gỡ
+            if b.status == "CANCELLED":
+                continue
+            # Nếu batch này đã được thêm vào kết quả (do hồ sơ khác cùng tài khoản), bỏ qua
+            batch_key = str(b.id)
+            if batch_key in seen_batch_ids:
+                continue
+            seen_batch_ids.add(batch_key)
+            c_name = b.company.name if b.company else "Doanh nghiệp"
+            pkg_name = (
+                b.package_registration.package.name
+                if (b.package_registration and b.package_registration.package)
+                else "Gói khám sức khỏe"
+            )
+            res.append(
+                PatientCompanyBatchSummary(
+                    batch_id=b.id,
+                    batch_code=b.batch_code,
+                    batch_name=b.name,
+                    company_name=c_name,
+                    package_name=pkg_name,
+                    start_date=b.start_date,
+                    end_date=b.end_date,
+                    status=b.status,
+                    assigned_at=a.assigned_at,
+                    assignment_status=a.status,
+                    qr_payload=b.batch_code,
+                )
+            )
+        return res
+

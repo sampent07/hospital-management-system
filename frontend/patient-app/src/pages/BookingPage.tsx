@@ -29,12 +29,38 @@ interface BookingPageProps {
   token: string;
   facilityTimezone: string;
   onNavigate: (page: PatientPage) => void;
+  onRegisterBack?: (handler: (() => boolean) | null) => void;
 }
 
 type BookingStep = 1 | 2 | 3 | 4; // 1: Hồ sơ, 2: Gói khám, 3: Lịch hẹn & Xác nhận, 4: Phiếu khám hoàn tất
 
-export function BookingPage({ token, facilityTimezone, onNavigate }: BookingPageProps) {
+export function BookingPage({ token, facilityTimezone, onNavigate, onRegisterBack }: BookingPageProps) {
   const [step, setStep] = useState<BookingStep>(1);
+
+  // Đăng ký bộ xử lý nút Back của Header:
+  // Nếu đang ở Bước 2, Bước 3 -> lùi về bước trước đó thay vì thoát ra ngoài
+  useEffect(() => {
+    if (!onRegisterBack) return;
+    if (step === 2) {
+      onRegisterBack(() => {
+        setStep(1);
+        return true;
+      });
+    } else if (step === 3) {
+      onRegisterBack(() => {
+        setStep(2);
+        return true;
+      });
+    } else if (step === 4) {
+      onRegisterBack(() => {
+        onNavigate('home');
+        return true;
+      });
+    } else {
+      onRegisterBack(null);
+    }
+    return () => onRegisterBack(null);
+  }, [step, onRegisterBack, onNavigate]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

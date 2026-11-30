@@ -19,6 +19,176 @@ export interface PatientProfile {
   email: string | null;
   address: string | null;
   id_card_number: string | null;
+  /** Hồ sơ gốc thuộc tài khoản đang đăng nhập (chính chủ) */
+  is_account_owner: boolean;
+  company_id?: string | null;
+  company_name?: string | null;
+  company_join_status?: 'CHO_DUYET' | 'DA_THAM_GIA' | 'TU_CHOI' | 'DA_ROI' | null;
+  company_joined_at?: string | null;
+  is_health_share_consented?: boolean;
+  creator_type?: 'PATIENT' | 'COMPANY';
+}
+
+export interface CompanySummary {
+  id: string;
+  code: string;
+  name: string;
+  tax_code: string;
+  contact_person?: string | null;
+  phone_number?: string | null;
+  email?: string | null;
+  address?: string | null;
+  status: string;
+}
+
+export interface CompanyProfileUpdateRequest {
+  contact_person?: string;
+  phone_number?: string;
+  email?: string;
+  address?: string;
+}
+
+export interface HealthSummaryItem {
+  id: string;
+  patient_id: string;
+  patient_code: string;
+  patient_name: string;
+  company_id: string;
+  company_name: string;
+  visit_id?: string | null;
+  visit_code?: string | null;
+  health_classification: string;
+  need_followup: boolean;
+  need_specialist_exam: boolean;
+  general_notes?: string | null;
+  publish_status: string;
+  published_at: string;
+}
+
+export interface CompanyMemberItem {
+  patient_id: string;
+  patient_code: string;
+  employee_code?: string | null;
+  department?: string | null;
+  full_name: string;
+  date_of_birth: string;
+  gender: string;
+  phone_number: string;
+  email?: string | null;
+  company_join_status: string;
+  company_joined_at?: string | null;
+  rejection_reason?: string | null;
+  is_health_share_consented: boolean;
+  creator_type: 'PATIENT' | 'COMPANY';
+}
+
+export interface CompanyPackageOption {
+  registration_id: string;
+  package_id: string;
+  package_name: string;
+  target_group: string;
+  quantity_registered: number;
+  quantity_used: number;
+  quantity_available: number;
+  valid_from: string;
+  valid_to: string;
+  status: string;
+}
+
+export interface CompanyPackageOrderRequest {
+  package_id: string;
+  quantity: number;
+  target_group?: string;
+}
+
+export interface CompanyExamBatchItem {
+  id: string;
+  company_id: string;
+  company_package_registration_id: string;
+  package_name?: string | null;
+  batch_code: string;
+  name: string;
+  start_date: string;
+  end_date: string;
+  general_notes?: string | null;
+  status: 'DRAFT' | 'CONFIRMED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+  is_locked: boolean;
+  locked_at?: string | null;
+  unlocked_at?: string | null;
+  unlock_reason?: string | null;
+  created_at: string;
+  confirmed_at?: string | null;
+  total_patients: number;
+  completed_patients: number;
+  absent_patients: number;
+  pending_patients: number;
+}
+
+export interface CompanyBatchPatientItem {
+  id: string;
+  patient_id: string;
+  patient_code: string;
+  employee_code?: string | null;
+  department?: string | null;
+  full_name: string;
+  phone_number: string;
+  gender: string;
+  date_of_birth: string;
+  status: string;
+  assigned_at: string;
+  is_health_share_consented: boolean;
+}
+
+export interface CreateBatchRequest {
+  name: string;
+  company_package_registration_id: string;
+  start_date: string;
+  end_date: string;
+  general_notes?: string;
+}
+
+export interface CompanyExamBatchUpdate {
+  name?: string;
+  start_date?: string;
+  end_date?: string;
+  general_notes?: string;
+}
+
+export interface NotificationItem {
+  id: string;
+  notification_type: string;
+  content: string;
+  channel: string;
+  status: string;
+  is_read: boolean;
+  created_at: string;
+}
+
+export interface PatientCompanyBatchSummary {
+  batch_id: string;
+  batch_code: string;
+  batch_name: string;
+  company_name: string;
+  package_name: string;
+  start_date: string;
+  end_date: string;
+  status: string;
+  assigned_at: string;
+  assignment_status: string;
+  qr_payload: string;
+}
+
+
+export interface CompanyMemberProxyCreateRequest {
+  full_name: string;
+  date_of_birth: string;
+  gender: 'MALE' | 'FEMALE' | 'OTHER';
+  phone_number: string;
+  id_card_number?: string | null;
+  employee_code?: string | null;
+  department?: string | null;
+  email?: string | null;
+  address?: string | null;
 }
 
 export interface CreateProfileRequest {
@@ -279,3 +449,149 @@ export interface DoctorDetail {
   room_name: string | null;
   schedules: DoctorScheduleSlotItem[];
 }
+
+// ==========================================
+// CÁC TYPE CHO HỒ SƠ SỨC KHỎE (HEALTH RECORDS)
+// ==========================================
+
+export interface PrescriptionItemDetail {
+  id: string;
+  drug_name: string;
+  dosage: string;
+  unit: string;
+  quantity: number;
+  usage_instructions: string;
+}
+
+export interface PrescriptionDetail {
+  id: string;
+  prescribed_at: string;
+  doctor_name: string | null;
+  doctor_advice: string | null;
+  items: PrescriptionItemDetail[];
+}
+
+export interface ServiceOrderItemDetail {
+  id: string;
+  service_code: string;
+  service_name: string;
+  category: string;
+  service_point_name: string | null;
+  room_number: string | null;
+  status: string;
+  completed_at: string | null;
+}
+
+export interface MedicalCertificateDetail {
+  id: string;
+  certificate_type: string | null;
+  conclusion_text: string;
+  doctor_name: string | null;
+  doctor_recommendation: string | null;
+  health_rating: string | null;
+  concluded_at: string;
+}
+
+export interface InvoiceDetail {
+  id: string;
+  invoice_code: string;
+  payer_name: string;
+  payer_phone: string | null;
+  total_amount: number;
+  payment_status: string;
+  payment_method: string | null;
+  issued_at: string;
+  description: string | null;
+}
+
+export interface HealthRecordOutpatientItem {
+  visit_id: string;
+  visit_code: string;
+  visit_date: string;
+  doctor_name: string | null;
+  department_name: string | null;
+  diagnosis: string | null;
+  icd10_code: string | null;
+  prescription: PrescriptionDetail | null;
+  service_orders: ServiceOrderItemDetail[];
+  certificate: MedicalCertificateDetail | null;
+  invoice: InvoiceDetail | null;
+}
+
+export interface HealthRecordInpatientItem {
+  visit_id: string;
+  visit_code: string;
+  department_name: string;
+  admission_date: string;
+  discharge_date: string | null;
+  admission_days: number;
+  admission_reason: string | null;
+  diagnosis_admission: string | null;
+  diagnosis_discharge: string | null;
+  treatment_summary: string | null;
+  lab_results_count: number;
+  discharge_certificate: MedicalCertificateDetail | null;
+  invoice: InvoiceDetail | null;
+}
+
+export interface HealthRecordCheckupItem {
+  visit_id: string;
+  visit_code: string;
+  checkup_date: string;
+  package_name: string;
+  company_name: string | null;
+  health_rating: string | null;
+  conclusion: string | null;
+  doctor_recommendations: string | null;
+  services: ServiceOrderItemDetail[];
+  certificate: MedicalCertificateDetail | null;
+  invoice: InvoiceDetail | null;
+}
+
+export interface HealthRecordTabResponse {
+  patient: PatientProfile;
+  tab: string;
+  from_date: string | null;
+  to_date: string | null;
+  total_count: number;
+  outpatient_records: HealthRecordOutpatientItem[];
+  inpatient_records: HealthRecordInpatientItem[];
+  checkup_records: HealthRecordCheckupItem[];
+}
+
+export interface LabResultItemResponse {
+  id: string;
+  visit_code: string;
+  test_name: string;
+  category: string;
+  test_value: string | null;
+  reference_range: string | null;
+  unit: string | null;
+  is_abnormal: boolean;
+  recorded_at: string;
+  result_content: string | null;
+  attachment_url: string | null;
+  service_point_name: string | null;
+}
+
+export interface ImagingPacsItemResponse {
+  id: string;
+  visit_code: string;
+  service_name: string;
+  modality: string;
+  body_part: string;
+  recorded_at: string;
+  result_content: string;
+  image_urls: string[];
+  doctor_name: string | null;
+}
+
+export interface PatientMedicalHistoryResponse {
+  profile: PatientProfile;
+  medical_history: string;
+  family_history: string;
+  allergies: string;
+  blood_type: string;
+  insurance_number: string;
+}
+

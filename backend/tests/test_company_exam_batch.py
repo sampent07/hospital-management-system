@@ -1,0 +1,265 @@
+"""Unit test cho chức năng Quản lý Đợt khám Doanh nghiệp (DOTKHAMDOANHNGHIEP & PHANBODOTKHAM)."""
+import pytest
+from datetime import date, timedelta
+from app.core.database import SessionLocal, get_utc_now
+from app.models.account import Account
+from app.models.customer import (
+    Company,
+    CompanyPackageRegistration,
+    CompanyExamBatch,
+    CompanyBatchPatient,
+    Patient,
+)
+from app.models.package import Package
+from app.services.patient_service import PatientService
+from app.schemas.patient import (
+    CompanyExamBatchCreate,
+    CompanyExamBatchUpdate,
+    BatchAssignPatientsRequest,
+    CompanyBatchUnlockRequest,
+)
+from app.core.exceptions import AppException
+
+
+@pytest.fixture
+def db():
+    session = SessionLocal()
+    yield session
+    session.close()
+
+
+def test_create_exam_batch(db):
+    """Test UC D05: Doanh nghiệp tạo đợt khám mới."""
+    service = PatientService(db)
+    comp = db.query(Company).filter(Company.code == "DN-FPT-01").first()
+    reg = db.query(CompanyPackageRegistration).filter(CompanyPackageRegistration.company_id == comp.id).first()
+
+    today = date.today()
+    req = CompanyExamBatchCreate(
+        name="Đợt Khám Test Đơn Vị Q1/2027",
+        company_package_registration_id=reg.id,
+        start_date=today + timedelta(days=10),
+        end_date=today + timedelta(days=20),
+        general_notes="Đợt khám thử nghiệm unit test",
+    )
+
+    batch_resp = service.create_exam_batch(actor_id=comp.account_id or "admin", company_id=comp.id, req=req)
+    assert batch_resp.id is not None
+    assert batch_resp.status == "DRAFT"
+    assert batch_resp.name == "Đợt Khám Test Đơn Vị Q1/2027"
+    assert batch_resp.total_patients == 0
+
+
+def test_assign_patients_to_batch_and_derived_metrics(db):
+    """Test UC D05 & D07: Gán nhân viên vào đợt khám và kiểm tra các thuộc tính dẫn xuất [TongSoNhanVien], [SoDaKham], [SoVang]."""
+    service = PatientService(db)
+    comp = db.query(Company).filter(Company.code == "DN-FPT-01").first()
+    reg = db.query(CompanyPackageRegistration).filter(CompanyPackageRegistration.company_id == comp.id).first()
+    if reg.quantity_registered < 20:
+        reg.quantity_registered = 50
+        db.commit()
+
+    batch = (
+        db.query(CompanyExamBatch)
+        .filter(CompanyExamBatch.company_id == comp.id, CompanyExamBatch.status != "CANCELLED")
+        .first()
+    )
+    # Đảm bảo gói đăng ký của batch có đủ quota và batch chưa bị khóa
+    if batch.package_registration.quantity_registered < 20:
+        batch.package_registration.quantity_registered = 50
+        db.commit()
+    if batch.is_locked:
+        batch.is_locked = False
+        db.commit()
+    patients = db.query(Patient).filter(Patient.company_id == comp.id, Patient.company_join_status == "DA_THAM_GIA").all()
+    assert len(patients) >= 2
+
+    # Gán nhân viên
+    req = BatchAssignPatientsRequest(patient_ids=[p.id for p in patients[:2]])
+    assigned_list = service.assign_patients_to_batch(actor_id=comp.account_id or "admin", company_id=comp.id, batch_id=batch.id, req=req)
+    assert len(assigned_list) >= 2
+
+    # Đánh dấu 1 bệnh nhân đã hoàn tất khám để kiểm tra chỉ số dẫn xuất [SoDaKham]
+    first_assigned = db.query(CompanyBatchPatient).filter(CompanyBatchPatient.batch_id == batch.id).first()
+    first_assigned.status = "COMPLETED"
+    db.commit()
+
+    # Kiểm tra số liệu tiến độ dẫn xuất
+    detail = service.get_exam_batch(company_id=comp.id, batch_id=batch.id)
+    assert detail.total_patients >= 2
+    assert detail.completed_patients >= 1
+    assert detail.pending_patients >= 1
+
+
+def test_quota_limit_exceeded(db):
+    """Test UC D05.1: Không cho phép gán vượt quá số lượng đăng ký của gói."""
+    service = PatientService(db)
+    comp = db.query(Company).filter(Company.code == "DN-FPT-01").first()
+    reg = db.query(CompanyPackageRegistration).filter(CompanyPackageRegistration.company_id == comp.id).first()
+
+    # Tạm thời giảm số lượng đăng ký xuống 1 để kích hoạt lỗi quota
+    original_qty = reg.quantity_registered
+    reg.quantity_registered = 1
+    db.commit()
+
+    batch = (
+        db.query(CompanyExamBatch)
+        .filter(
+            CompanyExamBatch.company_package_registration_id == reg.id,
+            CompanyExamBatch.status != "CANCELLED",
+        )
+        .first()
+    )
+    patients = db.query(Patient).filter(Patient.company_id == comp.id, Patient.company_join_status == "DA_THAM_GIA").all()
+
+    try:
+        # Gán nhiều hơn 1 người sẽ ném ngoại lệ AppException
+        with pytest.raises(AppException) as exc_info:
+            service.assign_patients_to_batch(
+                actor_id=comp.account_id or "admin",
+                company_id=comp.id,
+                batch_id=batch.id,
+                req=BatchAssignPatientsRequest(patient_ids=[p.id for p in patients]),
+            )
+        assert "Vượt quá hạn mức số lượng" in exc_info.value.message
+        assert exc_info.value.status_code == 400
+    finally:
+        # Khôi phục số lượng ban đầu
+        reg.quantity_registered = original_qty
+        db.commit()
+
+
+def test_update_and_cancel_exam_batch(db):
+    """Test UC D06.1 & D06.2: Chỉnh sửa và Hủy đợt khám."""
+    service = PatientService(db)
+    comp = db.query(Company).filter(Company.code == "DN-FPT-01").first()
+    reg = db.query(CompanyPackageRegistration).filter(CompanyPackageRegistration.company_id == comp.id).first()
+
+    # Tạo đợt tạm để test
+    batch = service.create_exam_batch(
+        actor_id=comp.account_id or "admin",
+        company_id=comp.id,
+        req=CompanyExamBatchCreate(
+            name="Đợt Sắp Bị Hủy",
+            company_package_registration_id=reg.id,
+            start_date=date.today() + timedelta(days=30),
+            end_date=date.today() + timedelta(days=40),
+        ),
+    )
+
+    # Chỉnh sửa tên đợt
+    updated = service.update_exam_batch(
+        actor_id=comp.account_id or "admin",
+        company_id=comp.id,
+        batch_id=batch.id,
+        req=CompanyExamBatchUpdate(name="Đợt Đã Được Đổi Tên"),
+    )
+    assert updated.name == "Đợt Đã Được Đổi Tên"
+
+    # Hủy đợt
+    cancelled = service.cancel_exam_batch(actor_id=comp.account_id or "admin", company_id=comp.id, batch_id=batch.id)
+    assert cancelled.status == "CANCELLED"
+
+
+def test_lock_and_unlock_exam_batch(db):
+    """Test chức năng Khóa và Mở lại đợt khám (kèm lý do mở lại) và gửi thông báo cho bệnh nhân."""
+    service = PatientService(db)
+    comp = db.query(Company).filter(Company.code == "DN-FPT-01").first()
+    reg = db.query(CompanyPackageRegistration).filter(CompanyPackageRegistration.company_id == comp.id).first()
+
+    # Tạo đợt mới để test khóa/mở
+    batch = service.create_exam_batch(
+        actor_id=comp.account_id or "admin",
+        company_id=comp.id,
+        req=CompanyExamBatchCreate(
+            name="Đợt Khám Test Khóa Mở",
+            company_package_registration_id=reg.id,
+            start_date=date.today() + timedelta(days=15),
+            end_date=date.today() + timedelta(days=20),
+        ),
+    )
+    assert batch.is_locked is False
+
+    # 1. Khóa đợt khám
+    locked_batch = service.lock_exam_batch(actor_id=comp.account_id or "admin", company_id=comp.id, batch_id=batch.id)
+    assert locked_batch.is_locked is True
+    assert locked_batch.locked_at is not None
+
+    # 2. Cố gắng thêm nhân viên khi đang khóa -> phải ném ngoại lệ
+    patients = db.query(Patient).filter(Patient.company_id == comp.id, Patient.company_join_status == "DA_THAM_GIA").all()
+    with pytest.raises(AppException) as exc_info:
+        service.assign_patients_to_batch(
+            actor_id=comp.account_id or "admin",
+            company_id=comp.id,
+            batch_id=batch.id,
+            req=BatchAssignPatientsRequest(patient_ids=[patients[0].id]),
+        )
+    assert "bị khóa" in exc_info.value.message
+
+    # 3. Cố gắng sửa đợt khi đang khóa -> phải ném ngoại lệ
+    with pytest.raises(AppException) as exc_info:
+        service.update_exam_batch(
+            actor_id=comp.account_id or "admin",
+            company_id=comp.id,
+            batch_id=batch.id,
+            req=CompanyExamBatchUpdate(name="Đổi tên khi khóa"),
+        )
+    assert "bị khóa" in exc_info.value.message
+
+    # 4. Mở lại đợt khám với lý do hợp lệ
+    req_unlock = CompanyBatchUnlockRequest(unlock_reason="Bổ sung danh sách nhân viên mới gia nhập phòng kỹ thuật")
+    unlocked_batch = service.unlock_exam_batch(
+        actor_id=comp.account_id or "admin",
+        company_id=comp.id,
+        batch_id=batch.id,
+        req=req_unlock,
+    )
+    assert unlocked_batch.is_locked is False
+    assert unlocked_batch.unlock_reason == "Bổ sung danh sách nhân viên mới gia nhập phòng kỹ thuật"
+    assert unlocked_batch.unlocked_at is not None
+
+    # 5. Gán nhân viên sau khi mở lại thành công -> kiểm tra tạo thông báo cho tài khoản bệnh nhân
+    assigned = service.assign_patients_to_batch(
+        actor_id=comp.account_id or "admin",
+        company_id=comp.id,
+        batch_id=batch.id,
+        req=BatchAssignPatientsRequest(patient_ids=[patients[0].id]),
+    )
+    assert len(assigned) >= 1
+
+    # Kiểm tra bệnh nhân nhận được thông báo
+    if patients[0].account_id:
+        notifs = service.list_notifications(account_id=patients[0].account_id)
+        assert len(notifs) >= 1
+        assert "Đợt Khám Test Khóa Mở" in notifs[0].content
+
+
+def test_patient_owner_profile_uniqueness(db):
+    """Test nguyên tắc 1 tài khoản chỉ có duy nhất 1 hồ sơ chính chủ."""
+    service = PatientService(db)
+    account = db.query(Account).filter(Account.username == "patient").first()
+    assert account is not None
+
+    # Lấy profile chính chủ
+    owner_profile = service.get_profile(account.id)
+    assert owner_profile is not None
+    assert owner_profile.is_account_owner is True
+
+    # Tạo thêm hồ sơ người thân cho tài khoản này
+    from app.schemas.patient import PatientProfileCreate
+    relative_profile = service.create_profile(
+        account_id=account.id,
+        req=PatientProfileCreate(
+            full_name="Người Thân Test",
+            date_of_birth=date(1995, 5, 20),
+            gender="FEMALE",
+            phone_number="0911223344",
+        ),
+    )
+    assert relative_profile.is_account_owner is False
+
+    # Gọi lại get_profile -> vẫn phải trả về đúng hồ sơ chính chủ, không bị hồ sơ người thân ghi đè
+    resolved_profile = service.get_profile(account.id)
+    assert resolved_profile.id == owner_profile.id
+    assert resolved_profile.is_account_owner is True
+

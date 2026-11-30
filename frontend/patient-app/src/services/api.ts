@@ -51,7 +51,7 @@ export function readSession(): AuthSession | null {
   if (!stored) return null;
   try {
     const session: AuthSession = JSON.parse(stored) as AuthSession;
-    if (session.role === 'PATIENT' && session.access_token && !isTokenExpired(session.access_token)) {
+    if (session.access_token && !isTokenExpired(session.access_token)) {
       return session;
     }
     // Token không hợp lệ hoặc đã hết hạn -> tự động xóa phiên cũ
@@ -104,6 +104,14 @@ export const patientApi = {
     request<AuthSession>('/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) }),
   register: (input: Record<string, string>) =>
     request<DemoRegistration>('/auth/register-patient', { method: 'POST', body: JSON.stringify(input) }),
+  registerCompany: (input: Record<string, string>) =>
+    request<{
+      account_id: string;
+      username: string;
+      company_name: string;
+      status: string;
+      message: string;
+    }>('/auth/register-company', { method: 'POST', body: JSON.stringify(input) }),
   verify: (username: string, code: string) =>
     request<AuthSession>('/auth/verify-patient', { method: 'POST', body: JSON.stringify({ username, code }) }),
   profile: (token: string) => request<PatientProfile>('/patients/me', {}, token),
@@ -122,6 +130,10 @@ export const patientApi = {
     }, token),
   updateProfile: (token: string, input: PatientProfileUpdate) =>
     request<PatientProfile>('/patients/me', { method: 'PATCH', body: JSON.stringify(input) }, token),
+  updateRelativeProfile: (token: string, patientId: string, input: PatientProfileUpdate) =>
+    request<PatientProfile>(`/patients/me/profiles/${patientId}`, { method: 'PATCH', body: JSON.stringify(input) }, token),
+  deleteRelativeProfile: (token: string, patientId: string) =>
+    request<void>(`/patients/me/profiles/${patientId}`, { method: 'DELETE' }, token),
   packages: () => request<PackageSummary[]>('/packages'),
   packageSchedules: (packageId: string, month?: string) =>
     request<import('../types/api').PackageAvailableSchedules>(`/packages/${packageId}/available-schedules${month ? `?month=${month}` : ''}`),
@@ -177,4 +189,252 @@ export const patientApi = {
   },
   specialties: () => request<string[]>('/doctors/specialties'),
   doctor: (doctorId: string) => request<DoctorDetail>(`/doctors/${doctorId}`),
+  healthRecords: (
+    token: string,
+    params?: { patient_id?: string; tab?: string; from_date?: string; to_date?: string },
+  ) => {
+    const sp = new URLSearchParams();
+    if (params?.patient_id) sp.set('patient_id', params.patient_id);
+    if (params?.tab) sp.set('tab', params.tab);
+    if (params?.from_date) sp.set('from_date', params.from_date);
+    if (params?.to_date) sp.set('to_date', params.to_date);
+    const qs = sp.toString();
+    return request<import('../types/api').HealthRecordTabResponse>(
+      `/patients/me/health-records${qs ? `?${qs}` : ''}`,
+      {},
+      token,
+    );
+  },
+  labResults: (token: string, patientId?: string) =>
+    request<import('../types/api').LabResultItemResponse[]>(
+      `/patients/me/lab-results${patientId ? `?patient_id=${patientId}` : ''}`,
+      {},
+      token,
+    ),
+  imagingPacs: (token: string, patientId?: string) =>
+    request<import('../types/api').ImagingPacsItemResponse[]>(
+      `/patients/me/imaging-pacs${patientId ? `?patient_id=${patientId}` : ''}`,
+      {},
+      token,
+    ),
+  medicalHistory: (token: string, patientId?: string) =>
+    request<import('../types/api').PatientMedicalHistoryResponse>(
+      `/patients/me/medical-history${patientId ? `?patient_id=${patientId}` : ''}`,
+      {},
+      token,
+    ),
+  companies: (search?: string) => {
+    const sp = new URLSearchParams();
+    if (search) sp.set('search', search);
+    const qs = sp.toString();
+    return request<import('../types/api').CompanySummary[]>(`/companies${qs ? `?${qs}` : ''}`);
+  },
+  joinCompany: (token: string, companyId: string, consentShareHealth: boolean, patientId?: string) =>
+    request<import('../types/api').PatientProfile>(
+      `/patients/me/company/join${patientId ? `?patient_id=${patientId}` : ''}`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ company_id: companyId, consent_share_health: consentShareHealth }),
+      },
+      token,
+    ),
+  updateCompanyConsent: (token: string, isConsented: boolean, patientId?: string) =>
+    request<import('../types/api').PatientProfile>(
+      `/patients/me/company/consent${patientId ? `?patient_id=${patientId}` : ''}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ is_health_share_consented: isConsented }),
+      },
+      token,
+    ),
+  leaveCompany: (token: string, patientId?: string) =>
+    request<import('../types/api').PatientProfile>(
+      `/patients/me/company/leave${patientId ? `?patient_id=${patientId}` : ''}`,
+      {
+        method: 'POST',
+      },
+      token,
+    ),
+  managedCompany: (token: string) =>
+    request<import('../types/api').CompanySummary | null>('/patients/me/managed-company', {}, token),
+  companyMembers: (token: string, companyId: string, status?: string) => {
+    const sp = new URLSearchParams();
+    if (status) sp.set('status', status);
+    const qs = sp.toString();
+    return request<import('../types/api').CompanyMemberItem[]>(
+      `/companies/${companyId}/members${qs ? `?${qs}` : ''}`,
+      {},
+      token,
+    );
+  },
+  approveCompanyMember: (token: string, companyId: string, patientId: string) =>
+    request<{ message: string }>(
+      `/companies/${companyId}/members/${patientId}/approve`,
+      { method: 'POST' },
+      token,
+    ),
+  rejectCompanyMember: (token: string, companyId: string, patientId: string, reason?: string) =>
+    request<{ message: string }>(
+      `/companies/${companyId}/members/${patientId}/reject`,
+      {
+        method: 'POST',
+        body: reason ? JSON.stringify({ rejection_reason: reason }) : undefined,
+      },
+      token,
+    ),
+  createProxyCompanyMember: (
+    token: string,
+    companyId: string,
+    data: import('../types/api').CompanyMemberProxyCreateRequest,
+  ) =>
+    request<import('../types/api').PatientProfile>(
+      `/companies/${companyId}/members/proxy`,
+      {
+        method: 'POST',
+        body: JSON.stringify(data),
+      },
+      token,
+    ),
+  updateCompanyProfile: (
+    token: string,
+    companyId: string,
+    data: import('../types/api').CompanyProfileUpdateRequest,
+  ) =>
+    request<import('../types/api').CompanySummary>(
+      `/companies/${companyId}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      },
+      token,
+    ),
+  removeCompanyMember: (token: string, companyId: string, patientId: string) =>
+    request<{ message: string }>(
+      `/companies/${companyId}/members/${patientId}`,
+      { method: 'DELETE' },
+      token,
+    ),
+  companyHealthSummaries: (token: string, companyId: string) =>
+    request<import('../types/api').HealthSummaryItem[]>(
+      `/companies/${companyId}/health-summaries`,
+      {},
+      token,
+    ),
+  companyPackages: (token: string, companyId: string) =>
+    request<import('../types/api').CompanyPackageOption[]>(
+      `/companies/${companyId}/packages`,
+      {},
+      token,
+    ),
+  orderCompanyPackage: (
+    token: string,
+    companyId: string,
+    data: import('../types/api').CompanyPackageOrderRequest,
+  ) =>
+    request<import('../types/api').CompanyPackageOption>(
+      `/companies/${companyId}/packages`,
+      {
+        method: 'POST',
+        body: JSON.stringify(data),
+      },
+      token,
+    ),
+  companyBatches: (token: string, companyId: string) =>
+    request<import('../types/api').CompanyExamBatchItem[]>(
+      `/companies/${companyId}/batches`,
+      {},
+      token,
+    ),
+  createCompanyBatch: (
+    token: string,
+    companyId: string,
+    data: import('../types/api').CreateBatchRequest,
+  ) =>
+    request<import('../types/api').CompanyExamBatchItem>(
+      `/companies/${companyId}/batches`,
+      {
+        method: 'POST',
+        body: JSON.stringify(data),
+      },
+      token,
+    ),
+  updateCompanyBatch: (
+    token: string,
+    companyId: string,
+    batchId: string,
+    data: import('../types/api').CompanyExamBatchUpdate,
+  ) =>
+    request<import('../types/api').CompanyExamBatchItem>(
+      `/companies/${companyId}/batches/${batchId}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      },
+      token,
+    ),
+  cancelCompanyBatch: (token: string, companyId: string, batchId: string) =>
+    request<import('../types/api').CompanyExamBatchItem>(
+      `/companies/${companyId}/batches/${batchId}/cancel`,
+      { method: 'POST' },
+      token,
+    ),
+  assignBatchPatients: (
+    token: string,
+    companyId: string,
+    batchId: string,
+    patientIds: string[],
+  ) =>
+    request<import('../types/api').CompanyBatchPatientItem[]>(
+      `/companies/${companyId}/batches/${batchId}/assign`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ patient_ids: patientIds }),
+      },
+      token,
+    ),
+  batchPatients: (token: string, companyId: string, batchId: string) =>
+    request<import('../types/api').CompanyBatchPatientItem[]>(
+      `/companies/${companyId}/batches/${batchId}/patients`,
+      {},
+      token,
+    ),
+  removeBatchPatient: (token: string, companyId: string, batchId: string, patientId: string) =>
+    request<{ message: string }>(
+      `/companies/${companyId}/batches/${batchId}/patients/${patientId}`,
+      { method: 'DELETE' },
+      token,
+    ),
+  lockCompanyBatch: (token: string, companyId: string, batchId: string) =>
+    request<import('../types/api').CompanyExamBatchItem>(
+      `/companies/${companyId}/batches/${batchId}/lock`,
+      { method: 'POST' },
+      token,
+    ),
+  unlockCompanyBatch: (token: string, companyId: string, batchId: string, reason: string) =>
+    request<import('../types/api').CompanyExamBatchItem>(
+      `/companies/${companyId}/batches/${batchId}/unlock`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ unlock_reason: reason }),
+      },
+      token,
+    ),
+  myNotifications: (token: string) =>
+    request<import('../types/api').NotificationItem[]>(
+      '/patients/me/notifications',
+      {},
+      token,
+    ),
+  markNotificationRead: (token: string, notificationId: string) =>
+    request<{ message: string }>(
+      `/patients/me/notifications/${notificationId}/read`,
+      { method: 'POST' },
+      token,
+    ),
+  myCompanyBatches: (token: string) =>
+    request<import('../types/api').PatientCompanyBatchSummary[]>(
+      '/patients/me/company-batches',
+      {},
+      token,
+    ),
 };

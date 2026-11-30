@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
-  BookOpen, CalendarCheck2, ClipboardList, CreditCard, FileText, HeartPulse,
-  History, Map, Search, Stethoscope, X,
+  BookOpen, CalendarCheck2, CreditCard, FileText, HeartPulse,
+  History, Map, Microscope, Search, Stethoscope, Users, X,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { vi } from '../i18n/vi';
@@ -20,12 +20,13 @@ interface FeatureItem {
 const featureItems: FeatureItem[] = [
   { id: 'book', title: vi.menuBookVisit, description: vi.menuBookVisitDescription, icon: Stethoscope, destination: 'booking' },
   { id: 'history', title: vi.menuBookingHistory, description: vi.menuBookingHistoryDescription, icon: History, destination: 'bookingHistory' },
-  { id: 'fees', title: vi.menuHospitalFees, description: vi.menuHospitalFeesDescription, icon: CreditCard, destination: 'hospitalFees', demo: true },
-  { id: 'invoice', title: vi.menuInvoices, description: vi.menuInvoicesDescription, icon: FileText, destination: 'invoices', demo: true },
-  { id: 'health', title: vi.menuHealthRecord, description: vi.menuHealthRecordDescription, icon: HeartPulse, preview: 'healthRecord' },
-  { id: 'results', title: vi.menuResults, description: vi.menuResultsDescription, icon: ClipboardList, preview: 'results' },
+  { id: 'fees', title: vi.menuHospitalFees, description: vi.menuHospitalFeesDescription, icon: CreditCard, destination: 'hospitalFees' },
+  { id: 'invoice', title: vi.menuInvoices, description: vi.menuInvoicesDescription, icon: FileText, destination: 'invoices' },
+  { id: 'health', title: vi.menuHealthRecord, description: vi.menuHealthRecordDescription, icon: HeartPulse, destination: 'healthRecordHub' },
+  { id: 'results', title: vi.menuResults, description: vi.menuResultsDescription, icon: Microscope, destination: 'labResultsShortcut' },
   { id: 'schedule', title: vi.menuAppointments, description: vi.menuAppointmentsDescription, icon: CalendarCheck2, destination: 'appointments' },
-  { id: 'guide', title: vi.menuGuide, description: vi.menuGuideDescription, icon: BookOpen, destination: 'guide', demo: true },
+  { id: 'manage-profiles', title: 'Quản lý hồ sơ người thân', description: 'Chỉnh sửa thông tin hoặc xóa hồ sơ người thân trong tài khoản', icon: Users, destination: 'manageProfiles' },
+  { id: 'guide', title: vi.menuGuide, description: vi.menuGuideDescription, icon: BookOpen, destination: 'guide' },
   { id: 'journey', title: vi.menuJourney, description: vi.menuJourneyDescription, icon: Map, destination: 'journey' },
 ];
 
