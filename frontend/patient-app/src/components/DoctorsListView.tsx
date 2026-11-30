@@ -8,7 +8,6 @@ import {
   Award,
   ShieldCheck,
   ArrowRight,
-  Sparkles,
   Building2,
   CheckCircle2,
   UserCheck
@@ -181,8 +180,6 @@ export const DoctorsListView: React.FC<DoctorsListViewProps> = ({ onBookDoctor }
     return matchDay && matchSpecialty;
   });
 
-  const activeDayInfo = daysOfWeekList.find((d) => d.key === selectedDay);
-
   return (
     <div className="space-y-6 font-sans animate-in fade-in duration-200">
       {/* 1. Header Giới Thiệu Chuyên Gia */}
@@ -249,21 +246,19 @@ export const DoctorsListView: React.FC<DoctorsListViewProps> = ({ onBookDoctor }
           {daysOfWeekList.map((day) => {
             const isDaySelected = selectedDay === day.key;
             const isToday = defaultDayKey === day.key;
-            // Đếm bác sĩ trực trong ngày
-            const docsInDay = mockDoctors.filter((d) => d.scheduledDays.includes(day.key));
 
             return (
               <button
                 key={day.key}
                 type="button"
                 onClick={() => setSelectedDay(day.key)}
-                className={`p-3 rounded-2xl border-2 transition-all cursor-pointer text-left flex flex-col justify-between space-y-1.5 relative ${
+                className={`py-3 px-2 rounded-2xl border-2 transition-all cursor-pointer text-center flex items-center justify-center relative ${
                   isDaySelected
                     ? 'border-blue-600 bg-blue-50/80 shadow-md ring-2 ring-blue-500/20'
                     : 'border-slate-200 bg-white hover:border-blue-300 hover:bg-slate-50'
                 }`}
               >
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-center gap-1.5 flex-wrap">
                   <span
                     className={`text-xs font-black ${
                       isDaySelected ? 'text-blue-700' : 'text-slate-800'
@@ -272,21 +267,10 @@ export const DoctorsListView: React.FC<DoctorsListViewProps> = ({ onBookDoctor }
                     {day.label}
                   </span>
                   {isToday && (
-                    <span className="text-[9px] font-black bg-rose-500 text-white px-1.5 py-0.2 rounded-md">
+                    <span className="text-[9px] font-black bg-rose-500 text-white px-1.5 py-0.5 rounded-md">
                       Hôm nay
                     </span>
                   )}
-                </div>
-
-                <div className="text-[10px] text-slate-500 line-clamp-1 leading-tight">
-                  {docsInDay.map((d) => d.fullName.replace(/^.*?\.\s*/, '')).join(', ')}
-                </div>
-
-                <div className="flex items-center justify-between pt-1 border-t border-slate-100">
-                  <span className="text-[10px] font-bold text-blue-900 bg-blue-100/70 px-1.5 py-0.5 rounded">
-                    {docsInDay.length} Bác Sĩ
-                  </span>
-                  {isDaySelected && <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 shrink-0" />}
                 </div>
               </button>
             );
@@ -318,21 +302,6 @@ export const DoctorsListView: React.FC<DoctorsListViewProps> = ({ onBookDoctor }
             </button>
           ))}
         </div>
-
-        {/* Lời dẫn ngày đang xem */}
-        {selectedDay !== 'ALL' && activeDayInfo && (
-          <div className="p-3 bg-blue-50/80 rounded-2xl border border-blue-200 text-xs text-blue-950 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
-              <span>
-                Đang xem bác sĩ tiêu biểu ngày <strong>{activeDayInfo.label}</strong> ({activeDayInfo.desc})
-              </span>
-            </div>
-            <span className="text-[11px] font-bold text-blue-700 bg-white px-2.5 py-1 rounded-xl border border-blue-200 shrink-0 shadow-2xs">
-              {filteredDoctors.length} Chuyên Gia Trực Tiếp Khám
-            </span>
-          </div>
-        )}
       </div>
 
       {/* 3. Danh Sách Thẻ Bác Sĩ Tiêu Biểu */}

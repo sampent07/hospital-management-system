@@ -15,7 +15,9 @@ import {
   Building2,
   Users,
   Wallet,
-  QrCode
+  QrCode,
+  Printer,
+  X
 } from 'lucide-react';
 import { BookingAppointment, Route, PatientProfile } from '../types';
 import { defaultPatientProfilesList } from '../utils/mockImagingData';
@@ -82,6 +84,90 @@ export const RegisteredPackagesView: React.FC<RegisteredPackagesViewProps> = ({
     });
   }, [registeredBookings, selectedProfileFilterId, activeProfile]);
 
+  // Trạng thái mở popup xem Mã QR Check-in tiếp nhận tại Kiosk
+  const [qrModalBooking, setQrModalBooking] = useState<BookingAppointment | null>(null);
+
+  // Modal hiển thị mã QR Check-in tiếp nhận tại Kiosk
+  const renderQrModal = (booking: BookingAppointment) => (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
+      <div className="bg-white w-full max-w-sm rounded-3xl shadow-2xl border border-slate-200 p-6 space-y-4 text-center relative animate-in zoom-in-95 duration-200">
+        <button
+          type="button"
+          onClick={() => setQrModalBooking(null)}
+          className="absolute right-4 top-4 p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+          title="Đóng cửa sổ"
+        >
+          <X className="w-4 h-4" />
+        </button>
+
+        <div>
+          <span className="text-[11px] font-bold text-blue-600 uppercase tracking-wide bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200">
+            Tiếp Nhận Thông Minh Kiosk
+          </span>
+          <h3 className="text-base font-black text-slate-900 mt-1.5">
+            Mã QR Check-in Khám Bệnh
+          </h3>
+          <p className="text-xs text-slate-500 mt-1">
+            Quét mã này tại cây Kiosk hoặc quầy Lễ tân để nhận ngay số thứ tự ưu tiên
+          </p>
+        </div>
+
+        {/* Khung QR to rõ */}
+        <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 inline-block shadow-inner">
+          <div className="w-44 h-44 bg-white border border-slate-300 rounded-xl flex flex-col items-center justify-center gap-2 p-2">
+            <QrCode className="w-32 h-32 text-slate-900" />
+            <span className="text-[11px] font-mono font-black text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
+              #{booking.bookingCode}
+            </span>
+          </div>
+        </div>
+
+        {/* Thông tin đợt khám */}
+        <div className="text-xs text-slate-600 space-y-1.5 text-left bg-slate-50 p-3.5 rounded-2xl border border-slate-100">
+          <div className="flex justify-between">
+            <span className="text-slate-400">Bệnh nhân:</span>
+            <strong className="text-slate-800">{booking.contactName}</strong>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-slate-400">Gói khám:</span>
+            <span className="font-bold text-slate-800 text-right truncate max-w-[180px]" title={booking.packageName}>
+              {booking.packageName}
+            </span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-slate-400">Thời gian:</span>
+            <strong className="text-blue-700">{booking.appointmentDate} ({booking.timeSlot})</strong>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-slate-400">Địa điểm:</span>
+            <span className="text-slate-700 text-right truncate max-w-[180px]" title={booking.facilityName}>
+              {booking.facilityName}
+            </span>
+          </div>
+        </div>
+
+        {/* Nút In & Đóng */}
+        <div className="flex items-center gap-2 pt-1">
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5"
+          >
+            <Printer className="w-4 h-4 text-slate-600" />
+            <span>In Phiếu Hẹn</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setQrModalBooking(null)}
+            className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition-all cursor-pointer shadow-sm"
+          >
+            Đóng Cửa Sổ
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
   // NẾU ĐANG CHỌN MỘT GÓI ĐÃ ĐĂNG KÝ -> HIỂN THỊ LỘ TRÌNH KHÁM TƯƠNG ỨNG
   if (selectedBooking) {
     const isCompleted = selectedBooking.status === 'COMPLETED';
@@ -122,18 +208,33 @@ export const RegisteredPackagesView: React.FC<RegisteredPackagesViewProps> = ({
             </div>
           </div>
 
-          {/* Tag Thời Gian Đã Đăng Ký Khám */}
-          <div className="flex items-center gap-2 sm:gap-3 bg-blue-50 border border-blue-200 p-2.5 rounded-2xl text-xs text-blue-900 shrink-0">
-            <Calendar className="w-4 h-4 text-blue-600 shrink-0" />
-            <div>
-              <span className="font-bold text-slate-800">{selectedBooking.appointmentDate}</span>
-              <span className="text-blue-600 font-semibold block text-[11px]">{selectedBooking.timeSlot}</span>
+          {/* Cụm Phải: Tag Thời Gian & Nút Mã QR Check-in */}
+          <div className="flex items-center gap-2 shrink-0 flex-wrap sm:flex-nowrap">
+            <div className="flex items-center gap-2 sm:gap-3 bg-blue-50 border border-blue-200 p-2.5 rounded-2xl text-xs text-blue-900 shrink-0">
+              <Calendar className="w-4 h-4 text-blue-600 shrink-0" />
+              <div>
+                <span className="font-bold text-slate-800">{selectedBooking.appointmentDate}</span>
+                <span className="text-blue-600 font-semibold block text-[11px]">{selectedBooking.timeSlot}</span>
+              </div>
             </div>
+
+            <button
+              type="button"
+              onClick={() => setQrModalBooking(selectedBooking)}
+              className="flex items-center gap-1.5 px-3.5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-2xl text-xs font-bold transition-all shadow-md shadow-blue-500/20 hover:shadow-lg cursor-pointer shrink-0 active:scale-95"
+              title="Xem mã QR check-in tiếp nhận tại Kiosk hoặc quầy Lễ tân"
+            >
+              <QrCode className="w-4 h-4" />
+              <span>Mã QR Check-in</span>
+            </button>
           </div>
         </div>
 
         {/* LỘ TRÌNH KHÁM CHI TIẾT TƯƠNG ỨNG VỚI GÓI ĐÃ ĐĂNG KÝ */}
         <LiveJourney currentRoute={currentRoute} queueNumber={queueNumber} onGoToResults={onGoToResults} />
+
+        {/* Modal QR Check-in */}
+        {qrModalBooking && renderQrModal(qrModalBooking)}
       </div>
     );
   }
@@ -543,25 +644,43 @@ export const RegisteredPackagesView: React.FC<RegisteredPackagesViewProps> = ({
                     )}
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => onSelectBooking(booking)}
-                    className={`py-2.5 px-4 font-bold rounded-xl text-xs transition-all flex items-center gap-1.5 cursor-pointer ${
-                      isCompleted
-                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
-                        : 'bg-blue-600 hover:bg-blue-700 text-white group-hover:shadow-md group-hover:shadow-blue-500/20'
-                    }`}
-                  >
-                    <Navigation className="w-3.5 h-3.5" />
-                    <span>Xem Lộ Trình Khám Này</span>
-                    <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setQrModalBooking(booking);
+                      }}
+                      className="p-2.5 bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 hover:border-blue-300 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5"
+                      title="Xem mã QR check-in tiếp nhận tại Kiosk"
+                    >
+                      <QrCode className="w-3.5 h-3.5 text-slate-600" />
+                      <span className="hidden sm:inline">Mã QR</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onSelectBooking(booking)}
+                      className={`py-2.5 px-4 font-bold rounded-xl text-xs transition-all flex items-center gap-1.5 cursor-pointer ${
+                        isCompleted
+                          ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
+                          : 'bg-blue-600 hover:bg-blue-700 text-white group-hover:shadow-md group-hover:shadow-blue-500/20'
+                      }`}
+                    >
+                      <Navigation className="w-3.5 h-3.5" />
+                      <span>Xem Lộ Trình Khám Này</span>
+                      <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                    </button>
+                  </div>
                 </div>
               </div>
             );
           })}
         </div>
       )}
+
+      {/* Modal QR Check-in Tiếp Nhận */}
+      {qrModalBooking && renderQrModal(qrModalBooking)}
     </div>
   );
 };
