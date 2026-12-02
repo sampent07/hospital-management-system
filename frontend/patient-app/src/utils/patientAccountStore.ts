@@ -127,6 +127,17 @@ export function saveUserBookings(user: PatientUser | null, list: BookingAppointm
   }
 }
 
+/** Phát sự kiện đồng bộ thông báo trong cùng tab trình duyệt */
+function notifyUpdated(): void {
+  try {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('smart-opd-notifications-updated'));
+    }
+  } catch {
+    // ignore
+  }
+}
+
 /** Lấy danh sách thông báo riêng theo từng tài khoản */
 export function getUserNotifications(
   user: PatientUser | null,
@@ -135,19 +146,32 @@ export function getUserNotifications(
   if (!user || user.accountType === 'CORPORATE') return [];
 
   const key = `smart_opd_patient_notifications_${user.id}`;
+  let existing: PatientNotificationItem[] | null = null;
   try {
     const saved = localStorage.getItem(key);
-    if (saved) return JSON.parse(saved);
+    if (saved) existing = JSON.parse(saved);
   } catch {
     // ignore
   }
 
   if (isDemoHungUser(user)) {
-    saveUserNotifications(user, defaultsForHung);
-    return defaultsForHung;
+    if (!localStorage.getItem('smart_opd_hung_notifs_seeded_v1')) {
+      const merged = [
+        ...(existing || []),
+        ...defaultsForHung.filter((d) => !(existing || []).some((e) => e.id === d.id))
+      ];
+      try {
+        localStorage.setItem(key, JSON.stringify(merged));
+        localStorage.setItem('smart_opd_hung_notifs_seeded_v1', '1');
+      } catch {
+        // ignore
+      }
+      return merged;
+    }
+    return existing || [];
   }
 
-  return [];
+  return existing || [];
 }
 
 export function saveUserNotifications(
@@ -157,6 +181,25 @@ export function saveUserNotifications(
   if (!user || user.accountType === 'CORPORATE') return;
   try {
     localStorage.setItem(`smart_opd_patient_notifications_${user.id}`, JSON.stringify(list));
+    notifyUpdated();
+  } catch {
+    // ignore
+  }
+}
+
+/** Đẩy một thông báo mới tới tài khoản cá nhân cụ thể theo userId (ví dụ từ Doanh nghiệp duyệt / từ chối) */
+export function addNotificationForUserId(
+  userId: string,
+  notif: PatientNotificationItem
+): void {
+  if (!userId) return;
+  const key = `smart_opd_patient_notifications_${userId}`;
+  try {
+    const saved = localStorage.getItem(key);
+    const list: PatientNotificationItem[] = saved ? JSON.parse(saved) : [];
+    const updated = [notif, ...list.filter((n) => n.id !== notif.id)];
+    localStorage.setItem(key, JSON.stringify(updated));
+    notifyUpdated();
   } catch {
     // ignore
   }

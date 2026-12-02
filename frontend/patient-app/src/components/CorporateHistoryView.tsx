@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   History,
   CheckCircle2,
@@ -9,14 +9,19 @@ import {
   ArrowLeft,
   CalendarPlus,
   ChevronRight,
-  Trash2
+  Trash2,
+  CalendarRange,
+  Lock
 } from 'lucide-react';
-import { BookingAppointment, CorporateExamParticipant } from '../types';
-import { getCorporateParticipants } from '../utils/corporateStore';
+import { CorporateExamBatch, CorporateExamParticipant } from '../types';
+import {
+  getCorporateParticipants,
+  getUserExamResultSharePreference
+} from '../utils/corporateStore';
 
 interface CorporateHistoryViewProps {
-  bookings: BookingAppointment[];
-  onDeleteBatch: (bookingCode: string) => void;
+  batches: CorporateExamBatch[];
+  onDeleteBatch: (batchCode: string) => void;
 }
 
 /** Định dạng thời gian tạo UTC (ISO 8601) sang giờ địa phương để hiển thị */
@@ -35,33 +40,45 @@ function formatCreatedTime(iso?: string): string {
 }
 
 export const CorporateHistoryView: React.FC<CorporateHistoryViewProps> = ({
-  bookings,
+  batches,
   onDeleteBatch
 }) => {
   // Chỉ lấy danh sách các đợt khám ĐÃ HOÀN THÀNH
-  const completedBookings = useMemo(
-    () => bookings.filter((b) => b.status === 'COMPLETED'),
-    [bookings]
+  const completedBatches = useMemo(
+    () => batches.filter((b) => b.status === 'COMPLETED'),
+    [batches]
   );
 
   // Mặc định chỉ hiện danh sách lịch sử các đợt; nhấn vào đợt cụ thể mới mở chi tiết đã/chưa khám
-  const [selectedBookingCode, setSelectedBookingCode] = useState<string | null>(null);
+  const [selectedBatchCode, setSelectedBatchCode] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'EXAMINED' | 'NOT_EXAMINED'>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [privacyRefreshTick, setPrivacyRefreshTick] = useState<number>(0);
+
+  // Đồng bộ quyền chia sẻ kết quả khám khi nhân viên thay đổi ở tab/tài khoản cá nhân
+  useEffect(() => {
+    const syncPrivacy = () => setPrivacyRefreshTick((t) => t + 1);
+    window.addEventListener('storage', syncPrivacy);
+    window.addEventListener('smart-opd-notifications-updated', syncPrivacy);
+    return () => {
+      window.removeEventListener('storage', syncPrivacy);
+      window.removeEventListener('smart-opd-notifications-updated', syncPrivacy);
+    };
+  }, []);
 
   const allParticipants: CorporateExamParticipant[] = useMemo(
     () => getCorporateParticipants(),
-    [completedBookings]
+    [completedBatches]
   );
 
   const selectedBatch = useMemo(() => {
-    if (!selectedBookingCode) return null;
-    return completedBookings.find((b) => b.bookingCode === selectedBookingCode) || null;
-  }, [completedBookings, selectedBookingCode]);
+    if (!selectedBatchCode) return null;
+    return completedBatches.find((b) => b.batchCode === selectedBatchCode) || null;
+  }, [completedBatches, selectedBatchCode]);
 
   const batchParticipants = useMemo(() => {
     if (!selectedBatch) return [];
-    return allParticipants.filter((p) => p.bookingCode === selectedBatch.bookingCode);
+    return allParticipants.filter((p) => p.bookingCode === selectedBatch.batchCode);
   }, [allParticipants, selectedBatch]);
 
   const examinedCount = batchParticipants.filter((p) => p.examStatus === 'EXAMINED').length;
@@ -81,8 +98,8 @@ export const CorporateHistoryView: React.FC<CorporateHistoryViewProps> = ({
     });
   }, [batchParticipants, statusFilter, searchQuery]);
 
-  const handleOpenBatchHistory = (bookingCode: string) => {
-    setSelectedBookingCode(bookingCode);
+  const handleOpenBatchHistory = (batchCode: string) => {
+    setSelectedBatchCode(batchCode);
     setStatusFilter('ALL');
     setSearchQuery('');
   };
@@ -101,13 +118,13 @@ export const CorporateHistoryView: React.FC<CorporateHistoryViewProps> = ({
           </h1>
           <p className="text-xs md:text-sm text-slate-500 mt-1">
             {selectedBatch
-              ? `Chi tiết tình hình khám của nhân viên trong đợt #${selectedBatch.bookingCode}`
+              ? `Chi tiết tình hình khám của nhân viên trong ${selectedBatch.batchName} (#${selectedBatch.batchCode})`
               : 'Nhấn vào từng đợt khám đã hoàn thành bên dưới để xem nhân viên nào đã khám và chưa khám.'}
           </p>
         </div>
       </div>
 
-      {completedBookings.length === 0 ? (
+      {completedBatches.length === 0 ? (
         <div className="bg-white p-10 rounded-3xl border border-slate-200 text-center space-y-2">
           <History className="w-10 h-10 text-slate-400 mx-auto" />
           <h3 className="text-base font-bold text-slate-800">
@@ -121,26 +138,26 @@ export const CorporateHistoryView: React.FC<CorporateHistoryViewProps> = ({
         /* MÀN HÌNH 1: DANH SÁCH ĐỢT KHÁM ĐÃ HOÀN THÀNH (DÀN NGANG TOÀN BỘ CHIỀU RỘNG) */
         <div className="space-y-3">
           <div className="text-xs font-bold uppercase tracking-wider text-slate-500 px-1">
-            Danh Sách Đợt Khám Đã Hoàn Thành ({completedBookings.length})
+            Danh Sách Đợt Khám Đã Hoàn Thành ({completedBatches.length})
           </div>
 
           <div className="space-y-3">
-            {completedBookings.map((batch) => {
-              const listInBatch = allParticipants.filter((p) => p.bookingCode === batch.bookingCode);
+            {completedBatches.map((batch) => {
+              const listInBatch = allParticipants.filter((p) => p.bookingCode === batch.batchCode);
               const doneCount = listInBatch.filter((p) => p.examStatus === 'EXAMINED').length;
               const pendingCount = listInBatch.filter((p) => p.examStatus === 'NOT_EXAMINED').length;
-              const createdStr = formatCreatedTime(batch.createdAt || batch.paidAt);
+              const createdStr = formatCreatedTime(batch.createdAt);
 
               return (
                 <div
-                  key={batch.bookingCode}
+                  key={batch.batchCode}
                   role="button"
                   tabIndex={0}
-                  onClick={() => handleOpenBatchHistory(batch.bookingCode)}
+                  onClick={() => handleOpenBatchHistory(batch.batchCode)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
-                      handleOpenBatchHistory(batch.bookingCode);
+                      handleOpenBatchHistory(batch.batchCode);
                     }
                   }}
                   className="w-full text-left p-5 rounded-3xl border-2 border-slate-200 bg-white hover:border-emerald-500 hover:shadow-md transition-all cursor-pointer space-y-3 group"
@@ -149,7 +166,10 @@ export const CorporateHistoryView: React.FC<CorporateHistoryViewProps> = ({
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-mono text-xs font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
-                        #{batch.bookingCode}
+                        #{batch.batchCode}
+                      </span>
+                      <span className="font-mono text-[11px] font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-lg border border-slate-200">
+                        Gói gốc: #{batch.parentBookingCode}
                       </span>
                       <span className="text-[11px] font-bold text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full">
                         ✓ Đã Hoàn Thành
@@ -162,10 +182,10 @@ export const CorporateHistoryView: React.FC<CorporateHistoryViewProps> = ({
                         e.stopPropagation();
                         if (
                           window.confirm(
-                            `Bạn có chắc muốn xóa lịch sử đợt khám #${batch.bookingCode} ("${batch.packageName}") cho gọn danh sách?`
+                            `Bạn có chắc muốn xóa lịch sử đợt khám #${batch.batchCode} ("${batch.batchName}") cho gọn danh sách?`
                           )
                         ) {
-                          onDeleteBatch(batch.bookingCode);
+                          onDeleteBatch(batch.batchCode);
                         }
                       }}
                       title="Xóa lịch sử đợt khám"
@@ -179,7 +199,7 @@ export const CorporateHistoryView: React.FC<CorporateHistoryViewProps> = ({
                   <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                     <div className="space-y-2 flex-1 min-w-0">
                       <h3 className="text-base sm:text-lg font-black text-slate-900 leading-snug group-hover:text-emerald-700 transition-colors">
-                        {batch.packageName}
+                        {batch.batchName} — <span className="font-bold text-slate-700">{batch.packageName}</span>
                       </h3>
 
                       <div className="text-xs text-slate-600 flex flex-wrap items-center gap-x-5 gap-y-1.5">
@@ -190,9 +210,12 @@ export const CorporateHistoryView: React.FC<CorporateHistoryViewProps> = ({
                           </span>
                         </span>
                         <span className="flex items-center gap-1.5">
-                          <Clock className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                          <CalendarRange className="w-3.5 h-3.5 text-blue-600 shrink-0" />
                           <span>
-                            Ngày khám: <strong className="text-slate-800">{batch.appointmentDate}</strong> ({batch.timeSlot})
+                            Thời gian đợt:{' '}
+                            <strong className="text-slate-800">
+                              {batch.startDate} → {batch.endDate}
+                            </strong>
                           </span>
                         </span>
                         <span className="flex items-center gap-1.5">
@@ -235,7 +258,7 @@ export const CorporateHistoryView: React.FC<CorporateHistoryViewProps> = ({
         <div className="space-y-4">
           <button
             type="button"
-            onClick={() => setSelectedBookingCode(null)}
+            onClick={() => setSelectedBatchCode(null)}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-xl text-xs font-bold shadow-2xs transition-all cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
@@ -246,28 +269,32 @@ export const CorporateHistoryView: React.FC<CorporateHistoryViewProps> = ({
             <div className="pb-3 border-b border-slate-100 space-y-1.5">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="font-mono text-xs font-bold text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-lg border border-emerald-200">
-                  #{selectedBatch.bookingCode}
+                  #{selectedBatch.batchCode}
+                </span>
+                <span className="font-mono text-[11px] font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-lg border border-slate-200">
+                  Gói gốc: #{selectedBatch.parentBookingCode}
                 </span>
                 <span className="text-[11px] font-bold text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full">
                   ✓ Đợt Khám Đã Hoàn Thành
                 </span>
               </div>
               <h2 className="text-lg font-black text-slate-900">
-                {selectedBatch.packageName}
+                {selectedBatch.batchName} — {selectedBatch.packageName}
               </h2>
               <div className="text-xs text-slate-600 flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-0.5">
                 <span className="flex items-center gap-1.5">
                   <CalendarPlus className="w-3.5 h-3.5 text-emerald-600" />
                   Thời gian tạo:{' '}
                   <strong className="text-slate-800">
-                    {formatCreatedTime(selectedBatch.createdAt || selectedBatch.paidAt)}
+                    {formatCreatedTime(selectedBatch.createdAt)}
                   </strong>
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5 text-blue-600" />
-                  Ngày khám:{' '}
-                  <strong className="text-slate-800">{selectedBatch.appointmentDate}</strong> •{' '}
-                  {selectedBatch.timeSlot}
+                  <CalendarRange className="w-3.5 h-3.5 text-blue-600" />
+                  Thời gian đợt:{' '}
+                  <strong className="text-slate-800">
+                    {selectedBatch.startDate} → {selectedBatch.endDate}
+                  </strong>
                 </span>
                 <span className="flex items-center gap-1.5">
                   <MapPin className="w-3.5 h-3.5 text-rose-500" />
@@ -340,6 +367,12 @@ export const CorporateHistoryView: React.FC<CorporateHistoryViewProps> = ({
               <div className="space-y-2.5">
                 {filteredParticipants.map((part) => {
                   const isExamined = part.examStatus === 'EXAMINED';
+                  const canViewDetail =
+                    privacyRefreshTick >= 0 &&
+                    getUserExamResultSharePreference({
+                      id: part.userId,
+                      patientCode: part.patientCode
+                    });
                   return (
                     <div
                       key={part.id}
@@ -394,9 +427,21 @@ export const CorporateHistoryView: React.FC<CorporateHistoryViewProps> = ({
                       </div>
 
                       {isExamined && (part.completedAt || part.resultSummary) && (
-                        <div className="text-[11px] text-emerald-800 bg-white px-2.5 py-1 rounded-lg border border-emerald-200/80 inline-block">
-                          {part.completedAt && <span>Hoàn tất: {part.completedAt}</span>}
-                          {part.resultSummary && <span> — {part.resultSummary}</span>}
+                        <div className="text-[11px] bg-white px-2.5 py-1.5 rounded-lg border border-emerald-200/80 inline-flex flex-wrap items-center gap-1.5">
+                          {part.completedAt && (
+                            <span className="text-emerald-800 font-medium">
+                              Hoàn tất: {part.completedAt}
+                            </span>
+                          )}
+                          {part.resultSummary &&
+                            (canViewDetail ? (
+                              <span className="text-emerald-800">— {part.resultSummary}</span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-slate-500 font-medium">
+                                <Lock className="w-3 h-3 text-slate-400" />
+                                <span>Chi tiết kết quả khám được nhân viên bảo mật</span>
+                              </span>
+                            ))}
                         </div>
                       )}
                     </div>

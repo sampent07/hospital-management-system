@@ -170,6 +170,9 @@ export interface BookingAppointment {
   status?: 'CONFIRMED' | 'COMPLETED' | 'CANCELLED';
   adminConfirmationStatus?: 'CONFIRMED' | 'UNCONFIRMED';
   pendingHeadcountRequest?: {
+    batchName?: string;
+    startDate?: string;
+    endDate?: string;
     maleEmployees: number;
     femaleEmployees: number;
     totalEmployees: number;
@@ -356,4 +359,53 @@ export interface CompanyProfileUpdateRequest {
   status: 'PENDING_ADMIN' | 'APPROVED' | 'REJECTED';
   submittedAt: string;
   submittedBy: string;
+}
+
+export interface CorporateExamBatch {
+  id: string;
+  batchCode: string;
+  companyId: string;
+  parentBookingCode: string;
+  packageId: string;
+  packageName: string;
+  batchName: string;
+  startDate: string; // YYYY-MM-DD
+  endDate: string; // YYYY-MM-DD (<= packageExpiryDate)
+  packageExpiryDate: string; // YYYY-MM-DD
+  timeSlot: string;
+  facilityName: string;
+  maleEmployees: number;
+  femaleEmployees: number;
+  totalEmployees: number;
+  status: 'OPEN' | 'COMPLETED';
+  adminConfirmationStatus: 'CONFIRMED' | 'UNCONFIRMED';
+  adminApprovalStatus?: 'PENDING' | 'APPROVED';
+  sentToAdminAt?: string;
+  unlockRequestReason?: string;
+  unlockRequestedAt?: string;
+  createdAt: string; // UTC ISO 8601
+  pendingHeadcountRequest?: {
+    batchName?: string;
+    startDate?: string;
+    endDate?: string;
+    maleEmployees: number;
+    femaleEmployees: number;
+    totalEmployees: number;
+    reasonNote?: string;
+    requestedAt: string;
+    requestedBy: string;
+  };
+}
+
+export interface CompanyInviteCode {
+  id: string;
+  code: string;
+  companyId: string;
+  companyName: string;
+  createdAt: string; // UTC ISO 8601
+  expiresAt: string; // UTC ISO 8601 (createdAt + 1 giờ)
+  createdBy: string;
+  usedAt?: string;
+  usedByUserId?: string;
+  usedByName?: string;
 }

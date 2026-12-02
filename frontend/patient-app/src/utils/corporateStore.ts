@@ -1,20 +1,45 @@
 import {
   BookingAppointment,
+  CompanyInviteCode,
   CompanyMembershipRecord,
   CompanyProfileUpdateRequest,
+  CorporateExamBatch,
   CorporateExamParticipant,
   PartnerCompany,
   PatientNotificationItem,
   PatientUser
 } from '../types';
+import { addNotificationForUserId } from './patientAccountStore';
 
 const KEYS = {
   COMPANIES: 'smart_opd_companies_directory',
   MEMBERSHIPS: 'smart_opd_company_memberships',
+  COMPANY_INVITE_CODES: 'smart_opd_company_invite_codes',
   CORP_BOOKINGS: 'smart_opd_corporate_bookings',
+  CORP_BATCHES: 'smart_opd_corporate_batches',
   CORP_PARTICIPANTS: 'smart_opd_corporate_participants',
-  CORP_PROFILE_REQUESTS: 'smart_opd_company_profile_requests'
+  CORP_PROFILE_REQUESTS: 'smart_opd_company_profile_requests',
+  EXAM_SHARE_PREFS: 'smart_opd_patient_exam_share_prefs_v1'
 };
+
+/** Trả về chuỗi ngày hôm nay YYYY-MM-DD theo múi giờ địa phương */
+export function getTodayLocalDateStr(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/** Tính tổng số lượng nhân viên tối đa của một gói khám doanh nghiệp đã đăng ký */
+export function getCorporateBookingLimit(booking: BookingAppointment): number {
+  if (booking.totalEmployees && booking.totalEmployees > 0) {
+    return booking.totalEmployees;
+  }
+  const male = booking.maleEmployees || 0;
+  const female = booking.femaleEmployees || 0;
+  return male + female > 0 ? male + female : 50;
+}
 
 /** Danh sách doanh nghiệp đang liên kết khám sức khỏe với Bệnh viện Smart OPD */
 export const defaultPartnerCompanies: PartnerCompany[] = [
@@ -181,7 +206,7 @@ export const defaultCompanyMemberships: CompanyMembershipRecord[] = [
   }
 ];
 
-/** Các đợt/gói khám doanh nghiệp đã đăng ký mẫu */
+/** Các gói khám doanh nghiệp đã đăng ký mẫu */
 export const defaultCorporateBookings: BookingAppointment[] = [
   {
     packageId: 'pkg-corp-std',
@@ -192,25 +217,25 @@ export const defaultCorporateBookings: BookingAppointment[] = [
     facilityId: 'CS1',
     facilityName: 'Cơ sở 1 (Quận 7) - Trung tâm Chẩn đoán Kỹ thuật cao',
     facilityAddress: '116 Nguyễn Thị Thập, P. Tân Hưng, Quận 7, TP.HCM',
-    appointmentDate: '2026-11-25',
+    appointmentDate: '2026-12-20',
     timeSlot: '07:00 - 11:30',
     contactName: 'Nguyễn Văn Minh (Trưởng phòng HR)',
     contactPhone: '0912 345 678',
     companyId: 'comp-smartopd',
     companyName: 'Công ty Cổ phần Công nghệ Smart OPD',
-    estimatedEmployees: '100 nhân sự (Nam: 60 • Nữ: 40)',
-    maleEmployees: 60,
-    femaleEmployees: 40,
-    totalEmployees: 100,
+    estimatedEmployees: '50 nhân sự (Nam: 30 • Nữ: 20)',
+    maleEmployees: 30,
+    femaleEmployees: 20,
+    totalEmployees: 50,
     email: 'hr@smartopd.vn',
-    notes: 'Đợt khám định kỳ Quý 4/2026 cho nhân viên khối văn phòng.',
-    bookingCode: 'DK-CORP-202611-01',
+    notes: 'Gói khám định kỳ 50 nhân sự — hạn cuối khám 20/12/2026.',
+    bookingCode: 'DK-CORP-202612-01',
     status: 'CONFIRMED',
     adminConfirmationStatus: 'UNCONFIRMED',
     paymentStatus: 'PAID_QR',
     paymentMethod: 'VIETQR',
-    paidAt: '2026-11-20T08:00:00Z',
-    createdAt: '2026-11-20T08:00:00Z'
+    paidAt: '2026-11-28T08:00:00Z',
+    createdAt: '2026-11-28T08:00:00Z'
   },
   {
     packageId: 'pkg-corp-vip',
@@ -221,7 +246,7 @@ export const defaultCorporateBookings: BookingAppointment[] = [
     facilityId: 'CS1',
     facilityName: 'Cơ sở 1 (Quận 7) - Trung tâm Chẩn đoán Kỹ thuật cao',
     facilityAddress: '116 Nguyễn Thị Thập, P. Tân Hưng, Quận 7, TP.HCM',
-    appointmentDate: '2026-12-08',
+    appointmentDate: '2026-12-28',
     timeSlot: '07:30 - 11:00',
     contactName: 'Nguyễn Văn Minh (Trưởng phòng HR)',
     contactPhone: '0912 345 678',
@@ -232,14 +257,14 @@ export const defaultCorporateBookings: BookingAppointment[] = [
     femaleEmployees: 8,
     totalEmployees: 20,
     email: 'hr@smartopd.vn',
-    notes: 'Đợt khám tầm soát chuyên sâu cấp quản lý — Đã được Admin xác nhận chốt lịch.',
+    notes: 'Gói khám tầm soát chuyên sâu cấp quản lý — hạn cuối khám 28/12/2026.',
     bookingCode: 'DK-CORP-202612-02',
     status: 'CONFIRMED',
     adminConfirmationStatus: 'CONFIRMED',
     paymentStatus: 'PAID_QR',
     paymentMethod: 'VIETQR',
-    paidAt: '2026-11-22T09:30:00Z',
-    createdAt: '2026-11-22T09:30:00Z'
+    paidAt: '2026-11-29T09:30:00Z',
+    createdAt: '2026-11-29T09:30:00Z'
   },
   {
     packageId: 'pkg-corp-office',
@@ -269,6 +294,102 @@ export const defaultCorporateBookings: BookingAppointment[] = [
     paymentMethod: 'VIETQR',
     paidAt: '2026-09-15T08:00:00Z',
     createdAt: '2026-09-15T08:00:00Z'
+  },
+  {
+    packageId: 'pkg-corp-ent',
+    packageName: 'Gói Khám Tầm Soát Hô Hấp & Tai Mũi Họng Tháng 11',
+    targetType: 'CORPORATE',
+    examMode: 'PACKAGE',
+    totalPrice: 980000,
+    facilityId: 'CS1',
+    facilityName: 'Cơ sở 1 (Quận 7) - Trung tâm Chẩn đoán Kỹ thuật cao',
+    facilityAddress: '116 Nguyễn Thị Thập, P. Tân Hưng, Quận 7, TP.HCM',
+    appointmentDate: '2026-11-25',
+    timeSlot: '07:00 - 11:30',
+    contactName: 'Nguyễn Văn Minh (Trưởng phòng HR)',
+    contactPhone: '0912 345 678',
+    companyId: 'comp-smartopd',
+    companyName: 'Công ty Cổ phần Công nghệ Smart OPD',
+    estimatedEmployees: '30 nhân sự (Nam: 15 • Nữ: 15)',
+    maleEmployees: 15,
+    femaleEmployees: 15,
+    totalEmployees: 30,
+    email: 'hr@smartopd.vn',
+    notes: 'Gói khám đã quá hạn ngày 25/11/2026 (dùng để kiểm tra bộ lọc Quá Hạn).',
+    bookingCode: 'DK-CORP-202611-EXP',
+    status: 'CONFIRMED',
+    adminConfirmationStatus: 'CONFIRMED',
+    paymentStatus: 'PAID_QR',
+    paymentMethod: 'VIETQR',
+    paidAt: '2026-11-18T08:00:00Z',
+    createdAt: '2026-11-18T08:00:00Z'
+  }
+];
+
+/** Các đợt khám đã được chia từ gói khám doanh nghiệp đã đăng ký */
+export const defaultCorporateBatches: CorporateExamBatch[] = [
+  {
+    id: 'batch-202612-01',
+    batchCode: 'DOT-202612-01',
+    companyId: 'comp-smartopd',
+    parentBookingCode: 'DK-CORP-202612-01',
+    packageId: 'pkg-corp-std',
+    packageName: 'Gói Khám Sức Khỏe Doanh Nghiệp Định Kỳ (Chuẩn TT 32/BYT)',
+    batchName: 'Đợt 1 - Khối Văn phòng',
+    startDate: '2026-12-05',
+    endDate: '2026-12-10',
+    packageExpiryDate: '2026-12-20',
+    timeSlot: '07:00 - 11:30',
+    facilityName: 'Cơ sở 1 (Quận 7) - Trung tâm Chẩn đoán Kỹ thuật cao',
+    maleEmployees: 12,
+    femaleEmployees: 8,
+    totalEmployees: 20,
+    status: 'OPEN',
+    adminConfirmationStatus: 'UNCONFIRMED',
+    adminApprovalStatus: 'PENDING',
+    createdAt: '2026-11-30T08:00:00Z'
+  },
+  {
+    id: 'batch-202612-02',
+    batchCode: 'DOT-202612-02',
+    companyId: 'comp-smartopd',
+    parentBookingCode: 'DK-CORP-202612-02',
+    packageId: 'pkg-corp-vip',
+    packageName: 'Gói Khám Tầm Soát Cán Bộ Quản Lý Doanh Nghiệp',
+    batchName: 'Đợt 1 - Cán Bộ Quản Lý',
+    startDate: '2026-12-15',
+    endDate: '2026-12-18',
+    packageExpiryDate: '2026-12-28',
+    timeSlot: '07:30 - 11:00',
+    facilityName: 'Cơ sở 1 (Quận 7) - Trung tâm Chẩn đoán Kỹ thuật cao',
+    maleEmployees: 12,
+    femaleEmployees: 8,
+    totalEmployees: 20,
+    status: 'OPEN',
+    adminConfirmationStatus: 'CONFIRMED',
+    adminApprovalStatus: 'APPROVED',
+    createdAt: '2026-11-30T09:30:00Z'
+  },
+  {
+    id: 'batch-202609-01',
+    batchCode: 'DOT-202609-01',
+    companyId: 'comp-smartopd',
+    parentBookingCode: 'DK-CORP-202609-01',
+    packageId: 'pkg-corp-office',
+    packageName: 'Gói Khám Doanh Nghiệp Văn Phòng (Tầm Soát Cột Sống, Mắt & Mỡ Máu)',
+    batchName: 'Đợt Khám Quý 3/2026',
+    startDate: '2026-09-10',
+    endDate: '2026-09-18',
+    packageExpiryDate: '2026-09-18',
+    timeSlot: '07:00 - 11:30',
+    facilityName: 'Cơ sở 1 (Quận 7) - Trung tâm Chẩn đoán Kỹ thuật cao',
+    maleEmployees: 25,
+    femaleEmployees: 20,
+    totalEmployees: 45,
+    status: 'COMPLETED',
+    adminConfirmationStatus: 'CONFIRMED',
+    adminApprovalStatus: 'APPROVED',
+    createdAt: '2026-09-08T08:00:00Z'
   }
 ];
 
@@ -276,7 +397,7 @@ export const defaultCorporateBookings: BookingAppointment[] = [
 export const defaultCorporateParticipants: CorporateExamParticipant[] = [
   {
     id: 'part-1',
-    bookingCode: 'DK-CORP-202611-01',
+    bookingCode: 'DOT-202612-01',
     userId: 'pat-demo-khoa',
     patientCode: 'BN-20261001',
     fullName: 'Nguyễn Minh Khoa',
@@ -285,12 +406,12 @@ export const defaultCorporateParticipants: CorporateExamParticipant[] = [
     age: 29,
     department: 'Phòng Kỹ thuật Phần mềm',
     examStatus: 'EXAMINED',
-    completedAt: '25/11/2026 • 09:40',
+    completedAt: '05/12/2026 • 09:40',
     resultSummary: 'Sức khỏe Loại I — Chỉ số bình thường'
   },
   {
     id: 'part-2',
-    bookingCode: 'DK-CORP-202611-01',
+    bookingCode: 'DOT-202612-01',
     userId: 'pat-demo-ha',
     patientCode: 'BN-20261002',
     fullName: 'Trần Thị Thanh Hà',
@@ -299,12 +420,12 @@ export const defaultCorporateParticipants: CorporateExamParticipant[] = [
     age: 27,
     department: 'Phòng Kiểm thử & QA',
     examStatus: 'EXAMINED',
-    completedAt: '25/11/2026 • 10:15',
+    completedAt: '05/12/2026 • 10:15',
     resultSummary: 'Sức khỏe Loại II — Cận thị nhẹ (-1.5D), thiếu vitamin D'
   },
   {
     id: 'part-3',
-    bookingCode: 'DK-CORP-202611-01',
+    bookingCode: 'DOT-202612-01',
     userId: 'pat-demo-bao',
     patientCode: 'BN-20261003',
     fullName: 'Phạm Quốc Bảo',
@@ -314,10 +435,10 @@ export const defaultCorporateParticipants: CorporateExamParticipant[] = [
     department: 'Phòng Hạ tầng Cloud',
     examStatus: 'NOT_EXAMINED'
   },
-  // Lịch sử đợt khám đã hoàn thành Quý 3/2026 (DK-CORP-202609-01)
+  // Lịch sử đợt khám đã hoàn thành Quý 3/2026 (DOT-202609-01)
   {
     id: 'part-hist-1',
-    bookingCode: 'DK-CORP-202609-01',
+    bookingCode: 'DOT-202609-01',
     userId: 'pat-demo-khoa',
     patientCode: 'BN-20261001',
     fullName: 'Nguyễn Minh Khoa',
@@ -331,7 +452,7 @@ export const defaultCorporateParticipants: CorporateExamParticipant[] = [
   },
   {
     id: 'part-hist-2',
-    bookingCode: 'DK-CORP-202609-01',
+    bookingCode: 'DOT-202609-01',
     userId: 'pat-demo-ha',
     patientCode: 'BN-20261002',
     fullName: 'Trần Thị Thanh Hà',
@@ -345,7 +466,7 @@ export const defaultCorporateParticipants: CorporateExamParticipant[] = [
   },
   {
     id: 'part-hist-3',
-    bookingCode: 'DK-CORP-202609-01',
+    bookingCode: 'DOT-202609-01',
     userId: 'pat-demo-bao',
     patientCode: 'BN-20261003',
     fullName: 'Phạm Quốc Bảo',
@@ -357,7 +478,7 @@ export const defaultCorporateParticipants: CorporateExamParticipant[] = [
   },
   {
     id: 'part-hist-4',
-    bookingCode: 'DK-CORP-202609-01',
+    bookingCode: 'DOT-202609-01',
     userId: 'pat-manual-vy',
     patientCode: 'NV-20260904',
     fullName: 'Đỗ Ngọc Thảo Vy',
@@ -433,12 +554,123 @@ export function getMembershipForUser(user: PatientUser): CompanyMembershipRecord
   );
 }
 
+/** Thời hạn hiệu lực mặc định của mỗi mã mời thành viên doanh nghiệp: 1 tiếng (3.600.000 ms) */
+const INVITE_CODE_TTL_MS = 60 * 60 * 1000;
+
+export function getCompanyInviteCodes(companyId?: string): CompanyInviteCode[] {
+  let list: CompanyInviteCode[] = [];
+  try {
+    const saved = localStorage.getItem(KEYS.COMPANY_INVITE_CODES);
+    if (saved) list = JSON.parse(saved);
+  } catch {
+    list = [];
+  }
+  if (!companyId) return list;
+  return list.filter((c) => c.companyId === companyId);
+}
+
+export function saveCompanyInviteCodes(list: CompanyInviteCode[]): void {
+  try {
+    localStorage.setItem(KEYS.COMPANY_INVITE_CODES, JSON.stringify(list));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('smart-opd-notifications-updated'));
+    }
+  } catch {
+    // ignore
+  }
+}
+
+/** Tạo mã mời thành viên mới: dùng 1 lần, hạn 1 tiếng, có thể bấm tạo liên tục nhiều mã */
+export function createCompanyInviteCode(
+  companyId: string,
+  companyName: string,
+  createdBy: string
+): { invite: CompanyInviteCode; codes: CompanyInviteCode[] } {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let suffix = '';
+  for (let i = 0; i < 6; i += 1) {
+    suffix += alphabet.charAt(Math.floor(Math.random() * alphabet.length));
+  }
+
+  const now = new Date();
+  const invite: CompanyInviteCode = {
+    id: `inv-${now.getTime()}-${suffix}`,
+    code: `INV-${suffix}`,
+    companyId,
+    companyName,
+    createdAt: now.toISOString(),
+    expiresAt: new Date(now.getTime() + INVITE_CODE_TTL_MS).toISOString(),
+    createdBy
+  };
+
+  const all = getCompanyInviteCodes();
+  const updated = [invite, ...all];
+  saveCompanyInviteCodes(updated);
+  return { invite, codes: updated.filter((c) => c.companyId === companyId) };
+}
+
+export function deleteCompanyInviteCode(codeId: string, companyId?: string): CompanyInviteCode[] {
+  const updated = getCompanyInviteCodes().filter((c) => c.id !== codeId);
+  saveCompanyInviteCodes(updated);
+  return companyId ? updated.filter((c) => c.companyId === companyId) : updated;
+}
+
 export function requestJoinCompany(
   user: PatientUser,
   company: PartnerCompany,
+  inviteCode: string,
   department?: string
-): CompanyMembershipRecord[] {
+): { memberships: CompanyMembershipRecord[]; error?: string } {
   const list = getCompanyMemberships();
+  const normalizedCode = inviteCode.trim().toUpperCase();
+
+  if (!normalizedCode) {
+    return {
+      memberships: list,
+      error: 'Vui lòng nhập Mã mời do Quản trị viên doanh nghiệp cấp!'
+    };
+  }
+
+  const allCodes = getCompanyInviteCodes();
+  const matchedInvite = allCodes.find(
+    (c) => c.code.toUpperCase() === normalizedCode && c.companyId === company.id
+  );
+
+  if (!matchedInvite) {
+    return {
+      memberships: list,
+      error: `Mã mời "${normalizedCode}" không hợp lệ hoặc không thuộc doanh nghiệp ${company.name}.`
+    };
+  }
+
+  if (matchedInvite.usedAt) {
+    return {
+      memberships: list,
+      error: `Mã mời "${normalizedCode}" đã được sử dụng (mỗi mã chỉ dùng 1 lần). Vui lòng xin HR mã mời mới!`
+    };
+  }
+
+  if (new Date(matchedInvite.expiresAt).getTime() <= Date.now()) {
+    return {
+      memberships: list,
+      error: `Mã mời "${normalizedCode}" đã hết hạn (hạn 1 tiếng kể từ lúc tạo). Vui lòng liên hệ HR tạo mã mới!`
+    };
+  }
+
+  // Đánh dấu mã mời đã sử dụng (chỉ dùng 1 lần)
+  const nowIso = new Date().toISOString();
+  const updatedCodes = allCodes.map((c) =>
+    c.id === matchedInvite.id
+      ? {
+          ...c,
+          usedAt: nowIso,
+          usedByUserId: user.id,
+          usedByName: user.fullName
+        }
+      : c
+  );
+  saveCompanyInviteCodes(updatedCodes);
+
   // Loại bỏ yêu cầu cũ của user nếu đã bị từ chối hoặc đang chờ
   const filtered = list.filter((m) => m.userId !== user.id && m.patientCode !== user.patientCode);
 
@@ -455,29 +687,123 @@ export function requestJoinCompany(
     age: user.age || 30,
     department: department?.trim() || 'Nhân viên chính thức',
     status: 'PENDING',
-    requestedAt: new Date().toISOString()
+    requestedAt: nowIso
   };
 
   const updated = [newRecord, ...filtered];
   saveCompanyMemberships(updated);
-  return updated;
+
+  // Thông báo cho Doanh nghiệp biết có tài khoản cá nhân xin tham gia bằng mã mời
+  addCorporateNotification(company.id, {
+    id: `corp-notif-join-${newRecord.id}`,
+    title: `👤 ${user.fullName} Xin Tham Gia Doanh Nghiệp`,
+    message: `Tài khoản ${user.fullName} (${user.patientCode}${newRecord.department ? ` • ${newRecord.department}` : ''}) đã dùng mã mời ${matchedInvite.code} để xin tham gia ${company.name}. Vui lòng phê duyệt hoặc từ chối.`,
+    time: 'Vừa xong',
+    type: 'SYSTEM',
+    targetTab: 'corp-admin',
+    isRead: false,
+    actionLabel: 'Phê Duyệt Ngay'
+  });
+
+  // Thông báo xác nhận cho người cá nhân đã gửi yêu cầu
+  addNotificationForUserId(user.id, {
+    id: `pat-notif-join-req-${newRecord.id}`,
+    title: `📩 Đã Gửi Yêu Cầu Tham Gia ${company.name}`,
+    message: `Yêu cầu xin tham gia doanh nghiệp "${company.name}" (mã mời ${matchedInvite.code}) của bạn đã được gửi tới bộ phận HR chờ phê duyệt.`,
+    time: 'Vừa xong',
+    type: 'SYSTEM',
+    targetTab: 'company',
+    isRead: false,
+    actionLabel: 'Xem Trạng Thái'
+  });
+
+  return { memberships: updated };
 }
 
-export function removeMembershipById(membershipId: string): CompanyMembershipRecord[] {
+export function removeMembershipById(
+  membershipId: string,
+  options?: { reason?: 'REJECTED' | 'REMOVED_BY_CORP' | 'CANCELLED_BY_USER' | 'LEFT_BY_USER' }
+): CompanyMembershipRecord[] {
   const list = getCompanyMemberships();
+  const target = list.find((m) => m.id === membershipId);
   const updated = list.filter((m) => m.id !== membershipId);
   saveCompanyMemberships(updated);
+
+  if (target && options?.reason) {
+    if (options.reason === 'REJECTED') {
+      addNotificationForUserId(target.userId, {
+        id: `pat-notif-reject-${membershipId}-${Date.now()}`,
+        title: `❌ Yêu Cầu Tham Gia ${target.companyName} Bị Từ Chối`,
+        message: `Rất tiếc, yêu cầu xin tham gia doanh nghiệp "${target.companyName}" của bạn đã bị bộ phận HR từ chối.`,
+        time: 'Vừa xong',
+        type: 'URGENT',
+        targetTab: 'company',
+        isRead: false,
+        actionLabel: 'Xem Doanh Nghiệp'
+      });
+    } else if (options.reason === 'REMOVED_BY_CORP') {
+      addNotificationForUserId(target.userId, {
+        id: `pat-notif-removed-${membershipId}-${Date.now()}`,
+        title: `⚠️ Đã Bị Gỡ Khỏi ${target.companyName}`,
+        message: `Bộ phận HR của "${target.companyName}" đã xóa tài khoản của bạn khỏi danh sách nhân viên doanh nghiệp.`,
+        time: 'Vừa xong',
+        type: 'URGENT',
+        targetTab: 'company',
+        isRead: false,
+        actionLabel: 'Kiểm Tra Ngay'
+      });
+    } else if (options.reason === 'CANCELLED_BY_USER') {
+      addCorporateNotification(target.companyId, {
+        id: `corp-notif-cancel-${membershipId}-${Date.now()}`,
+        title: `↩️ ${target.fullName} Đã Hủy Yêu Cầu Tham Gia`,
+        message: `Tài khoản ${target.fullName} (${target.patientCode}) đã rút lại yêu cầu xin tham gia doanh nghiệp.`,
+        time: 'Vừa xong',
+        type: 'SYSTEM',
+        targetTab: 'corp-admin',
+        isRead: false,
+        actionLabel: 'Xem Quản Trị'
+      });
+    } else if (options.reason === 'LEFT_BY_USER') {
+      addCorporateNotification(target.companyId, {
+        id: `corp-notif-left-${membershipId}-${Date.now()}`,
+        title: `🚪 ${target.fullName} Đã Rời Doanh Nghiệp`,
+        message: `Nhân viên ${target.fullName} (${target.patientCode}) đã rời khỏi danh sách thành viên của ${target.companyName}.`,
+        time: 'Vừa xong',
+        type: 'SYSTEM',
+        targetTab: 'corp-admin',
+        isRead: false,
+        actionLabel: 'Xem Quản Trị'
+      });
+    }
+  }
+
   return updated;
 }
 
 export function approveMembershipById(membershipId: string): CompanyMembershipRecord[] {
   const list = getCompanyMemberships();
+  const target = list.find((m) => m.id === membershipId);
   const updated = list.map((m) =>
     m.id === membershipId
       ? { ...m, status: 'APPROVED' as const, approvedAt: new Date().toISOString() }
       : m
   );
   saveCompanyMemberships(updated);
+
+  // Thông báo cho người cá nhân biết đã được Doanh nghiệp phê duyệt tham gia
+  if (target) {
+    addNotificationForUserId(target.userId, {
+      id: `pat-notif-approved-${membershipId}-${Date.now()}`,
+      title: `✅ Đã Được Duyệt Tham Gia ${target.companyName}`,
+      message: `Chúc mừng! Bộ phận HR của "${target.companyName}" đã phê duyệt yêu cầu tham gia của bạn. Bạn đã chính thức là thành viên doanh nghiệp.`,
+      time: 'Vừa xong',
+      type: 'ROUTE',
+      targetTab: 'company',
+      isRead: false,
+      actionLabel: 'Xem Doanh Nghiệp'
+    });
+  }
+
   return updated;
 }
 
@@ -487,59 +813,426 @@ export function getCorporateBookings(companyId?: string): BookingAppointment[] {
     const saved = localStorage.getItem(KEYS.CORP_BOOKINGS);
     if (saved) {
       list = JSON.parse(saved);
-      // Bổ sung đợt khám lịch sử mẫu 1 lần nếu dữ liệu cũ chưa có
-      if (!localStorage.getItem('smart_opd_corp_hist_seeded_v1')) {
-        const histBatch = defaultCorporateBookings.find((b) => b.bookingCode === 'DK-CORP-202609-01');
-        if (histBatch && !list.some((b) => b.bookingCode === histBatch.bookingCode)) {
-          list = [...list, histBatch];
+      // Đồng bộ gói mẫu còn hạn sang v2 một lần để đảm bảo test chia đợt từ gói còn thời hạn
+      if (!localStorage.getItem('smart_opd_corp_bookings_v2')) {
+        const hasV2 = list.some((b) => b.bookingCode === 'DK-CORP-202612-01');
+        if (!hasV2) {
+          const newDefault = defaultCorporateBookings.find(
+            (b) => b.bookingCode === 'DK-CORP-202612-01'
+          );
+          const customOnes = list.filter(
+            (b) =>
+              b.bookingCode !== 'DK-CORP-202611-01' &&
+              b.bookingCode !== 'DK-CORP-202612-02' &&
+              b.bookingCode !== 'DK-CORP-202609-01'
+          );
+          list = [...customOnes, ...defaultCorporateBookings];
+          if (newDefault && !list.some((b) => b.bookingCode === newDefault.bookingCode)) {
+            list.push(newDefault);
+          }
           localStorage.setItem(KEYS.CORP_BOOKINGS, JSON.stringify(list));
         }
-        localStorage.setItem('smart_opd_corp_hist_seeded_v1', '1');
+        localStorage.setItem('smart_opd_corp_bookings_v2', '1');
       }
-      // Bổ sung đợt khám mẫu đã xác nhận (#DK-CORP-202612-02) 1 lần để phân biệt Đã Xác Nhận / Chưa Xác Nhận
-      if (!localStorage.getItem('smart_opd_corp_conf_seeded_v1')) {
-        const confirmedBatch = defaultCorporateBookings.find(
-          (b) => b.bookingCode === 'DK-CORP-202612-02'
-        );
-        if (confirmedBatch && !list.some((b) => b.bookingCode === confirmedBatch.bookingCode)) {
-          list = [...list, confirmedBatch];
+      if (!localStorage.getItem('smart_opd_corp_exp_pkg_v1')) {
+        const expPkg = defaultCorporateBookings.find((b) => b.bookingCode === 'DK-CORP-202611-EXP');
+        if (expPkg && !list.some((b) => b.bookingCode === expPkg.bookingCode)) {
+          list = [...list, expPkg];
+          localStorage.setItem(KEYS.CORP_BOOKINGS, JSON.stringify(list));
         }
-        // Đảm bảo đợt cũ chưa có trạng thái xác nhận sẽ mặc định là UNCONFIRMED
-        list = list.map((b) =>
-          b.adminConfirmationStatus
-            ? b
-            : {
-                ...b,
-                adminConfirmationStatus:
-                  b.status === 'COMPLETED' ? ('CONFIRMED' as const) : ('UNCONFIRMED' as const)
-              }
-        );
-        localStorage.setItem(KEYS.CORP_BOOKINGS, JSON.stringify(list));
-        localStorage.setItem('smart_opd_corp_conf_seeded_v1', '1');
+        localStorage.setItem('smart_opd_corp_exp_pkg_v1', '1');
       }
     } else {
       localStorage.setItem(KEYS.CORP_BOOKINGS, JSON.stringify(defaultCorporateBookings));
-      localStorage.setItem('smart_opd_corp_hist_seeded_v1', '1');
-      localStorage.setItem('smart_opd_corp_conf_seeded_v1', '1');
+      localStorage.setItem('smart_opd_corp_bookings_v2', '1');
+      localStorage.setItem('smart_opd_corp_exp_pkg_v1', '1');
     }
   } catch {
     list = defaultCorporateBookings;
   }
 
-  // Đồng bộ tổng nhân viên khi đợt chưa xác nhận đã gửi yêu cầu điều chỉnh
-  list = list.map((b) =>
-    b.pendingHeadcountRequest && b.adminConfirmationStatus !== 'CONFIRMED'
-      ? {
-          ...b,
-          maleEmployees: b.pendingHeadcountRequest.maleEmployees,
-          femaleEmployees: b.pendingHeadcountRequest.femaleEmployees,
-          totalEmployees: b.pendingHeadcountRequest.totalEmployees
-        }
-      : b
-  );
+  if (!companyId) return list;
+  return list.filter((b) => b.companyId === companyId || (!b.companyId && companyId === 'comp-smartopd'));
+}
+
+/** Lấy danh sách các đợt khám đã chia từ gói khám doanh nghiệp */
+export function getCorporateBatches(companyId?: string): CorporateExamBatch[] {
+  let list: CorporateExamBatch[] = defaultCorporateBatches;
+  try {
+    const saved = localStorage.getItem(KEYS.CORP_BATCHES);
+    if (saved && localStorage.getItem('smart_opd_corp_batches_seeded_v2')) {
+      list = JSON.parse(saved);
+    } else {
+      localStorage.setItem(KEYS.CORP_BATCHES, JSON.stringify(defaultCorporateBatches));
+      localStorage.setItem('smart_opd_corp_batches_seeded_v2', '1');
+      list = defaultCorporateBatches;
+    }
+  } catch {
+    list = defaultCorporateBatches;
+  }
 
   if (!companyId) return list;
   return list.filter((b) => b.companyId === companyId || (!b.companyId && companyId === 'comp-smartopd'));
+}
+
+export function saveCorporateBatches(list: CorporateExamBatch[]): void {
+  try {
+    localStorage.setItem(KEYS.CORP_BATCHES, JSON.stringify(list));
+  } catch {
+    // ignore
+  }
+}
+
+/** Tính thống kê phân bổ nhân sự của một gói khám đã đăng ký (còn hạn hay không, đã chia bao nhiêu đợt/người, còn lại bao nhiêu) */
+export function getPackageAllocationSummary(
+  booking: BookingAppointment,
+  allBatches: CorporateExamBatch[]
+): {
+  totalQuota: number;
+  allocatedCount: number;
+  remainingQuota: number;
+  isExpired: boolean;
+} {
+  const totalQuota = getCorporateBookingLimit(booking);
+  const allocatedCount = allBatches
+    .filter((b) => b.parentBookingCode === booking.bookingCode)
+    .reduce((sum, b) => sum + (b.totalEmployees || 0), 0);
+  const remainingQuota = Math.max(0, totalQuota - allocatedCount);
+  const todayStr = getTodayLocalDateStr();
+  const isExpired = Boolean(booking.appointmentDate && booking.appointmentDate < todayStr);
+  return { totalQuota, allocatedCount, remainingQuota, isExpired };
+}
+
+/** Chia một đợt khám mới từ gói khám doanh nghiệp đã đăng ký còn thời hạn */
+export function createSplitCorporateBatch(payload: {
+  parentBookingCode: string;
+  batchName: string;
+  startDate: string;
+  endDate: string;
+  maleEmployees: number;
+  femaleEmployees: number;
+  companyId?: string;
+}): { batches: CorporateExamBatch[]; createdBatch?: CorporateExamBatch; error?: string } {
+  const bookings = getCorporateBookings();
+  const parentPkg = bookings.find((b) => b.bookingCode === payload.parentBookingCode);
+  const allBatches = getCorporateBatches();
+
+  if (!parentPkg) {
+    return { batches: allBatches, error: 'Không tìm thấy gói khám đã đăng ký được chọn.' };
+  }
+
+  if (parentPkg.status === 'COMPLETED' || parentPkg.status === 'CANCELLED') {
+    return { batches: allBatches, error: 'Gói khám này đã hoàn thành hoặc đã hủy, không thể chia thêm đợt.' };
+  }
+
+  const todayStr = getTodayLocalDateStr();
+  if (parentPkg.appointmentDate < todayStr) {
+    return {
+      batches: allBatches,
+      error: `Gói khám #${parentPkg.bookingCode} đã quá hạn khám (${parentPkg.appointmentDate}), không thể chia đợt mới!`
+    };
+  }
+
+  if (!payload.startDate || !payload.endDate) {
+    return { batches: allBatches, error: 'Vui lòng chọn đầy đủ ngày bắt đầu và ngày kết thúc của đợt khám.' };
+  }
+
+  if (payload.startDate > payload.endDate) {
+    return { batches: allBatches, error: 'Ngày bắt đầu đợt khám không được lớn hơn ngày kết thúc!' };
+  }
+
+  if (payload.endDate > parentPkg.appointmentDate) {
+    return {
+      batches: allBatches,
+      error: `Ngày kết thúc đợt (${payload.endDate}) không được vượt quá hạn ngày khám của gói (${parentPkg.appointmentDate})!`
+    };
+  }
+
+  const { remainingQuota, totalQuota } = getPackageAllocationSummary(parentPkg, allBatches);
+  const totalNew = payload.maleEmployees + payload.femaleEmployees;
+
+  if (totalNew <= 0) {
+    return { batches: allBatches, error: 'Tổng số người khám của đợt phải lớn hơn 0.' };
+  }
+
+  if (totalNew > remainingQuota) {
+    return {
+      batches: allBatches,
+      error: `Số người chia vào đợt (${totalNew}) vượt quá số lượng còn lại chưa chia (${remainingQuota}/${totalQuota} người) của gói!`
+    };
+  }
+
+  const rand = Math.floor(100 + Math.random() * 900);
+  const ym = payload.startDate.slice(0, 7).replace('-', '');
+  const batchCode = `DOT-${ym}-${rand}`;
+  const existingForPkg = allBatches.filter((b) => b.parentBookingCode === parentPkg.bookingCode).length;
+
+  const createdBatch: CorporateExamBatch = {
+    id: `batch-${Date.now()}`,
+    batchCode,
+    companyId: payload.companyId || parentPkg.companyId || 'comp-smartopd',
+    parentBookingCode: parentPkg.bookingCode,
+    packageId: parentPkg.packageId || 'pkg-corp-std',
+    packageName: parentPkg.packageName,
+    batchName: payload.batchName.trim() || `Đợt ${existingForPkg + 1}`,
+    startDate: payload.startDate,
+    endDate: payload.endDate,
+    packageExpiryDate: parentPkg.appointmentDate,
+    timeSlot: parentPkg.timeSlot || '07:00 - 11:30',
+    facilityName: parentPkg.facilityName || 'Cơ sở 1 (Quận 7) - Trung tâm Chẩn đoán Kỹ thuật cao',
+    maleEmployees: payload.maleEmployees,
+    femaleEmployees: payload.femaleEmployees,
+    totalEmployees: totalNew,
+    status: 'OPEN',
+    adminConfirmationStatus: 'UNCONFIRMED',
+    adminApprovalStatus: 'PENDING',
+    createdAt: new Date().toISOString()
+  };
+
+  const updated = [createdBatch, ...allBatches];
+  saveCorporateBatches(updated);
+
+  addCorporateNotification(createdBatch.companyId, {
+    id: `corp-notif-split-${batchCode}`,
+    title: `📅 Đã Chia Đợt Khám Mới #${batchCode}`,
+    message: `${createdBatch.batchName} (${totalNew} NV • ${payload.startDate} → ${payload.endDate}) từ gói #${parentPkg.bookingCode} đã được tạo ở trạng thái Mở Khóa • Chờ Duyệt.`,
+    time: 'Vừa xong',
+    type: 'APPOINTMENT',
+    targetTab: 'corp-batches',
+    isRead: false,
+    actionLabel: 'Thêm Nhân Viên'
+  });
+
+  return { batches: updated, createdBatch };
+}
+
+/** Đánh dấu một đợt khám đã chia là hoàn thành -> chuyển sang Lịch Sử */
+export function completeSplitCorporateBatch(batchCode: string): CorporateExamBatch[] {
+  const list = getCorporateBatches();
+  const updated = list.map((b) =>
+    b.batchCode === batchCode ? { ...b, status: 'COMPLETED' as const } : b
+  );
+  saveCorporateBatches(updated);
+  return updated;
+}
+
+/** Xóa một đợt khám đã chia (giải phóng lại số suất chưa dùng cho gói gốc và xóa danh sách nhân viên trong đợt) */
+export function deleteSplitCorporateBatch(batchCode: string): CorporateExamBatch[] {
+  const list = getCorporateBatches();
+  const updated = list.filter((b) => b.batchCode !== batchCode);
+  saveCorporateBatches(updated);
+
+  const participants = getCorporateParticipants();
+  const remainingParticipants = participants.filter((p) => p.bookingCode !== batchCode);
+  saveCorporateParticipants(remainingParticipants);
+
+  return updated;
+}
+
+/** Gửi yêu cầu chỉnh sửa thông tin đợt khám (tên đợt, thời gian, số lượng thành viên) khi đang mở khóa */
+export function requestSplitBatchHeadcountUpdate(
+  batchCode: string,
+  payload: {
+    batchName?: string;
+    startDate?: string;
+    endDate?: string;
+    maleEmployees: number;
+    femaleEmployees: number;
+    reasonNote?: string;
+    requestedBy: string;
+  }
+): { batches: CorporateExamBatch[]; error?: string } {
+  const allBatches = getCorporateBatches();
+  const target = allBatches.find((b) => b.batchCode === batchCode);
+
+  if (!target) {
+    return { batches: allBatches, error: 'Không tìm thấy đợt khám cần chỉnh sửa.' };
+  }
+
+  if (target.adminConfirmationStatus === 'CONFIRMED') {
+    return {
+      batches: allBatches,
+      error: 'Đợt khám đang ở trạng thái Đã Khóa nên không thể chỉnh sửa.'
+    };
+  }
+
+  const parentPkg = getCorporateBookings().find((p) => p.bookingCode === target.parentBookingCode);
+  const maxPackageExpiry = parentPkg?.appointmentDate || target.packageExpiryDate;
+  const nextStartDate = payload.startDate?.trim() || target.startDate;
+  const nextEndDate = payload.endDate?.trim() || target.endDate;
+  const nextBatchName = payload.batchName?.trim() || target.batchName;
+
+  if (!nextStartDate || !nextEndDate) {
+    return { batches: allBatches, error: 'Vui lòng chọn đầy đủ Từ ngày và Đến ngày cho đợt khám.' };
+  }
+
+  if (nextStartDate > nextEndDate) {
+    return {
+      batches: allBatches,
+      error: 'Ngày bắt đầu đợt không được lớn hơn ngày kết thúc!'
+    };
+  }
+
+  if (nextEndDate > maxPackageExpiry) {
+    return {
+      batches: allBatches,
+      error: `Ngày kết thúc đợt (${nextEndDate}) không được quá hạn ngày khám của gói (${maxPackageExpiry})!`
+    };
+  }
+
+  const totalNew = payload.maleEmployees + payload.femaleEmployees;
+
+  if (parentPkg) {
+    const otherBatchesTotal = allBatches
+      .filter((b) => b.parentBookingCode === parentPkg.bookingCode && b.batchCode !== batchCode)
+      .reduce((sum, b) => sum + (b.totalEmployees || 0), 0);
+    const parentLimit = getCorporateBookingLimit(parentPkg);
+    const maxAllowedForThisBatch = Math.max(0, parentLimit - otherBatchesTotal);
+
+    if (totalNew > maxAllowedForThisBatch) {
+      return {
+        batches: allBatches,
+        error: `Số lượng mới (${totalNew}) vượt quá tổng nhân viên còn khả dụng của gói #${parentPkg.bookingCode} (tối đa ${maxAllowedForThisBatch}/${parentLimit} người)!`
+      };
+    }
+  }
+
+  const updated = allBatches.map((b) =>
+    b.batchCode === batchCode
+      ? {
+          ...b,
+          batchName: nextBatchName,
+          startDate: nextStartDate,
+          endDate: nextEndDate,
+          maleEmployees: payload.maleEmployees,
+          femaleEmployees: payload.femaleEmployees,
+          totalEmployees: totalNew,
+          adminConfirmationStatus: 'UNCONFIRMED' as const,
+          pendingHeadcountRequest: {
+            batchName: nextBatchName,
+            startDate: nextStartDate,
+            endDate: nextEndDate,
+            maleEmployees: payload.maleEmployees,
+            femaleEmployees: payload.femaleEmployees,
+            totalEmployees: totalNew,
+            reasonNote: payload.reasonNote?.trim() || undefined,
+            requestedAt: new Date().toISOString(),
+            requestedBy: payload.requestedBy
+          }
+        }
+      : b
+  );
+  saveCorporateBatches(updated);
+
+  addCorporateNotification(target.companyId, {
+    id: `corp-notif-headcount-${batchCode}-${Date.now()}`,
+    title: `📩 Đã Cập Nhật Đợt #${batchCode}`,
+    message: `Thông tin "${nextBatchName}" đã được cập nhật: thời gian ${nextStartDate} → ${nextEndDate}, ${totalNew} người (Nam: ${payload.maleEmployees}, Nữ: ${payload.femaleEmployees}).`,
+    time: 'Vừa xong',
+    type: 'SYSTEM',
+    targetTab: 'corp-batches',
+    isRead: false,
+    actionLabel: 'Xem Đợt Khám'
+  });
+
+  return { batches: updated };
+}
+
+/** Chuyển trạng thái khóa (Đã Khóa / Mở Khóa) của một đợt khám đã chia; khi mở khóa từ trạng thái Đã Khóa cần kèm lý do gửi Admin */
+export function toggleSplitBatchLock(
+  batchCode: string,
+  unlockReason?: string
+): {
+  batches: CorporateExamBatch[];
+  nextLocked?: boolean;
+  error?: string;
+} {
+  const allBatches = getCorporateBatches();
+  const target = allBatches.find((b) => b.batchCode === batchCode);
+  if (!target) {
+    return { batches: allBatches, error: 'Không tìm thấy đợt khám cần cập nhật trạng thái khóa.' };
+  }
+
+  const isCurrentlyLocked = target.adminConfirmationStatus === 'CONFIRMED';
+  const nextLocked = !isCurrentlyLocked;
+  const trimmedReason = unlockReason?.trim() || '';
+
+  if (!nextLocked && !trimmedReason) {
+    return {
+      batches: allBatches,
+      error: 'Vui lòng nhập lý do xin mở khóa đợt khám để gửi tới Admin!'
+    };
+  }
+
+  const nowIso = new Date().toISOString();
+  const updated = allBatches.map((b) => {
+    if (b.batchCode !== batchCode) return b;
+    return {
+      ...b,
+      adminConfirmationStatus: nextLocked ? ('CONFIRMED' as const) : ('UNCONFIRMED' as const),
+      adminApprovalStatus: nextLocked ? b.adminApprovalStatus || ('PENDING' as const) : ('PENDING' as const),
+      unlockRequestReason: !nextLocked ? trimmedReason : undefined,
+      unlockRequestedAt: !nextLocked ? nowIso : undefined
+    };
+  });
+  saveCorporateBatches(updated);
+
+  if (!nextLocked) {
+    addCorporateNotification(target.companyId, {
+      id: `corp-notif-unlock-${batchCode}-${Date.now()}`,
+      title: `🔓 Đã Gửi Lý Do Mở Khóa Đợt #${batchCode}`,
+      message: `Đã gửi lý do mở khóa "${target.batchName}" tới Admin: "${trimmedReason}". Đợt khám đã chuyển sang Mở Khóa & Chờ Duyệt.`,
+      time: 'Vừa xong',
+      type: 'SYSTEM',
+      targetTab: 'corp-batches',
+      isRead: false,
+      actionLabel: 'Xem Đợt Khám'
+    });
+  }
+
+  return { batches: updated, nextLocked };
+}
+
+/** Gửi hồ sơ đợt khám hiện tại tới Admin bệnh viện để chờ phê duyệt */
+export function submitSplitBatchToAdmin(
+  batchCode: string,
+  submittedBy: string
+): { batches: CorporateExamBatch[]; batch?: CorporateExamBatch; error?: string } {
+  const allBatches = getCorporateBatches();
+  const target = allBatches.find((b) => b.batchCode === batchCode);
+  if (!target) {
+    return { batches: allBatches, error: 'Không tìm thấy đợt khám cần gửi Admin.' };
+  }
+
+  const nowIso = new Date().toISOString();
+  let updatedBatch: CorporateExamBatch | undefined;
+  const updated = allBatches.map((b) => {
+    if (b.batchCode !== batchCode) return b;
+    updatedBatch = {
+      ...b,
+      adminApprovalStatus: 'PENDING',
+      sentToAdminAt: nowIso
+    };
+    return updatedBatch;
+  });
+  saveCorporateBatches(updated);
+
+  const participantCount = getCorporateParticipants().filter(
+    (p) => p.bookingCode === batchCode
+  ).length;
+
+  addCorporateNotification(target.companyId, {
+    id: `corp-notif-send-admin-${batchCode}-${Date.now()}`,
+    title: `📤 Đã Gửi Đợt #${batchCode} Tới Admin`,
+    message: `${submittedBy} đã gửi hồ sơ đợt "${target.batchName}" (${participantCount}/${target.totalEmployees} NV, từ ${target.startDate} → ${target.endDate}) tới Admin chờ duyệt.`,
+    time: 'Vừa xong',
+    type: 'SYSTEM',
+    targetTab: 'corp-batches',
+    isRead: false,
+    actionLabel: 'Xem Đợt Khám'
+  });
+
+  return { batches: updated, batch: updatedBatch };
 }
 
 export function saveCorporateBookings(list: BookingAppointment[]): void {
@@ -713,6 +1406,9 @@ export function saveCorporateNotifications(
   const cid = companyId || 'comp-smartopd';
   try {
     localStorage.setItem(`smart_opd_corp_notifications_${cid}`, JSON.stringify(list));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('smart-opd-notifications-updated'));
+    }
   } catch {
     // ignore
   }
@@ -735,20 +1431,24 @@ export function getCorporateParticipants(bookingCode?: string): CorporateExamPar
     const saved = localStorage.getItem(KEYS.CORP_PARTICIPANTS);
     if (saved) {
       list = JSON.parse(saved);
-      // Bổ sung danh sách thành viên của đợt lịch sử mẫu 1 lần nếu chưa có
-      if (!localStorage.getItem('smart_opd_corp_part_hist_seeded_v1')) {
-        const histParts = defaultCorporateParticipants.filter((p) => p.bookingCode === 'DK-CORP-202609-01');
-        for (const hp of histParts) {
+      // Di chuyển mã đợt mẫu cũ sang mã đợt đã chia (DOT-...) 1 lần
+      if (!localStorage.getItem('smart_opd_corp_part_migrated_v2')) {
+        list = list.map((p) => {
+          if (p.bookingCode === 'DK-CORP-202611-01') return { ...p, bookingCode: 'DOT-202612-01' };
+          if (p.bookingCode === 'DK-CORP-202609-01') return { ...p, bookingCode: 'DOT-202609-01' };
+          return p;
+        });
+        for (const hp of defaultCorporateParticipants) {
           if (!list.some((p) => p.id === hp.id)) {
             list.push(hp);
           }
         }
         localStorage.setItem(KEYS.CORP_PARTICIPANTS, JSON.stringify(list));
-        localStorage.setItem('smart_opd_corp_part_hist_seeded_v1', '1');
+        localStorage.setItem('smart_opd_corp_part_migrated_v2', '1');
       }
     } else {
       localStorage.setItem(KEYS.CORP_PARTICIPANTS, JSON.stringify(defaultCorporateParticipants));
-      localStorage.setItem('smart_opd_corp_part_hist_seeded_v1', '1');
+      localStorage.setItem('smart_opd_corp_part_migrated_v2', '1');
     }
   } catch {
     list = defaultCorporateParticipants;
@@ -766,12 +1466,21 @@ export function saveCorporateParticipants(list: CorporateExamParticipant[]): voi
   }
 }
 
+function isSplitBatchLocked(bookingCode: string): boolean {
+  return getCorporateBatches().some(
+    (b) => b.batchCode === bookingCode && b.adminConfirmationStatus === 'CONFIRMED'
+  );
+}
+
 export function addMembersToCorporateBooking(
   bookingCode: string,
   members: CompanyMembershipRecord[],
   maxLimit?: number
 ): CorporateExamParticipant[] {
   const current = getCorporateParticipants();
+  if (isSplitBatchLocked(bookingCode)) {
+    return current;
+  }
   const inBatch = current.filter((p) => p.bookingCode === bookingCode);
   const existingKeys = new Set(inBatch.map((p) => p.userId));
 
@@ -795,6 +1504,32 @@ export function addMembersToCorporateBooking(
 
   const updated = [...current, ...additions];
   saveCorporateParticipants(updated);
+
+  // Thông báo cho từng thành viên cá nhân khi được doanh nghiệp add vào đợt khám
+  if (additions.length > 0) {
+    const splitBatch = getCorporateBatches().find((b) => b.batchCode === bookingCode);
+    const parentBooking = getCorporateBookings().find((b) => b.bookingCode === bookingCode);
+    const pkgName = splitBatch?.packageName || parentBooking?.packageName || 'Khám sức khỏe đoàn';
+    const dateRangeText = splitBatch
+      ? `từ ${splitBatch.startDate} đến ${splitBatch.endDate}`
+      : parentBooking
+        ? `ngày ${parentBooking.appointmentDate}`
+        : '';
+
+    for (const part of additions) {
+      addNotificationForUserId(part.userId, {
+        id: `pat-notif-batch-${bookingCode}-${part.userId}-${Date.now()}`,
+        title: `📅 Được Thêm Vào Đợt Khám #${bookingCode}`,
+        message: `Doanh nghiệp đã thêm bạn vào ${splitBatch ? `${splitBatch.batchName} — ` : ''}"${pkgName}"${dateRangeText ? ` (${dateRangeText})` : ''}.`,
+        time: 'Vừa xong',
+        type: 'APPOINTMENT',
+        targetTab: 'company',
+        isRead: false,
+        actionLabel: 'Xem Lịch Khám DN'
+      });
+    }
+  }
+
   return updated;
 }
 
@@ -810,6 +1545,12 @@ export function addManualParticipantToBooking(
   maxLimit?: number
 ): { participants: CorporateExamParticipant[]; error?: string } {
   const current = getCorporateParticipants();
+  if (isSplitBatchLocked(bookingCode)) {
+    return {
+      participants: current,
+      error: 'Đợt khám đang ở trạng thái Đã Khóa nên không thể thêm nhân viên mới!'
+    };
+  }
   const inBatch = current.filter((p) => p.bookingCode === bookingCode);
 
   if (maxLimit !== undefined && inBatch.length >= maxLimit) {
@@ -865,6 +1606,10 @@ export function toggleParticipantExamStatus(participantId: string): CorporateExa
 
 export function removeParticipantFromBooking(participantId: string): CorporateExamParticipant[] {
   const list = getCorporateParticipants();
+  const target = list.find((p) => p.id === participantId);
+  if (target && isSplitBatchLocked(target.bookingCode)) {
+    return list;
+  }
   const updated = list.filter((p) => p.id !== participantId);
   saveCorporateParticipants(updated);
   return updated;
@@ -937,4 +1682,46 @@ export function cancelCompanyProfileUpdateRequest(companyId: string): void {
   } catch {
     // ignore
   }
+}
+
+function getExamSharePrefsMap(): Record<string, boolean> {
+  try {
+    const raw = localStorage.getItem(KEYS.EXAM_SHARE_PREFS);
+    if (raw) return JSON.parse(raw) as Record<string, boolean>;
+  } catch {
+    // ignore
+  }
+  return {};
+}
+
+/** Kiểm tra bệnh nhân cá nhân có cho phép doanh nghiệp xem chi tiết kết quả khám không (mặc định: false để bảo mật) */
+export function getUserExamResultSharePreference(identity: {
+  id?: string;
+  patientCode?: string;
+}): boolean {
+  const map = getExamSharePrefsMap();
+  if (identity.id && typeof map[identity.id] === 'boolean') {
+    return map[identity.id];
+  }
+  if (identity.patientCode && typeof map[identity.patientCode] === 'boolean') {
+    return map[identity.patientCode];
+  }
+  return false;
+}
+
+/** Cập nhật quyền chia sẻ chi tiết kết quả khám cho doanh nghiệp và đồng bộ giữa các tab */
+export function setUserExamResultSharePreference(
+  user: PatientUser,
+  allowShare: boolean
+): boolean {
+  const map = getExamSharePrefsMap();
+  if (user.id) map[user.id] = allowShare;
+  if (user.patientCode) map[user.patientCode] = allowShare;
+  try {
+    localStorage.setItem(KEYS.EXAM_SHARE_PREFS, JSON.stringify(map));
+    window.dispatchEvent(new CustomEvent('smart-opd-notifications-updated'));
+  } catch {
+    // ignore
+  }
+  return allowShare;
 }

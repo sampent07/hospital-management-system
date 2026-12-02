@@ -5,8 +5,6 @@ import {
   Phone,
   Mail,
   ShieldCheck,
-  Users,
-  CalendarCheck,
   Clock,
   Briefcase,
   Edit3,
@@ -17,9 +15,6 @@ import {
 import { CompanyProfileUpdateRequest, PatientUser } from '../types';
 import {
   cancelCompanyProfileUpdateRequest,
-  getCompanyMemberships,
-  getCorporateBookings,
-  getCorporateParticipants,
   getPartnerCompanies,
   getPendingCompanyProfileRequest,
   submitCompanyProfileUpdateRequest
@@ -50,14 +45,6 @@ export const CorporateProfileView: React.FC<CorporateProfileViewProps> = ({
 }) => {
   const companyId = currentUser.companyId || 'comp-smartopd';
   const company = getPartnerCompanies().find((c) => c.id === companyId);
-  const memberships = getCompanyMemberships().filter((m) => m.companyId === companyId);
-  const approvedCount = memberships.filter((m) => m.status === 'APPROVED').length;
-  const pendingCount = memberships.filter((m) => m.status === 'PENDING').length;
-
-  const bookings = getCorporateBookings(companyId);
-  const bookingCodes = new Set(bookings.map((b) => b.bookingCode));
-  const participants = getCorporateParticipants().filter((p) => bookingCodes.has(p.bookingCode));
-  const examinedCount = participants.filter((p) => p.examStatus === 'EXAMINED').length;
 
   const defaultCompanyName =
     currentUser.companyName || company?.name || 'Doanh Nghiệp Đối Tác Smart OPD';
@@ -163,47 +150,6 @@ export const CorporateProfileView: React.FC<CorporateProfileViewProps> = ({
           <p className="text-xs sm:text-sm text-blue-100 mt-1">
             {company?.description || 'Quản lý chương trình khám sức khỏe định kỳ và thành viên doanh nghiệp.'}
           </p>
-        </div>
-      </div>
-
-      {/* Thống kê tổng quan */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs space-y-1">
-          <div className="text-[11px] font-semibold text-slate-400 flex items-center gap-1.5">
-            <Users className="w-3.5 h-3.5 text-blue-600" />
-            <span>Nhân Viên Đã Tham Gia</span>
-          </div>
-          <div className="text-2xl font-black text-slate-900">{approvedCount}</div>
-          <div className="text-[11px] text-emerald-600 font-semibold">Đã được HR phê duyệt</div>
-        </div>
-
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs space-y-1">
-          <div className="text-[11px] font-semibold text-slate-400 flex items-center gap-1.5">
-            <Clock className="w-3.5 h-3.5 text-amber-600" />
-            <span>Chờ Phê Duyệt</span>
-          </div>
-          <div className="text-2xl font-black text-amber-600">{pendingCount}</div>
-          <div className="text-[11px] text-slate-500">Yêu cầu xin tham gia</div>
-        </div>
-
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs space-y-1">
-          <div className="text-[11px] font-semibold text-slate-400 flex items-center gap-1.5">
-            <CalendarCheck className="w-3.5 h-3.5 text-indigo-600" />
-            <span>Đợt Khám Đã Đăng Ký</span>
-          </div>
-          <div className="text-2xl font-black text-indigo-700">{bookings.length}</div>
-          <div className="text-[11px] text-slate-500">Gói khám đoàn Smart OPD</div>
-        </div>
-
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs space-y-1">
-          <div className="text-[11px] font-semibold text-slate-400 flex items-center gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Lượt Nhân Viên Đã Khám</span>
-          </div>
-          <div className="text-2xl font-black text-emerald-600">
-            {examinedCount}/{participants.length}
-          </div>
-          <div className="text-[11px] text-slate-500">Trên tổng số đã gán vào đợt</div>
         </div>
       </div>
 

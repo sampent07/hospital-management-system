@@ -18,12 +18,8 @@ import {
   Briefcase
 } from 'lucide-react';
 import { AccountType, PartnerCompany, PatientProfile, PatientUser } from '../types';
+import { defaultPatientProfilesList } from '../utils/mockImagingData';
 import { getPartnerCompanies, registerPartnerCompany } from '../utils/corporateStore';
-import {
-  findRegisteredIndividualAccount,
-  saveRegisteredIndividualAccount,
-  saveUserProfiles
-} from '../utils/patientAccountStore';
 
 interface LoginProps {
   onLoginSuccess: (user: PatientUser) => void;
@@ -209,33 +205,24 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
       const matched = mockPatients.find(
         (p) =>
           p.username.toLowerCase() === cleanUser ||
-          (cleanUser === 'pat_02' && p.username === 'pat-02') ||
           p.fullName.toLowerCase() === cleanUser
       );
 
-      const registeredMatch = findRegisteredIndividualAccount(username, password);
-
       if (matched && password === 'Patient@123') {
         onLoginSuccess(matched);
-      } else if (registeredMatch) {
-        onLoginSuccess(registeredMatch);
       } else if (username.trim() && password.trim()) {
-        const slug = cleanUser.replace(/[^a-z0-9]/g, '_') || 'guest';
-        const isHungUsername = cleanUser === 'patient';
-        const dynamicUser: PatientUser = isHungUsername
-          ? mockPatients[0]
-          : {
-              id: `pat-dyn-${slug}`,
-              username: username.trim(),
-              accountType: 'INDIVIDUAL',
-              fullName: username.trim(),
-              patientCode: `BN-${slug.toUpperCase().slice(0, 8)}`,
-              visitId: `VK-${slug.toUpperCase().slice(0, 8)}`,
-              queueNumber: '#100',
-              gender: 'Nam',
-              age: 30,
-              phone: ''
-            };
+        const dynamicUser: PatientUser = {
+          id: `pat-${Date.now()}`,
+          username: username.trim(),
+          accountType: 'INDIVIDUAL',
+          fullName: username.trim() === 'patient' ? 'Lê Văn Hùng' : username.trim(),
+          patientCode: 'BN-20261111',
+          visitId: 'VK-20261111-001',
+          queueNumber: '#001',
+          gender: 'Nam',
+          age: 38,
+          phone: '0909 123 456'
+        };
         onLoginSuccess(dynamicUser);
       } else {
         setError('Tên đăng nhập hoặc mật khẩu không chính xác!');
@@ -390,8 +377,14 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
 
       try {
         localStorage.setItem('smart_opd_patient_user', JSON.stringify(newUser));
-        saveRegisteredIndividualAccount(newUser, regPassword);
-        saveUserProfiles(newUser, [newProfile]);
+        localStorage.setItem('smart_opd_patient_profile', JSON.stringify(newProfile));
+
+        const currentProfilesJson = localStorage.getItem('smart_opd_patient_profiles_list');
+        const profilesList: PatientProfile[] = currentProfilesJson
+          ? JSON.parse(currentProfilesJson)
+          : defaultPatientProfilesList;
+        const updatedProfiles = [newProfile, ...profilesList.filter((p) => !p.isDefault)];
+        localStorage.setItem('smart_opd_patient_profiles_list', JSON.stringify(updatedProfiles));
       } catch {
         // ignore
       }

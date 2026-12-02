@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Building2,
   Search,
@@ -13,7 +13,10 @@ import {
   UserPlus,
   LogOut,
   ShieldCheck,
-  CalendarClock
+  CalendarClock,
+  KeyRound,
+  AlertCircle,
+  Lock
 } from 'lucide-react';
 import {
   CompanyMembershipRecord,
@@ -21,12 +24,15 @@ import {
   PatientUser
 } from '../types';
 import {
+  getCorporateBatches,
   getCorporateBookings,
   getCorporateParticipants,
   getMembershipForUser,
   getPartnerCompanies,
+  getUserExamResultSharePreference,
   removeMembershipById,
-  requestJoinCompany
+  requestJoinCompany,
+  setUserExamResultSharePreference
 } from '../utils/corporateStore';
 
 interface PersonalCompanyViewProps {
@@ -44,7 +50,40 @@ export const PersonalCompanyView: React.FC<PersonalCompanyViewProps> = ({
   const [isBrowsingCompanies, setIsBrowsingCompanies] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCompany, setSelectedCompany] = useState<PartnerCompany | null>(null);
+  const [inviteCodeInput, setInviteCodeInput] = useState<string>('');
   const [departmentInput, setDepartmentInput] = useState<string>('');
+  const [joinError, setJoinError] = useState<string | null>(null);
+  const [shareExamDetails, setShareExamDetails] = useState<boolean>(() =>
+    getUserExamResultSharePreference({ id: currentUser.id, patientCode: currentUser.patientCode })
+  );
+
+  // Đồng bộ trạng thái tham gia doanh nghiệp & tùy chọn bảo mật kết quả khám khi đổi dữ liệu
+  useEffect(() => {
+    const syncStatus = () => {
+      setMembership(getMembershipForUser(currentUser));
+      setShareExamDetails(
+        getUserExamResultSharePreference({ id: currentUser.id, patientCode: currentUser.patientCode })
+      );
+    };
+    window.addEventListener('storage', syncStatus);
+    window.addEventListener('smart-opd-notifications-updated', syncStatus);
+    return () => {
+      window.removeEventListener('storage', syncStatus);
+      window.removeEventListener('smart-opd-notifications-updated', syncStatus);
+    };
+  }, [currentUser]);
+
+  const handleToggleShareExamDetails = () => {
+    const nextValue = !shareExamDetails;
+    setUserExamResultSharePreference(currentUser, nextValue);
+    setShareExamDetails(nextValue);
+    onNotify?.(
+      nextValue
+        ? 'Đã bật chia sẻ tóm tắt kết quả khám với doanh nghiệp liên kết.'
+        : 'Đã tắt chia sẻ chi tiết kết quả khám. Doanh nghiệp chỉ xem được trạng thái Đã/Chưa khám để đảm bảo bảo mật cá nhân.',
+      nextValue ? 'Đã Bật Chia Sẻ Kết Quả' : 'Đã Bật Bảo Mật Kết Quả'
+    );
+  };
 
   const companies = useMemo(() => getPartnerCompanies(), []);
 
@@ -71,30 +110,51 @@ export const PersonalCompanyView: React.FC<PersonalCompanyViewProps> = ({
     const allParticipants = getCorporateParticipants().filter(
       (p) => p.userId === currentUser.id || p.patientCode === currentUser.patientCode
     );
+    const allBatches = getCorporateBatches();
     const allBookings = getCorporateBookings();
-    return allParticipants.map((part) => ({
-      participant: part,
-      booking: allBookings.find((b) => b.bookingCode === part.bookingCode)
-    }));
+    return allParticipants.map((part) => {
+      const splitBatch = allBatches.find((b) => b.batchCode === part.bookingCode);
+      const booking = allBookings.find((b) => b.bookingCode === part.bookingCode);
+      return {
+        participant: part,
+        splitBatch,
+        booking
+      };
+    });
   }, [membership, currentUser]);
 
   const handleRequestJoin = () => {
     if (!selectedCompany) return;
-    requestJoinCompany(currentUser, selectedCompany, departmentInput);
+    setJoinError(null);
+    const res = requestJoinCompany(
+      currentUser,
+      selectedCompany,
+      inviteCodeInput,
+      departmentInput
+    );
+    if (res.error) {
+      setJoinError(res.error);
+      return;
+    }
+
     const refreshed = getMembershipForUser(currentUser);
     setMembership(refreshed);
     setSelectedCompany(null);
     setIsBrowsingCompanies(false);
+    setInviteCodeInput('');
     setDepartmentInput('');
+    setJoinError(null);
     onNotify?.(
-      `Đã gửi yêu cầu xin tham gia "${selectedCompany.name}". Vui lòng chờ Quản trị viên doanh nghiệp phê duyệt.`,
+      `Đã xác thực mã mời và gửi yêu cầu xin tham gia "${selectedCompany.name}". Vui lòng chờ Quản trị viên doanh nghiệp phê duyệt.`,
       'Đã Gửi Yêu Cầu'
     );
   };
 
   const handleCancelOrLeave = (actionLabel: string) => {
     if (!membership) return;
-    removeMembershipById(membership.id);
+    removeMembershipById(membership.id, {
+      reason: membership.status === 'PENDING' ? 'CANCELLED_BY_USER' : 'LEFT_BY_USER'
+    });
     setMembership(null);
     onNotify?.(actionLabel, 'Cập Nhật Doanh Nghiệp');
   };
@@ -102,7 +162,7 @@ export const PersonalCompanyView: React.FC<PersonalCompanyViewProps> = ({
   return (
     <div className="space-y-6 font-sans animate-in fade-in duration-200">
       {/* Header Trang */}
-      <div className="bg-white p-5 md:p-6 rounded-3xl border-2 border-blue-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-white p-5 md:p-6 rounded-3xl border-2 border-blue-200 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-blue-50 text-blue-700 text-xs font-bold rounded-xl border border-blue-200 mb-2">
             <Building2 className="w-3.5 h-3.5" />
@@ -116,16 +176,47 @@ export const PersonalCompanyView: React.FC<PersonalCompanyViewProps> = ({
           </p>
         </div>
 
-        {!membership && !isBrowsingCompanies && (
+        {/* Nút gạt bật/tắt chia sẻ chi tiết kết quả khám (mặc định tắt để bảo mật cá nhân) */}
+        <div
+          className={`flex items-center justify-between gap-3 px-4 py-3 rounded-2xl border transition-all shrink-0 lg:max-w-xs w-full lg:w-auto ${
+            shareExamDetails
+              ? 'bg-emerald-50/70 border-emerald-200'
+              : 'bg-slate-50 border-slate-200'
+          }`}
+        >
+          <div className="space-y-0.5 min-w-0">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+              {shareExamDetails ? (
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              ) : (
+                <Lock className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+              )}
+              <span>Chia sẻ chi tiết kết quả khám</span>
+            </div>
+            <p className="text-[11px] text-slate-500 leading-snug">
+              {shareExamDetails
+                ? 'Đang bật — DN xem được tóm tắt kết quả'
+                : 'Đang tắt — Bảo mật kết quả cá nhân'}
+            </p>
+          </div>
+
           <button
             type="button"
-            onClick={() => setIsBrowsingCompanies(true)}
-            className="px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold rounded-2xl shadow-md shadow-blue-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer shrink-0 active:scale-95"
+            role="switch"
+            aria-checked={shareExamDetails}
+            aria-label="Chia sẻ chi tiết kết quả khám với doanh nghiệp"
+            onClick={handleToggleShareExamDetails}
+            className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 ${
+              shareExamDetails ? 'bg-emerald-600' : 'bg-slate-300'
+            }`}
           >
-            <UserPlus className="w-4 h-4" />
-            <span>Tham Gia Doanh Nghiệp</span>
+            <span
+              className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform ${
+                shareExamDetails ? 'translate-x-5' : 'translate-x-0.5'
+              }`}
+            />
           </button>
-        )}
+        </div>
       </div>
 
       {/* 1. TRẠNG THÁI HIỆN TẠI: CHƯA THAM GIA / ĐANG CHỜ DUYỆT / ĐÃ THAM GIA */}
@@ -265,7 +356,7 @@ export const PersonalCompanyView: React.FC<PersonalCompanyViewProps> = ({
               </div>
             ) : (
               <div className="space-y-2.5">
-                {assignedBatches.map(({ participant, booking }) => (
+                {assignedBatches.map(({ participant, splitBatch, booking }) => (
                   <div
                     key={participant.id}
                     className="p-4 rounded-2xl border border-blue-200 bg-blue-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
@@ -286,12 +377,23 @@ export const PersonalCompanyView: React.FC<PersonalCompanyViewProps> = ({
                         </span>
                       </div>
                       <div className="font-bold text-slate-900 text-sm">
-                        {booking?.packageName || 'Đợt Khám Sức Khỏe Doanh Nghiệp'}
+                        {splitBatch
+                          ? `${splitBatch.batchName} — ${splitBatch.packageName}`
+                          : booking?.packageName || 'Đợt Khám Sức Khỏe Doanh Nghiệp'}
                       </div>
-                      {booking && (
+                      {splitBatch ? (
                         <div className="text-slate-600">
-                          Ngày hẹn: <strong>{booking.appointmentDate}</strong> ({booking.timeSlot}) • {booking.facilityName}
+                          Thời gian đợt: <strong>{splitBatch.startDate}</strong> →{' '}
+                          <strong>{splitBatch.endDate}</strong> ({splitBatch.timeSlot}) •{' '}
+                          {splitBatch.facilityName}
                         </div>
+                      ) : (
+                        booking && (
+                          <div className="text-slate-600">
+                            Ngày hẹn: <strong>{booking.appointmentDate}</strong> ({booking.timeSlot}) •{' '}
+                            {booking.facilityName}
+                          </div>
+                        )
                       )}
                     </div>
                   </div>
@@ -382,6 +484,34 @@ export const PersonalCompanyView: React.FC<PersonalCompanyViewProps> = ({
                 </div>
               </div>
 
+              {joinError && (
+                <div className="p-3 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-700 font-semibold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span>{joinError}</span>
+                </div>
+              )}
+
+              <div>
+                <label className="text-xs font-bold text-slate-800 block mb-1 flex items-center gap-1.5">
+                  <KeyRound className="w-3.5 h-3.5 text-blue-600" />
+                  <span>
+                    Mã Mời Thành Viên Từ Doanh Nghiệp (Dùng 1 lần • Hạn 1 tiếng){' '}
+                    <span className="text-rose-500">*</span>:
+                  </span>
+                </label>
+                <input
+                  type="text"
+                  value={inviteCodeInput}
+                  onChange={(e) => {
+                    setInviteCodeInput(e.target.value.toUpperCase());
+                    setJoinError(null);
+                  }}
+                  placeholder="Nhập mã mời HR cung cấp (Ví dụ: INV-8K2M9P)"
+                  className="w-full px-3.5 py-2.5 bg-white border-2 border-blue-300 rounded-xl text-xs font-mono font-bold text-slate-900 uppercase tracking-wider outline-none focus:border-blue-600"
+                  required
+                />
+              </div>
+
               <div>
                 <label className="text-xs font-semibold text-slate-700 block mb-1">
                   Phòng Ban / Chức Vụ Công Tác (tùy chọn để HR dễ duyệt):
@@ -400,7 +530,9 @@ export const PersonalCompanyView: React.FC<PersonalCompanyViewProps> = ({
                   type="button"
                   onClick={() => {
                     setSelectedCompany(null);
+                    setInviteCodeInput('');
                     setDepartmentInput('');
+                    setJoinError(null);
                   }}
                   className="px-5 py-2.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold rounded-xl transition-all cursor-pointer"
                 >
@@ -430,7 +562,11 @@ export const PersonalCompanyView: React.FC<PersonalCompanyViewProps> = ({
                 return (
                   <div
                     key={company.id}
-                    onClick={() => setSelectedCompany(company)}
+                    onClick={() => {
+                      setSelectedCompany(company);
+                      setInviteCodeInput('');
+                      setJoinError(null);
+                    }}
                     className={`p-4 rounded-2xl border-2 transition-all cursor-pointer space-y-2 flex flex-col justify-between ${
                       isSelected
                         ? 'border-blue-600 bg-blue-50/70 shadow-sm'

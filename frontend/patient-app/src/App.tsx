@@ -20,7 +20,8 @@ import {
   Building2,
   ShieldCheck,
   CalendarCheck,
-  History
+  History,
+  Receipt
 } from 'lucide-react';
 import { PackageAdvisor } from './pages/PackageAdvisor';
 import { Login } from './pages/Login';
@@ -35,16 +36,21 @@ import { CorporateProfileView } from './components/CorporateProfileView';
 import { CorporateAdminView } from './components/CorporateAdminView';
 import { CorporateBatchesView } from './components/CorporateBatchesView';
 import { CorporateHistoryView } from './components/CorporateHistoryView';
+import { CorporateInvoicesView } from './components/CorporateInvoicesView';
 import { buildRouteForBooking } from './utils/routeGenerator';
 import {
   addCorporateBooking,
-  completeCorporateBooking,
-  deleteCorporateBooking,
+  completeSplitCorporateBatch,
+  createSplitCorporateBatch,
+  deleteSplitCorporateBatch,
   getCompanyMemberships,
+  getCorporateBatches,
   getCorporateBookings,
   getCorporateNotifications,
-  requestCorporateBatchHeadcountUpdate,
-  saveCorporateNotifications
+  requestSplitBatchHeadcountUpdate,
+  saveCorporateNotifications,
+  submitSplitBatchToAdmin,
+  toggleSplitBatchLock
 } from './utils/corporateStore';
 import {
   releaseDoctorBookedSlot,
@@ -54,6 +60,7 @@ import {
   PatientUser,
   Route,
   BookingAppointment,
+  CorporateExamBatch,
   PatientProfile,
   PatientNotificationItem,
   DoctorFollowUpAppointment,
@@ -247,6 +254,7 @@ export const App: React.FC = () => {
     | 'corp-history'
     | 'corp-advisor'
     | 'corp-admin'
+    | 'corp-invoices'
   >(() => (currentUser?.accountType === 'CORPORATE' ? 'corp-batches' : 'packages'));
 
   const isCorporateAccount = currentUser?.accountType === 'CORPORATE';
@@ -255,16 +263,42 @@ export const App: React.FC = () => {
   const [corporateBookings, setCorporateBookings] = useState<BookingAppointment[]>(() =>
     getCorporateBookings(currentUser?.companyId)
   );
+  const [corporateBatches, setCorporateBatches] = useState<CorporateExamBatch[]>(() =>
+    getCorporateBatches(currentUser?.companyId)
+  );
+  const [autoOpenSplitForBookingCode, setAutoOpenSplitForBookingCode] = useState<string | null>(null);
   const [corporateNotifications, setCorporateNotifications] = useState<PatientNotificationItem[]>(() =>
     getCorporateNotifications(currentUser?.companyId)
   );
 
-  // Đồng bộ danh sách đợt khám & thông báo doanh nghiệp khi đổi tài khoản doanh nghiệp
+  // Đồng bộ danh sách gói, đợt khám & thông báo doanh nghiệp khi đổi tài khoản doanh nghiệp
   useEffect(() => {
     if (currentUser?.accountType === 'CORPORATE') {
       setCorporateBookings(getCorporateBookings(currentUser.companyId));
+      setCorporateBatches(getCorporateBatches(currentUser.companyId));
       setCorporateNotifications(getCorporateNotifications(currentUser.companyId));
     }
+  }, [currentUser]);
+
+  // Đồng bộ thông báo liên kết giữa Cá nhân <-> Doanh nghiệp (cùng tab và giữa nhiều tab trình duyệt)
+  useEffect(() => {
+    if (!currentUser) return;
+
+    const syncNotifications = () => {
+      if (currentUser.accountType === 'CORPORATE') {
+        setCorporateNotifications(getCorporateNotifications(currentUser.companyId));
+        setMembershipRefreshTick((t) => t + 1);
+      } else {
+        setNotifications(getUserNotifications(currentUser, defaultPatientNotifications));
+      }
+    };
+
+    window.addEventListener('smart-opd-notifications-updated', syncNotifications);
+    window.addEventListener('storage', syncNotifications);
+    return () => {
+      window.removeEventListener('smart-opd-notifications-updated', syncNotifications);
+      window.removeEventListener('storage', syncNotifications);
+    };
   }, [currentUser]);
 
   // Danh sách các gói khám / dịch vụ lẻ đã đăng ký thành công (tách riêng theo từng tài khoản)
@@ -424,6 +458,8 @@ export const App: React.FC = () => {
 
     if (user.accountType === 'CORPORATE') {
       setCorporateBookings(getCorporateBookings(user.companyId));
+      setCorporateBatches(getCorporateBatches(user.companyId));
+      setAutoOpenSplitForBookingCode(null);
       setCorporateNotifications(getCorporateNotifications(user.companyId));
       setPatientProfiles([]);
       setRegisteredBookings([]);
@@ -510,7 +546,7 @@ export const App: React.FC = () => {
     setActiveTab('results');
   };
 
-  // Xử lý khi Doanh nghiệp đăng ký thành công gói khám đoàn mới
+  // Xử lý khi Doanh nghiệp đăng ký thành công gói khám đoàn mới -> chuyển sang tab Đợt Khám để chia đợt
   const handleCorporateRegisterSuccess = (booking: BookingAppointment) => {
     const nowIso = new Date().toISOString();
     const corpBooking: BookingAppointment = {
@@ -521,19 +557,54 @@ export const App: React.FC = () => {
     };
     addCorporateBooking(corpBooking);
     setCorporateBookings(getCorporateBookings(currentUser?.companyId));
+    setAutoOpenSplitForBookingCode(corpBooking.bookingCode);
     setActiveTab('corp-batches');
     showToast(
-      `Đã tạo đợt khám "${corpBooking.packageName}" (#${corpBooking.bookingCode}) ở trạng thái Chưa Xác Nhận. Bạn có thể nhấn vào đợt khám để thêm nhân viên!`,
-      'Tạo Đợt Khám Doanh Nghiệp Thành Công'
+      `Đã đăng ký gói "${corpBooking.packageName}" (#${corpBooking.bookingCode}, hạn khám ${corpBooking.appointmentDate}). Bạn có thể chia thành 1 hoặc nhiều đợt khám ngay bây giờ!`,
+      'Đăng Ký Gói Doanh Nghiệp Thành Công'
     );
   };
 
-  // Xử lý khi HR gửi yêu cầu chỉnh sửa số lượng thành viên đã đăng ký tới Admin
+  // Xử lý khi HR chia 1 đợt khám mới từ gói đã đăng ký còn thời hạn
+  const handleSplitCorporateBatch = (payload: {
+    parentBookingCode: string;
+    batchName: string;
+    startDate: string;
+    endDate: string;
+    maleEmployees: number;
+    femaleEmployees: number;
+  }): { error?: string } => {
+    const res = createSplitCorporateBatch({
+      ...payload,
+      companyId: currentUser?.companyId
+    });
+    if (res.error) {
+      return { error: res.error };
+    }
+    setCorporateBatches(getCorporateBatches(currentUser?.companyId));
+    setCorporateNotifications(getCorporateNotifications(currentUser?.companyId));
+    if (res.createdBatch) {
+      showToast(
+        `Đã chia "${res.createdBatch.batchName}" (#${res.createdBatch.batchCode}) gồm ${res.createdBatch.totalEmployees} NV từ ${res.createdBatch.startDate} đến ${res.createdBatch.endDate}.`,
+        'Chia Đợt Khám Thành Công'
+      );
+    }
+    return {};
+  };
+
+  // Xử lý khi HR chỉnh sửa thông tin đợt khám (tên, thời gian, số lượng thành viên)
   const handleUpdateCorporateBatchHeadcount = (
-    bookingCode: string,
-    payload: { maleEmployees: number; femaleEmployees: number; reasonNote?: string }
+    batchCode: string,
+    payload: {
+      batchName?: string;
+      startDate?: string;
+      endDate?: string;
+      maleEmployees: number;
+      femaleEmployees: number;
+      reasonNote?: string;
+    }
   ) => {
-    const res = requestCorporateBatchHeadcountUpdate(bookingCode, {
+    const res = requestSplitBatchHeadcountUpdate(batchCode, {
       ...payload,
       requestedBy: currentUser?.fullName || 'HR Doanh Nghiệp'
     });
@@ -541,30 +612,67 @@ export const App: React.FC = () => {
       showToast(res.error, 'Không Thể Chỉnh Sửa');
       return;
     }
-    setCorporateBookings(getCorporateBookings(currentUser?.companyId));
+    setCorporateBatches(getCorporateBatches(currentUser?.companyId));
     setCorporateNotifications(getCorporateNotifications(currentUser?.companyId));
     const total = payload.maleEmployees + payload.femaleEmployees;
+    const dateNote =
+      payload.startDate && payload.endDate ? ` (${payload.startDate} → ${payload.endDate})` : '';
     showToast(
-      `Đã gửi yêu cầu chỉnh sửa số lượng thành viên đợt #${bookingCode} (${total} người) tới Admin bệnh viện chờ xác nhận.`,
-      'Đã Gửi Yêu Cầu Tới Admin'
+      `Đã cập nhật đợt #${batchCode}: ${total} người${dateNote}.`,
+      'Đã Cập Nhật Đợt Khám'
     );
   };
 
   // Xử lý khi HR đánh dấu hoàn thành một đợt khám -> chuyển sang tab Lịch Sử
-  const handleCompleteCorporateBatch = (bookingCode: string) => {
-    completeCorporateBooking(bookingCode);
-    setCorporateBookings(getCorporateBookings(currentUser?.companyId));
+  const handleCompleteCorporateBatch = (batchCode: string) => {
+    completeSplitCorporateBatch(batchCode);
+    setCorporateBatches(getCorporateBatches(currentUser?.companyId));
     showToast(
-      `Đợt khám #${bookingCode} đã được chuyển vào mục Lịch Sử Khám để theo dõi nhân viên đã khám / chưa khám.`,
+      `Đợt khám #${batchCode} đã được chuyển vào mục Lịch Sử Khám để theo dõi nhân viên đã khám / chưa khám.`,
       'Đã Hoàn Thành Đợt Khám'
     );
   };
 
   // Xử lý khi HR xóa đợt khám khỏi danh sách Đợt Khám hoặc Lịch Sử
-  const handleDeleteCorporateBatch = (bookingCode: string) => {
-    deleteCorporateBooking(bookingCode);
-    setCorporateBookings(getCorporateBookings(currentUser?.companyId));
-    showToast(`Đã xóa đợt khám #${bookingCode} khỏi danh sách hiển thị.`, 'Đã Xóa Đợt Khám');
+  const handleDeleteCorporateBatch = (batchCode: string) => {
+    deleteSplitCorporateBatch(batchCode);
+    setCorporateBatches(getCorporateBatches(currentUser?.companyId));
+    showToast(`Đã xóa đợt khám #${batchCode} khỏi danh sách hiển thị.`, 'Đã Xóa Đợt Khám');
+  };
+
+  // Xử lý bật/tắt trạng thái Đã Khóa / Mở Khóa của đợt khám (khi mở khóa phải gửi lý do tới Admin)
+  const handleToggleCorporateBatchLock = (batchCode: string, unlockReason?: string) => {
+    const res = toggleSplitBatchLock(batchCode, unlockReason);
+    if (res.error) {
+      showToast(res.error, 'Không Thể Mở Khóa');
+      return;
+    }
+    setCorporateBatches(getCorporateBatches(currentUser?.companyId));
+    setCorporateNotifications(getCorporateNotifications(currentUser?.companyId));
+    showToast(
+      res.nextLocked
+        ? `Đợt khám #${batchCode} đã chuyển sang trạng thái Đã Khóa (không thể chỉnh sửa).`
+        : `Đã gửi lý do mở khóa tới Admin và mở khóa đợt #${batchCode} để chỉnh sửa.`,
+      res.nextLocked ? 'Đã Khóa Đợt Khám' : 'Đã Mở Khóa & Gửi Admin'
+    );
+  };
+
+  // Xử lý khi HR bấm nút Gửi Admin ngay cạnh nút Chi Tiết của đợt khám
+  const handleSendCorporateBatchToAdmin = (batchCode: string) => {
+    const res = submitSplitBatchToAdmin(
+      batchCode,
+      currentUser?.fullName || 'HR Doanh Nghiệp'
+    );
+    if (res.error) {
+      showToast(res.error, 'Không Thể Gửi Admin');
+      return;
+    }
+    setCorporateBatches(getCorporateBatches(currentUser?.companyId));
+    setCorporateNotifications(getCorporateNotifications(currentUser?.companyId));
+    showToast(
+      `Đã gửi thông tin đợt khám #${batchCode} tới Admin bệnh viện chờ phê duyệt.`,
+      'Đã Gửi Tới Admin'
+    );
   };
 
   // Xử lý khi bệnh nhân đăng ký thành công một gói khám hoặc khám lẻ mới
@@ -813,6 +921,12 @@ export const App: React.FC = () => {
       desc: 'Phê duyệt & xóa thành viên',
       icon: ShieldCheck,
       count: pendingCorpRequestsCount
+    },
+    {
+      id: 'corp-invoices' as const,
+      name: 'Hóa Đơn',
+      desc: 'Xuất hóa đơn chi phí kế toán',
+      icon: Receipt
     }
   ];
 
@@ -1143,9 +1257,15 @@ export const App: React.FC = () => {
                 <CorporateBatchesView
                   currentUser={currentUser}
                   bookings={corporateBookings}
-                  onCreateNewBatch={() => setActiveTab('corp-advisor')}
+                  batches={corporateBatches}
+                  autoOpenSplitForBookingCode={autoOpenSplitForBookingCode}
+                  onClearAutoOpenSplit={() => setAutoOpenSplitForBookingCode(null)}
+                  onRegisterNewPackage={() => setActiveTab('corp-advisor')}
+                  onSplitBatch={handleSplitCorporateBatch}
                   onCompleteBatch={handleCompleteCorporateBatch}
                   onDeleteBatch={handleDeleteCorporateBatch}
+                  onToggleBatchLock={handleToggleCorporateBatchLock}
+                  onSendBatchToAdmin={handleSendCorporateBatchToAdmin}
                   onUpdateBatchHeadcount={handleUpdateCorporateBatchHeadcount}
                   onGoToAdmin={() => setActiveTab('corp-admin')}
                   onNotify={showToast}
@@ -1154,7 +1274,7 @@ export const App: React.FC = () => {
 
               {activeTab === 'corp-history' && (
                 <CorporateHistoryView
-                  bookings={corporateBookings}
+                  batches={corporateBatches}
                   onDeleteBatch={handleDeleteCorporateBatch}
                 />
               )}
@@ -1171,6 +1291,15 @@ export const App: React.FC = () => {
                 <CorporateAdminView
                   currentUser={currentUser}
                   onMembershipChange={() => setMembershipRefreshTick((t) => t + 1)}
+                  onNotify={showToast}
+                />
+              )}
+
+              {activeTab === 'corp-invoices' && (
+                <CorporateInvoicesView
+                  currentUser={currentUser}
+                  bookings={corporateBookings}
+                  batches={corporateBatches}
                   onNotify={showToast}
                 />
               )}
