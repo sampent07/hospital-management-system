@@ -12,25 +12,57 @@ import {
   FileCheck,
   Layers,
   ListChecks,
-  AlertCircle
+  AlertCircle,
+  Stethoscope,
+  X
 } from 'lucide-react';
-import { PackageDetail, BookingAppointment, PatientUser, PatientProfile, SingleServiceItem, ServiceCategoryGroup } from '../types';
+import {
+  PackageDetail,
+  BookingAppointment,
+  PatientUser,
+  PatientProfile,
+  SingleServiceItem,
+  ServiceCategoryGroup,
+  DoctorItem
+} from '../types';
 import { PackageDetailModal } from '../components/PackageDetailModal';
 import { AppointmentBookingModal, RegistrationInfo } from '../components/AppointmentBookingModal';
 import { PackageConsultationModal } from '../components/PackageConsultationModal';
 import { SingleServicesModal } from '../components/SingleServicesModal';
+import { mockDoctors } from '../components/DoctorsListView';
 import { defaultPatientProfilesList } from '../utils/mockImagingData';
+import {
+  filterSingleServicesByDoctor,
+  getDefaultServiceIdsForDoctor
+} from '../utils/specialtyMapping';
 
 interface PackageAdvisorProps {
   currentUser?: PatientUser | null;
   patientProfile?: PatientProfile;
   patientProfiles?: PatientProfile[];
   initialSelectedProfile?: PatientProfile | null;
+  selectedDoctor?: DoctorItem | null;
+  onSelectDoctor?: (doctor: DoctorItem | null) => void;
+  lockedTargetType?: 'INDIVIDUAL' | 'CORPORATE';
   onRegisterSuccess?: (booking: BookingAppointment) => void;
 }
 
 // 1. Danh sách các Mục Lớn (Chuyên khoa chính) theo yêu cầu
 const majorCategories: ServiceCategoryGroup[] = [
+  {
+    id: 'EYE',
+    name: 'Chuyên Khoa Mắt & Khúc Xạ',
+    shortName: 'Mắt',
+    icon: '👁️',
+    description: 'Khám mắt, đo khúc xạ KTS, đo nhãn áp và tầm soát bệnh lý võng mạc'
+  },
+  {
+    id: 'ENT',
+    name: 'Tai - Mũi - Họng',
+    shortName: 'Tai Mũi Họng',
+    icon: '👂',
+    description: 'Nội soi tai mũi họng và chẩn đoán bệnh lý hô hấp trên'
+  },
   {
     id: 'DENTAL',
     name: 'Chuyên Khoa Răng - Hàm - Mặt',
@@ -60,18 +92,11 @@ const majorCategories: ServiceCategoryGroup[] = [
     description: 'Khám tim mạch, đo điện tim ECG 12 cần, X-quang tim phổi'
   },
   {
-    id: 'ENT_EYE',
-    name: 'Mắt & Tai - Mũi - Họng',
-    shortName: 'Mắt & TMH',
-    icon: '👁️',
-    description: 'Nội soi tai mũi họng, khám khúc xạ mắt & đo thị lực KTS'
-  },
-  {
     id: 'LAB',
-    name: 'Xét Nghiệm Máu & Sinh Hóa',
-    shortName: 'Xét Nghiệm Máu',
+    name: 'Nội Tiết & Xét Nghiệm Máu',
+    shortName: 'Nội Tiết & XN',
     icon: '🧪',
-    description: 'Tổng phân tích máu CBC, men gan, đường huyết, mỡ máu, chức năng thận'
+    description: 'Khám nội tiết, tổng phân tích máu CBC, men gan, đường huyết, mỡ máu'
   }
 ];
 
@@ -229,33 +254,71 @@ const singleServicesList: SingleServiceItem[] = [
     preparationNote: 'Nghỉ ngơi yên tĩnh thả lỏng 10 phút trước khi đo'
   },
 
-  // --- MỤC: MẮT & TAI - MŨI - HỌNG ---
+  // --- MỤC: CHUYÊN KHOA MẮT ---
+  {
+    id: 'srv-kham-mat',
+    code: 'DV-MAT',
+    name: 'Khám Chuyên Khoa Mắt & Đo Khúc Xạ Máy KTS',
+    category: 'Lâm sàng Nhãn khoa',
+    categoryId: 'EYE',
+    categoryName: 'Mắt',
+    roomNumber: 'Phòng 104',
+    price: 150000,
+    estimatedMinutes: 10,
+    preparationNote: 'Tháo kính áp tròng trước khi đo khúc xạ mắt'
+  },
+  {
+    id: 'srv-do-nhan-ap',
+    code: 'DV-NHAN-AP',
+    name: 'Đo Nhãn Áp & Chụp OCT Cắt Lớp Võng Mạc KTS',
+    category: 'Chẩn đoán Nhãn khoa',
+    categoryId: 'EYE',
+    categoryName: 'Mắt',
+    roomNumber: 'Phòng 104',
+    price: 240000,
+    estimatedMinutes: 12,
+    preparationNote: 'Không dụi mắt trước khi đo nhãn áp'
+  },
+  {
+    id: 'srv-soi-day-mat',
+    code: 'DV-DAY-MAT',
+    name: 'Soi Đáy Mắt & Tầm Soát Đục Thủy Tinh Thể',
+    category: 'Lâm sàng Nhãn khoa',
+    categoryId: 'EYE',
+    categoryName: 'Mắt',
+    roomNumber: 'Phòng 104',
+    price: 180000,
+    estimatedMinutes: 10,
+    preparationNote: 'Có thể cần nhỏ thuốc giãn đồng tử nếu bác sĩ chỉ định'
+  },
+
+  // --- MỤC: TAI - MŨI - HỌNG ---
   {
     id: 'srv-kham-tmh',
     code: 'DV-TMH',
     name: 'Khám Tai - Mũi - Họng & Nội Soi KTS',
     category: 'Lâm sàng',
-    categoryId: 'ENT_EYE',
-    categoryName: 'Mắt & TMH',
+    categoryId: 'ENT',
+    categoryName: 'Tai Mũi Họng',
     roomNumber: 'Phòng 103',
     price: 180000,
     estimatedMinutes: 8,
     preparationNote: 'Báo bác sĩ nếu đang bị chảy máu mũi hoặc ngạt mũi cấp'
   },
-  {
-    id: 'srv-kham-mat',
-    code: 'DV-MAT',
-    name: 'Khám Chuyên Khoa Mắt & Đo Khúc Xạ Máy KTS',
-    category: 'Lâm sàng',
-    categoryId: 'ENT_EYE',
-    categoryName: 'Mắt & TMH',
-    roomNumber: 'Phòng 104',
-    price: 150000,
-    estimatedMinutes: 8,
-    preparationNote: 'Tháo kính áp tròng trước khi đo khúc xạ mắt'
-  },
 
-  // --- MỤC: XÉT NGHIỆM MÁU & SINH HÓA ---
+  // --- MỤC: NỘI TIẾT & XÉT NGHIỆM MÁU ---
+  {
+    id: 'srv-kham-noitiet',
+    code: 'DV-NOI-TIET',
+    name: 'Khám Chuyên Khoa Nội Tiết, Đái Tháo Đường & Tuyến Giáp',
+    category: 'Lâm sàng',
+    categoryId: 'LAB',
+    categoryName: 'Nội Tiết & XN',
+    roomNumber: 'Phòng 102',
+    price: 180000,
+    estimatedMinutes: 12,
+    preparationNote: 'Mang theo đơn thuốc đái tháo đường hoặc tuyến giáp đang dùng'
+  },
   {
     id: 'srv-xn-mau',
     code: 'DV-XN-MAU',
@@ -334,6 +397,7 @@ const mockPackagesDatabase: Record<string, PackageDetail> = {
     targetAudienceText: 'Mọi lứa tuổi, học sinh sinh viên, người lao động kiểm tra định kỳ nhanh',
     description:
       'Gói khám cơ bản tinh gọn bao gồm khám thể lực, nội khoa, mắt, tai mũi họng, chụp X-quang phổi, siêu âm bụng và bộ xét nghiệm máu cơ bản.',
+    specialtyCodes: ['GENERAL', 'OCCUPATIONAL'],
     clinicalServices: [
       'Khám Thể Lực & Nội Tổng Quát',
       'Khám Chuyên Khoa Mắt & Đo thị lực',
@@ -369,6 +433,7 @@ const mockPackagesDatabase: Record<string, PackageDetail> = {
     targetAudienceText: 'Nam giới từ 18 – 50 tuổi',
     description:
       'Gói khám định kỳ toàn diện được thiết kế chuyên biệt cho nam giới, giúp tầm soát chức năng gan thận, tim mạch, mỡ máu, phổi và các bệnh lý chuyển hóa phổ biến.',
+    specialtyCodes: ['GENERAL', 'OCCUPATIONAL'],
     clinicalServices: [
       'Khám Nội Tổng Quát & Đánh giá thể lực, chỉ số BMI, huyết áp',
       'Khám Chuyên Khoa Mắt (Đo khúc xạ, thị lực & soi đáy mắt)',
@@ -408,6 +473,7 @@ const mockPackagesDatabase: Record<string, PackageDetail> = {
     targetAudienceText: 'Nữ giới từ 18 – 50 tuổi',
     description:
       'Gói khám tối ưu dành cho nữ giới, kết hợp khám tổng quát và tầm soát sức khỏe phụ khoa, tuyến vú, tuyến giáp và các chỉ số sinh hóa quan trọng.',
+    specialtyCodes: ['GENERAL', 'OCCUPATIONAL'],
     clinicalServices: [
       'Khám Nội Tổng Quát, đo huyết áp, nhịp tim và thể lực',
       'Khám Chuyên Khoa Mắt (Thị lực & khúc xạ)',
@@ -447,6 +513,7 @@ const mockPackagesDatabase: Record<string, PackageDetail> = {
     targetAudienceText: 'Người có triệu chứng đau dạ dày, trào ngược hoặc có tiền sử gan mật',
     description:
       'Gói khám chuyên sâu hệ tiêu hóa giúp phát hiện sớm viêm loét dạ dày, vi khuẩn HP, bệnh lý gan nhiễm mỡ, sỏi mật và polyp đường ruột.',
+    specialtyCodes: ['GASTRO'],
     clinicalServices: [
       'Khám Chuyên Khoa Tiêu Hóa & Gan Mật với Bác sĩ chuyên khoa',
       'Khám Nội Tổng Quát & Đánh giá thể lực',
@@ -482,6 +549,7 @@ const mockPackagesDatabase: Record<string, PackageDetail> = {
     targetAudienceText: 'Người từ 50 tuổi trở lên hoặc có tiền sử tim mạch, huyết áp',
     description:
       'Gói khám chuyên sâu tập trung vào hệ tuần hoàn, tim mạch, tầm soát nguy cơ xơ vữa động mạch và đột quỵ sớm ở người trung niên và cao tuổi.',
+    specialtyCodes: ['CARDIO'],
     clinicalServices: [
       'Khám Chuyên Khoa Tim Mạch & Nội Tiết',
       'Khám Mắt (Soi mạch máu đáy mắt phát hiện tổn thương huyết áp)',
@@ -508,6 +576,173 @@ const mockPackagesDatabase: Record<string, PackageDetail> = {
       'Bác sĩ Tim mạch trực tiếp tư vấn chế độ dùng thuốc và phòng ngừa đột quỵ'
     ]
   },
+  'eye-comprehensive': {
+    id: 'pkg-eye-comprehensive',
+    code: 'PKG-EYE-PRO',
+    name: 'Gói Khám Mắt Toàn Diện & Đo Khúc Xạ Kỹ Thuật Số',
+    targetType: 'INDIVIDUAL',
+    basePrice: 890000,
+    priceUnitText: '/ người',
+    targetAudienceText: 'Người có tật khúc xạ (cận, viễn, loạn), làm việc máy tính hoặc cần kiểm tra thị lực chuyên sâu',
+    description:
+      'Gói khám chuyên sâu Nhãn khoa đánh giá toàn diện thị lực, khúc xạ, nhãn áp và cấu trúc đáy mắt cùng Bác sĩ Chuyên Khoa Mắt.',
+    specialtyCodes: ['EYE'],
+    clinicalServices: [
+      'Khám Chuyên Khoa Mắt trực tiếp với Bác sĩ Nhãn khoa',
+      'Đo thị lực, khúc xạ tự động & thử kính chuẩn xác'
+    ],
+    imagingServices: [
+      'Chụp ảnh màu đáy mắt không giãn đồng tử',
+      'Chụp cắt lớp võng mạc OCT đánh giá hoàng điểm & gai thị'
+    ],
+    laboratoryServices: [],
+    functionalServices: [
+      'Đo nhãn áp không tiếp xúc (Tầm soát Glaucoma / Thiên đầu thống)',
+      'Đánh giá phim nước mắt & test khô mắt'
+    ],
+    benefits: [
+      'Chỉ tập trung chuyên sâu Chuyên Khoa Mắt, không phát sinh dịch vụ ngoài chuyên khoa',
+      'Bác sĩ Nhãn khoa tư vấn đơn kính và phác đồ bảo vệ thị lực'
+    ]
+  },
+  'eye-refractive': {
+    id: 'pkg-eye-refractive',
+    code: 'PKG-EYE-BASIC',
+    name: 'Gói Tầm Soát Nhãn Áp, Khô Mắt & Bệnh Lý Võng Mạc',
+    targetType: 'INDIVIDUAL',
+    basePrice: 650000,
+    priceUnitText: '/ người',
+    targetAudienceText: 'Nhân viên văn phòng mỏi mắt, khô mắt hoặc người có bệnh nền cần theo dõi đáy mắt',
+    description:
+      'Tầm soát nhanh các bệnh lý bán phần trước nhãn cầu, khô mắt mãn tính, đục thủy tinh thể và biến chứng võng mạc.',
+    specialtyCodes: ['EYE'],
+    clinicalServices: [
+      'Khám Sinh Hiển Vi Đèn Khe (Kiểm tra giác mạc, thủy tinh thể)',
+      'Tư vấn điều trị khô mắt & vệ sinh bờ mi'
+    ],
+    imagingServices: [
+      'Soi đáy mắt & chụp bản đồ giác mạc'
+    ],
+    laboratoryServices: [],
+    functionalServices: [
+      'Đo nhãn áp kế tự động & kiểm tra sắc giác'
+    ],
+    benefits: [
+      'Thời gian khám nhanh gọn (~25 phút) tại Phòng Khám Mắt',
+      'Nhận đơn thuốc nhỏ mắt và hướng dẫn chăm sóc mắt ngay sau khám'
+    ]
+  },
+  'cardio-checkup': {
+    id: 'pkg-cardio-checkup',
+    code: 'PKG-CARDIO-PRO',
+    name: 'Gói Khám & Tầm Soát Tim Mạch - Huyết Áp Chuyên Sâu',
+    targetType: 'INDIVIDUAL',
+    basePrice: 1950000,
+    priceUnitText: '/ người',
+    targetAudienceText: 'Người hay đau thắt ngực, hồi hộp, khó thở hoặc tăng huyết áp',
+    description:
+      'Đánh giá chuyên sâu chức năng co bóp cơ tim, van tim, nhịp tim và xơ vữa mạch máu cùng Bác sĩ Tim Mạch.',
+    specialtyCodes: ['CARDIO'],
+    clinicalServices: [
+      'Khám Chuyên Khoa Tim Mạch & Lồng Ngực'
+    ],
+    imagingServices: [
+      'Siêu Âm Tim Doppler Màu 4D đánh giá van tim & phân suất tống máu',
+      'Chụp X-Quang Tim Phổi Thẳng Kỹ Thuật Số (DR)'
+    ],
+    laboratoryServices: [
+      'Bộ mỡ máu tim mạch & Đường huyết'
+    ],
+    functionalServices: [
+      'Đo Điện Tâm Đồ 12 Đạo Trình (ECG)',
+      'Đo huyết áp 24h / kiểm tra độ cứng thành mạch'
+    ],
+    benefits: [
+      'Phát hiện sớm rối loạn nhịp tim, hở van tim và nguy cơ mạch vành',
+      'Điều chỉnh phác đồ thuốc huyết áp cá nhân hóa'
+    ]
+  },
+  'endocrine-diabetes': {
+    id: 'pkg-endocrine-diabetes',
+    code: 'PKG-ENDO-01',
+    name: 'Gói Tầm Soát Nội Tiết, Đái Tháo Đường & Tuyến Giáp',
+    targetType: 'INDIVIDUAL',
+    basePrice: 1750000,
+    priceUnitText: '/ người',
+    targetAudienceText: 'Người có dấu hiệu sụt cân, khát nước nhiều, bướu cổ hoặc rối loạn đường huyết',
+    description:
+      'Gói khám chuyên sâu hệ Nội tiết và Chuyển hóa: kiểm soát đường huyết HbA1c, chức năng tuyến giáp FT3/FT4/TSH và biến chứng chuyển hóa.',
+    specialtyCodes: ['ENDOCRINE'],
+    clinicalServices: [
+      'Khám Chuyên Khoa Nội Tiết & Chuyển Hóa'
+    ],
+    imagingServices: [
+      'Siêu Âm Tuyến Giáp Màu độ phân giải cao (Tầm soát nhân giáp)'
+    ],
+    laboratoryServices: [
+      'Định lượng Glucose máu đói & Chỉ số HbA1c (theo dõi đường huyết 3 tháng)',
+      'Bộ hormon Tuyến giáp (TSH, FT3, FT4)',
+      'Bộ mỡ máu (Cholesterol, Triglyceride, LDL, HDL) & Axit Uric',
+      'Đánh giá chức năng gan thận & Microalbumin niệu'
+    ],
+    functionalServices: [],
+    benefits: [
+      'Phát hiện sớm tiền đái tháo đường và các nhân giáp lành/ác tính',
+      'Tư vấn thực đơn dinh dưỡng kiểm soát đường huyết an toàn'
+    ]
+  },
+  'imaging-screening': {
+    id: 'pkg-imaging-screening',
+    code: 'PKG-IMG-PRO',
+    name: 'Gói Chẩn Đoán Hình Ảnh & Siêu Âm Kỹ Thuật Cao Toàn Diện',
+    targetType: 'INDIVIDUAL',
+    basePrice: 1890000,
+    priceUnitText: '/ người',
+    targetAudienceText: 'Người cần tầm soát chuyên sâu bằng siêu âm đàn hồi mô & X-quang KTS',
+    description:
+      'Đánh giá toàn diện cấu trúc các tạng trong cơ thể qua hệ thống siêu âm Doppler màu, đàn hồi mô gan - giáp và chụp X-quang PACS liều thấp.',
+    specialtyCodes: ['IMAGING'],
+    clinicalServices: [
+      'Bác sĩ Chẩn Đoán Hình Ảnh trực tiếp đọc phim và hội chẩn kết quả'
+    ],
+    imagingServices: [
+      'Siêu Âm Ổ Bụng Tổng Quát & Đàn Hồi Mô Gan (FibroScan)',
+      'Siêu Âm Tuyến Giáp & Động Mạch Cảnh 2 Bên',
+      'Chụp X-Quang Ngực Thẳng KTS liều tia thấp PACS',
+      'Đo mật độ xương DEXA tầm soát loãng xương'
+    ],
+    laboratoryServices: [],
+    functionalServices: [],
+    benefits: [
+      'Hình ảnh sắc nét độ phân giải cao, lưu trữ hệ thống PACS trọn đời',
+      'Phát hiện sớm khối u, sỏi tạng, gan nhiễm mỡ và xơ vữa mạch'
+    ]
+  },
+  'dental-care': {
+    id: 'pkg-dental-care',
+    code: 'PKG-DENTAL-01',
+    name: 'Gói Khám & Chăm Sóc Răng - Hàm - Mặt Chuyên Sâu',
+    targetType: 'INDIVIDUAL',
+    basePrice: 680000,
+    priceUnitText: '/ người',
+    targetAudienceText: 'Người cần khám răng định kỳ, lấy cao răng siêu âm và chụp X-quang răng',
+    description:
+      'Gói chăm sóc sức khỏe răng miệng toàn diện giúp làm sạch mảng bám, phát hiện sớm sâu răng ẩn và bệnh lý nha chu.',
+    specialtyCodes: ['DENTAL'],
+    clinicalServices: [
+      'Khám Chuyên Khoa Răng - Hàm - Mặt & Kiểm tra khớp cắn',
+      'Lấy cao răng & Đánh bóng bằng sóng siêu âm êm ái'
+    ],
+    imagingServices: [
+      'Chụp X-Quang Toàn Cảnh Răng (Panorama KTS)'
+    ],
+    laboratoryServices: [],
+    functionalServices: [],
+    benefits: [
+      'Dụng cụ vô trùng tuyệt đối chuẩn Bộ Y Tế',
+      'Phát hiện sớm răng khôn mọc lệch và viêm nha chu'
+    ]
+  },
   'corp-std': {
     id: 'pkg-corp-std',
     code: 'PKG-CORP-STD',
@@ -516,6 +751,7 @@ const mockPackagesDatabase: Record<string, PackageDetail> = {
     basePrice: 1250000,
     priceUnitText: '/ nhân sự',
     discountNote: 'Chiết khấu 15% cho đoàn từ 50 nhân sự',
+    specialtyCodes: ['OCCUPATIONAL', 'GENERAL'],
     targetAudienceText: 'Cán bộ nhân viên các doanh nghiệp sản xuất, dịch vụ, bán lẻ',
     description:
       'Gói khám đáp ứng đầy đủ 100% danh mục khám sức khỏe định kỳ bắt buộc của Bộ Y Tế theo Thông tư 32/2023/TT-BYT, đồng thời áp dụng thuật toán điều phối luồng để nhân viên không phải chờ đợi.',
@@ -556,6 +792,7 @@ const mockPackagesDatabase: Record<string, PackageDetail> = {
     basePrice: 1450000,
     priceUnitText: '/ nhân sự',
     discountNote: 'Tuân thủ Thông tư 28/2016/TT-BYT',
+    specialtyCodes: ['OCCUPATIONAL', 'GENERAL'],
     targetAudienceText: 'Nhà máy, Xí nghiệp, Cơ khí, Xây dựng, Hóa chất, Logistics',
     description:
       'Đặc thù cho lao động tiếp xúc tiếng ồn, bụi mịn, hóa chất hoặc rung chấn: đo thính lực nghề nghiệp, đo chức năng hô hấp và tầm soát bệnh nghề nghiệp.',
@@ -593,6 +830,7 @@ const mockPackagesDatabase: Record<string, PackageDetail> = {
     basePrice: 1650000,
     priceUnitText: '/ nhân sự',
     discountNote: 'Tối ưu cho khối Công nghệ & Ngân hàng',
+    specialtyCodes: ['OCCUPATIONAL', 'GENERAL'],
     targetAudienceText: 'Doanh nghiệp Công nghệ, Tài chính, Ngân hàng, Văn phòng',
     description:
       'Thiết kế riêng cho nhân sự ngồi nhiều trước màn hình máy tính: tầm soát hội chứng cổ vai gáy, thoát vị đĩa đệm, cận thị/loạn thị và mỡ máu cao do ít vận động.',
@@ -631,6 +869,7 @@ const mockPackagesDatabase: Record<string, PackageDetail> = {
     basePrice: 2250000,
     priceUnitText: '/ nhân sự',
     discountNote: 'Gói phúc lợi cao cấp được doanh nghiệp ưa chuộng',
+    specialtyCodes: ['OCCUPATIONAL', 'GENERAL'],
     targetAudienceText: 'Doanh nghiệp FDI, Tập đoàn, Công ty đa quốc gia',
     description:
       'Gói khám nâng cao bổ sung siêu âm tuyến giáp, siêu âm tim, xét nghiệm dấu ấn ung thư gan, phổi, đường tiêu hóa và bộ mỡ máu chuyên sâu.',
@@ -669,6 +908,7 @@ const mockPackagesDatabase: Record<string, PackageDetail> = {
     basePrice: 3800000,
     priceUnitText: '/ nhân sự',
     discountNote: 'Đặc quyền phòng chờ VIP & Trưởng khoa khám',
+    specialtyCodes: ['OCCUPATIONAL', 'GENERAL'],
     targetAudienceText: 'Ban Giám Đốc, Quản lý cấp cao, Chuyên gia chủ chốt',
     description:
       'Gói khám cao cấp tầm soát toàn diện nguy cơ đột quỵ, ung thư sớm và bệnh lý tim mạch chuyển hóa với dịch vụ tiếp đón chuẩn VIP.',
@@ -713,13 +953,36 @@ export const PackageAdvisor: React.FC<PackageAdvisorProps> = ({
   patientProfile,
   patientProfiles,
   initialSelectedProfile,
+  selectedDoctor,
+  onSelectDoctor,
+  lockedTargetType,
   onRegisterSuccess
 }) => {
   // 1. CHIA LÀM 2 HƯỚNG KHÁM: CÁ NHÂN HOẶC DOANH NGHIỆP
-  const [targetType, setTargetType] = useState<'INDIVIDUAL' | 'CORPORATE'>('INDIVIDUAL');
+  const [targetType, setTargetType] = useState<'INDIVIDUAL' | 'CORPORATE'>(
+    () => lockedTargetType || (currentUser?.accountType === 'CORPORATE' ? 'CORPORATE' : 'INDIVIDUAL')
+  );
+
+  React.useEffect(() => {
+    if (lockedTargetType) {
+      setTargetType(lockedTargetType);
+    }
+  }, [lockedTargetType]);
 
   // 2. HÌNH THỨC KHÁM: KHÁM THEO GÓI HOẶC KHÁM LẺ
   const [examMode, setExamMode] = useState<'PACKAGE' | 'SINGLE'>('PACKAGE');
+
+  // State bác sĩ đã chọn (nếu cha không truyền onSelectDoctor thì dùng state nội bộ)
+  const [internalDoctor, setInternalDoctor] = useState<DoctorItem | null>(null);
+  const activeDoctor = selectedDoctor !== undefined ? selectedDoctor : internalDoctor;
+
+  const handleSelectDoctor = (doc: DoctorItem | null) => {
+    if (onSelectDoctor) {
+      onSelectDoctor(doc);
+    } else {
+      setInternalDoctor(doc);
+    }
+  };
 
   // Danh sách hồ sơ bệnh nhân trong tài khoản (hỗ trợ nhiều hồ sơ: Bản thân, Ba, Mẹ...)
   const profilesList = patientProfiles && patientProfiles.length > 0
@@ -732,8 +995,21 @@ export const PackageAdvisor: React.FC<PackageAdvisorProps> = ({
     return profilesList[0]?.id || 'prof-self';
   });
 
-  // Dịch vụ khám lẻ được chọn (Mặc định chọn 2 dịch vụ mẫu: X-Quang & Khám Dạ Dày)
-  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>(['srv-xq-nguc', 'srv-kham-daday']);
+  // Dịch vụ khám lẻ được chọn (Mặc định đồng bộ theo bác sĩ nếu đã chọn bác sĩ)
+  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>(() =>
+    getDefaultServiceIdsForDoctor(singleServicesList, activeDoctor)
+  );
+
+  // Khi đổi bác sĩ, chỉ giữ lại các dịch vụ khám lẻ thuộc chuyên ngành của bác sĩ đó
+  React.useEffect(() => {
+    if (!activeDoctor) return;
+    setSelectedServiceIds((prev) => {
+      const allowed = filterSingleServicesByDoctor(singleServicesList, activeDoctor);
+      const allowedSet = new Set(allowed.map((s) => s.id));
+      const kept = prev.filter((id) => allowedSet.has(id));
+      return kept.length > 0 ? kept : getDefaultServiceIdsForDoctor(singleServicesList, activeDoctor);
+    });
+  }, [activeDoctor]);
 
   // Thông báo lỗi validation khi chưa cung cấp thông tin người khám
   const [formValidationError, setFormValidationError] = useState<string | null>(null);
@@ -804,11 +1080,19 @@ export const PackageAdvisor: React.FC<PackageAdvisorProps> = ({
     }
   };
 
-  // FORM KHÁM DOANH NGHIỆP: Thay tổng lượng thành viên bằng chia theo giới tính Nam: ... ; Nữ: ...
-  const [companyName, setCompanyName] = useState<string>('Công ty Cổ phần Công nghệ Smart OPD');
-  const [contactPerson, setContactPerson] = useState<string>('Nguyễn Văn Minh (Trưởng phòng HR)');
-  const [contactPhone, setContactPhone] = useState<string>('0912 345 678');
-  const [contactEmail, setContactEmail] = useState<string>('hr@smartopd.vn');
+  // FORM KHÁM DOANH NGHIỆP: tự động đồng bộ thông tin từ tài khoản Doanh nghiệp đang đăng nhập
+  const [companyName, setCompanyName] = useState<string>(
+    () => currentUser?.companyName || 'Công ty Cổ phần Công nghệ Smart OPD'
+  );
+  const [contactPerson, setContactPerson] = useState<string>(
+    () => (currentUser?.accountType === 'CORPORATE' ? currentUser.fullName : 'Nguyễn Văn Minh (Trưởng phòng HR)')
+  );
+  const [contactPhone, setContactPhone] = useState<string>(
+    () => (currentUser?.accountType === 'CORPORATE' ? currentUser.phone || '0912 345 678' : '0912 345 678')
+  );
+  const [contactEmail, setContactEmail] = useState<string>(
+    () => (currentUser?.accountType === 'CORPORATE' ? currentUser.email || 'hr@smartopd.vn' : 'hr@smartopd.vn')
+  );
   const [maleEmployees, setMaleEmployees] = useState<number>(60);
   const [femaleEmployees, setFemaleEmployees] = useState<number>(40);
   const totalEmployees = (Number(maleEmployees) || 0) + (Number(femaleEmployees) || 0);
@@ -839,8 +1123,10 @@ export const PackageAdvisor: React.FC<PackageAdvisorProps> = ({
     setSelectedServiceIds(serviceIds);
   };
 
-  // Danh sách các đối tượng dịch vụ khám lẻ đã chọn
-  const selectedServices = singleServicesList.filter((s) => selectedServiceIds.includes(s.id));
+  // Danh sách các đối tượng dịch vụ khám lẻ đã chọn (đã lọc theo chuyên khoa bác sĩ nếu có)
+  const selectedServices = filterSingleServicesByDoctor(singleServicesList, activeDoctor).filter((s) =>
+    selectedServiceIds.includes(s.id)
+  );
 
   // Toggle chọn nhanh tiền sử bệnh lý
   const toggleDisease = (disease: string) => {
@@ -972,6 +1258,7 @@ export const PackageAdvisor: React.FC<PackageAdvisorProps> = ({
     gender: targetType === 'INDIVIDUAL' ? gender : undefined,
     insuranceCardNumber: targetType === 'INDIVIDUAL' ? insuranceCard : undefined,
     medicalHistory: targetType === 'INDIVIDUAL' ? fullMedicalHistory : undefined,
+    companyId: targetType === 'CORPORATE' ? (currentUser?.companyId || 'comp-smartopd') : undefined,
     companyName: targetType === 'CORPORATE' ? companyName : undefined,
     employeeScale: targetType === 'CORPORATE' ? `${totalEmployees} nhân sự (Nam: ${maleEmployees} • Nữ: ${femaleEmployees})` : undefined,
     maleEmployees: targetType === 'CORPORATE' ? maleEmployees : undefined,
@@ -1004,6 +1291,24 @@ export const PackageAdvisor: React.FC<PackageAdvisorProps> = ({
               </span>
               <div className="font-bold text-slate-900 leading-snug">{confirmedBooking.packageName}</div>
             </div>
+            {confirmedBooking.doctorName && (
+              <div className="p-3 bg-blue-50/80 border border-blue-200 rounded-xl space-y-0.5 text-xs">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 block">
+                  Bác Sĩ Khám Đã Chọn (Ghi Riêng):
+                </span>
+                <div className="font-bold text-slate-900">
+                  {confirmedBooking.doctorName}
+                  {confirmedBooking.doctorSpecialty && (
+                    <span className="text-blue-700 font-semibold ml-1.5">
+                      • {confirmedBooking.doctorSpecialty}
+                    </span>
+                  )}
+                </div>
+                {confirmedBooking.doctorRoom && (
+                  <div className="text-[11px] text-slate-600">{confirmedBooking.doctorRoom}</div>
+                )}
+              </div>
+            )}
             <div className="space-y-1">
               <span className="text-[11px] text-slate-400 font-medium">Cơ Sở Bệnh Viện:</span>
               <div className="font-semibold text-blue-700 flex items-start gap-1">
@@ -1043,41 +1348,67 @@ export const PackageAdvisor: React.FC<PackageAdvisorProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <div className="flex items-center gap-2.5">
             <FileCheck className="w-5 h-5 text-blue-600" />
-            <h3 className="text-base font-bold text-slate-900">Đăng Ký Gói Khám Sức Khỏe</h3>
+            <h3 className="text-base font-bold text-slate-900">
+              {targetType === 'CORPORATE'
+                ? 'Đăng Ký Gói Khám Sức Khỏe Doanh Nghiệp'
+                : 'Đăng Ký Gói Khám Sức Khỏe Cá Nhân'}
+            </h3>
           </div>
 
-          {/* 2 TAB CHUYỂN ĐỔI: KHÁM CÁ NHÂN HOẶC KHÁM DOANH NGHIỆP */}
-          <div className="flex items-center bg-slate-100 p-1 rounded-2xl border border-slate-200">
-            <button
-              type="button"
-              onClick={() => {
-                setTargetType('INDIVIDUAL');
-                setConfirmedBooking(null);
-              }}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${targetType === 'INDIVIDUAL'
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-                }`}
+          {/* Nếu khóa theo loại tài khoản thì hiển thị nhãn phân loại rõ ràng */}
+          {lockedTargetType ? (
+            <span
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-2xl text-xs font-bold border ${
+                lockedTargetType === 'CORPORATE'
+                  ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                  : 'bg-blue-50 text-blue-700 border-blue-200'
+              }`}
             >
-              <User className="w-3.5 h-3.5" />
-              <span>Khám Cá Nhân</span>
-            </button>
+              {lockedTargetType === 'CORPORATE' ? (
+                <>
+                  <Building2 className="w-3.5 h-3.5" />
+                  <span>Cổng Khám Doanh Nghiệp</span>
+                </>
+              ) : (
+                <>
+                  <User className="w-3.5 h-3.5" />
+                  <span>Cổng Khám Cá Nhân</span>
+                </>
+              )}
+            </span>
+          ) : (
+            <div className="flex items-center bg-slate-100 p-1 rounded-2xl border border-slate-200">
+              <button
+                type="button"
+                onClick={() => {
+                  setTargetType('INDIVIDUAL');
+                  setConfirmedBooking(null);
+                }}
+                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${targetType === 'INDIVIDUAL'
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+                  }`}
+              >
+                <User className="w-3.5 h-3.5" />
+                <span>Khám Cá Nhân</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setTargetType('CORPORATE');
-                setConfirmedBooking(null);
-              }}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${targetType === 'CORPORATE'
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-                }`}
-            >
-              <Building2 className="w-3.5 h-3.5" />
-              <span>Khám Doanh Nghiệp</span>
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setTargetType('CORPORATE');
+                  setConfirmedBooking(null);
+                }}
+                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${targetType === 'CORPORATE'
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+                  }`}
+              >
+                <Building2 className="w-3.5 h-3.5" />
+                <span>Khám Doanh Nghiệp</span>
+              </button>
+            </div>
+          )}
         </div>
 
         <form onSubmit={handleSurveySubmit} className="space-y-4">
@@ -1085,6 +1416,67 @@ export const PackageAdvisor: React.FC<PackageAdvisorProps> = ({
           {/* ===================== KHÁM CÁ NHÂN ===================== */}
           {targetType === 'INDIVIDUAL' ? (
             <>
+              {/* MỤC RIÊNG: CHỌN BÁC SĨ KHÁM (GHI RIÊNG & LỌC GÓI THEO CHUYÊN NGÀNH) */}
+              <div className="p-4 bg-blue-50/80 rounded-2xl border-2 border-blue-200 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-blue-200/70">
+                  <label className="text-xs font-bold text-blue-950 flex items-center gap-1.5 uppercase tracking-wide">
+                    <Stethoscope className="w-4 h-4 text-blue-600" />
+                    <span>Bác Sĩ Khám Đã Chọn (Ghi Riêng):</span>
+                  </label>
+                  <span className="text-[10px] font-semibold text-blue-700 bg-white px-2.5 py-0.5 rounded-full border border-blue-200">
+                    {activeDoctor ? `Đã chọn chuyên khoa: ${activeDoctor.specialty}` : 'Tùy chọn theo chuyên khoa'}
+                  </span>
+                </div>
+
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                  <select
+                    value={activeDoctor?.id || ''}
+                    onChange={(e) => {
+                      const doc = mockDoctors.find((d) => d.id === e.target.value) || null;
+                      handleSelectDoctor(doc);
+                    }}
+                    className="flex-1 px-3.5 py-2.5 bg-white border border-blue-300 rounded-2xl text-xs font-bold text-slate-900 outline-none focus:border-blue-600 shadow-xs cursor-pointer"
+                  >
+                    <option value="">-- Không chọn riêng bác sĩ (Hiện tất cả gói khám & dịch vụ) --</option>
+                    {mockDoctors.map((doc) => (
+                      <option key={doc.id} value={doc.id}>
+                        {doc.fullName} — {doc.specialty} ({doc.roomNumber})
+                      </option>
+                    ))}
+                  </select>
+
+                  {activeDoctor && (
+                    <button
+                      type="button"
+                      onClick={() => handleSelectDoctor(null)}
+                      className="px-3.5 py-2.5 bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 rounded-2xl text-xs font-bold transition-all flex items-center justify-center gap-1 cursor-pointer shrink-0"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      <span>Bỏ chọn bác sĩ</span>
+                    </button>
+                  )}
+                </div>
+
+                {activeDoctor && (
+                  <div className="p-3 bg-white rounded-xl border border-blue-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                    <div className="space-y-0.5">
+                      <div className="font-extrabold text-slate-900 flex items-center gap-1.5">
+                        <span>{activeDoctor.fullName}</span>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-blue-100 text-blue-800">
+                          {activeDoctor.specialty}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        Phòng khám: <strong className="text-slate-700">{activeDoctor.roomNumber}</strong> • {activeDoctor.facilityName}
+                      </div>
+                    </div>
+                    <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-xl border border-emerald-200 shrink-0">
+                      ✓ Chỉ hiện gói & dịch vụ đúng chuyên khoa
+                    </span>
+                  </div>
+                )}
+              </div>
+
               {/* 1. ĐIỀN PHIẾU KHÁM TRƯỚC (THÔNG TIN CẦN THIẾT) */}
               <div className="space-y-3.5 p-4 bg-slate-50/70 rounded-2xl border border-slate-200">
                 <div className="flex items-center justify-between pb-2 border-b border-slate-200">
@@ -1587,6 +1979,7 @@ export const PackageAdvisor: React.FC<PackageAdvisorProps> = ({
         isOpen={isPackageConsultationModalOpen}
         onClose={() => setIsPackageConsultationModalOpen(false)}
         targetType={targetType}
+        selectedDoctor={activeDoctor}
         corporateInfo={{
           companyName,
           contactPerson,
@@ -1624,6 +2017,7 @@ export const PackageAdvisor: React.FC<PackageAdvisorProps> = ({
       <SingleServicesModal
         isOpen={isSingleServicesModalOpen}
         onClose={() => setIsSingleServicesModalOpen(false)}
+        selectedDoctor={activeDoctor}
         patientInfo={{
           fullName: patientName,
           phone: patientPhone,
@@ -1666,6 +2060,7 @@ export const PackageAdvisor: React.FC<PackageAdvisorProps> = ({
         registrationInfo={currentRegistrationInfo}
         examMode={examMode}
         selectedServices={selectedServices}
+        selectedDoctor={activeDoctor}
       />
     </div>
   );

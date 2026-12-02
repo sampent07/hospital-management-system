@@ -39,7 +39,7 @@ export const mockDoctors: DoctorItem[] = [
       'Tầm soát ung thư dạ dày - đại tràng sớm',
       'Bệnh lý viêm gan B/C & xơ gan'
     ],
-    scheduledDays: ['MONDAY', 'WEDNESDAY', 'FRIDAY'],
+    scheduledDays: ['MONDAY', 'WEDNESDAY'],
     scheduledHours: 'Sáng: 07:30 - 11:30 • Chiều: 13:30 - 16:30',
     rating: 4.95,
     consultationFee: 300000,
@@ -139,10 +139,35 @@ export const mockDoctors: DoctorItem[] = [
       'Tầm soát sớm ung thư đa cơ quan',
       'Tư vấn gói khám sức khỏe phúc lợi cho doanh nghiệp'
     ],
-    scheduledDays: ['WEDNESDAY', 'SATURDAY', 'SUNDAY'],
-    scheduledHours: 'Sáng: 07:30 - 11:30 • Chiều: 13:30 - 16:30 (Cuối tuần: Sáng)',
+    scheduledDays: ['WEDNESDAY', 'SATURDAY'],
+    scheduledHours: 'Sáng: 07:30 - 11:30 • Chiều: 13:30 - 16:30 (Thứ 7: Sáng)',
     rating: 4.96,
     consultationFee: 280000,
+    avatarIcon: '👩‍⚕️'
+  },
+  {
+    id: 'doc-anh',
+    fullName: 'ThS.BS. Hoàng Thị Ngọc Ánh',
+    title: 'Thạc sĩ Nhãn Khoa • Phó Trưởng Khoa Mắt & Khúc Xạ',
+    age: 39,
+    gender: 'Nữ',
+    specialty: 'Chuyên Khoa Mắt & Phẫu Thuật Khúc Xạ',
+    specialtyCode: 'EYE',
+    roomNumber: 'Phòng 104 (Tầng 1 - Khoa Mắt)',
+    facilityName: 'Cơ sở 1 (Quận 7) - Trung tâm Chẩn đoán Kỹ thuật cao',
+    facilityId: 'CS1',
+    experienceYears: 14,
+    previousWorkplace: 'Nguyên Bác sĩ Khoa Khúc Xạ - Bệnh viện Mắt TP.HCM',
+    strengths: [
+      'Đo khúc xạ máy KTS, tầm soát cận - viễn - loạn thị',
+      'Soi đáy mắt, phát hiện sớm đục thủy tinh thể & tăng nhãn áp',
+      'Chụp OCT cắt lớp võng mạc & tầm soát biến chứng tiểu đường',
+      'Điều trị khô mắt, viêm kết mạc & tật khúc xạ văn phòng'
+    ],
+    scheduledDays: ['FRIDAY', 'SUNDAY'],
+    scheduledHours: 'Sáng: 07:30 - 11:30 • Chiều: 13:30 - 16:30 (Chủ Nhật: Sáng)',
+    rating: 4.97,
+    consultationFee: 260000,
     avatarIcon: '👩‍⚕️'
   }
 ];
@@ -282,6 +307,7 @@ export const DoctorsListView: React.FC<DoctorsListViewProps> = ({ onBookDoctor }
           <span className="text-[11px] font-bold text-slate-400 mr-1">Chuyên khoa:</span>
           {[
             { code: 'ALL', label: 'Tất Cả Chuyên Khoa' },
+            { code: 'EYE', label: 'Chuyên Khoa Mắt' },
             { code: 'GASTRO', label: 'Tiêu Hóa & Gan Mật' },
             { code: 'CARDIO', label: 'Tim Mạch Can Thiệp' },
             { code: 'IMAGING', label: 'Chẩn Đoán Hình Ảnh' },

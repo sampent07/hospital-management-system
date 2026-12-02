@@ -645,6 +645,158 @@ export function buildRouteForBooking(
           estimatedServiceSeconds: 1200
         }
       ];
+    } else if (
+      pkgId === 'pkg-eye-comprehensive' ||
+      pkgId === 'pkg-eye-refractive' ||
+      pkgName.includes('mắt')
+    ) {
+      steps = [
+        {
+          id: 'step-eye-1',
+          stepOrder: 1,
+          serviceId: 'srv-kham-mat',
+          serviceName: booking.doctorName
+            ? `Khám Chuyên Khoa Mắt (${booking.doctorName})`
+            : 'Khám Chuyên Khoa Mắt & Đo Khúc Xạ KTS',
+          servicePointId: 'sp-eye',
+          servicePointName: 'Phòng Khám Mắt',
+          roomNumber: booking.doctorRoom || 'Phòng 104 (Tầng 1 - Khoa Mắt)',
+          status: 'IN_PROGRESS',
+          estimatedWaitSeconds: 180,
+          estimatedServiceSeconds: 600
+        },
+        {
+          id: 'step-eye-2',
+          stepOrder: 2,
+          serviceId: 'srv-do-nhan-ap',
+          serviceName: 'Đo Nhãn Áp Không Tiếp Xúc & Khúc Xạ Tự Động',
+          servicePointId: 'sp-eye-func',
+          servicePointName: 'Phòng Đo Khúc Xạ KTS',
+          roomNumber: 'Phòng 104B',
+          status: 'NOT_STARTED',
+          estimatedWaitSeconds: 180,
+          estimatedServiceSeconds: 420
+        },
+        {
+          id: 'step-eye-3',
+          stepOrder: 3,
+          serviceId: 'srv-soi-day-mat',
+          serviceName: 'Chụp Ảnh Đáy Mắt & Tầm Soát Võng Mạc',
+          servicePointId: 'sp-eye-oct',
+          servicePointName: 'Phòng Chụp OCT Nhãn Khoa',
+          roomNumber: 'Phòng 104C',
+          status: 'NOT_STARTED',
+          estimatedWaitSeconds: 240,
+          estimatedServiceSeconds: 480
+        }
+      ];
+    } else if (pkgId === 'pkg-endocrine-diabetes' || pkgName.includes('nội tiết')) {
+      steps = [
+        {
+          id: 'step-endo-1',
+          stepOrder: 1,
+          serviceId: 'srv-kham-noitiet',
+          serviceName: booking.doctorName
+            ? `Khám Chuyên Khoa Nội Tiết (${booking.doctorName})`
+            : 'Khám Chuyên Khoa Nội Tiết & Chuyển Hóa',
+          servicePointId: 'sp-endocrine',
+          servicePointName: 'Phòng Khám Nội Tiết',
+          roomNumber: booking.doctorRoom || 'Phòng 102',
+          status: 'IN_PROGRESS',
+          estimatedWaitSeconds: 180,
+          estimatedServiceSeconds: 600
+        },
+        {
+          id: 'step-endo-2',
+          stepOrder: 2,
+          serviceId: 'srv-xn-sinhhoa',
+          serviceName: 'Lấy Máu Xét Nghiệm Glucose, HbA1c & Tuyến Giáp',
+          servicePointId: 'sp-lab',
+          servicePointName: 'Phòng Lấy Mẫu Xét Nghiệm',
+          roomNumber: 'Phòng XN-02',
+          status: 'NOT_STARTED',
+          estimatedWaitSeconds: 240,
+          estimatedServiceSeconds: 300
+        },
+        {
+          id: 'step-endo-3',
+          stepOrder: 3,
+          serviceId: 'srv-sa-giap',
+          serviceName: 'Siêu Âm Tuyến Giáp Màu Độ Phân Giải Cao',
+          servicePointId: 'sp-ultrasound',
+          servicePointName: 'Phòng Siêu Âm KTS',
+          roomNumber: 'Phòng CĐHA-03',
+          status: 'NOT_STARTED',
+          estimatedWaitSeconds: 240,
+          estimatedServiceSeconds: 480
+        }
+      ];
+    } else if (pkgId === 'pkg-imaging-screening' || pkgName.includes('chẩn đoán hình ảnh')) {
+      steps = [
+        {
+          id: 'step-img-1',
+          stepOrder: 1,
+          serviceId: 'srv-sieu-am-bung',
+          serviceName: 'Siêu Âm Ổ Bụng & Đàn Hồi Mô Gan Kỹ Thuật Cao',
+          servicePointId: 'sp-ultrasound',
+          servicePointName: 'Phòng Siêu Âm KTS',
+          roomNumber: booking.doctorRoom || 'Phòng CĐHA-03',
+          status: 'IN_PROGRESS',
+          estimatedWaitSeconds: 180,
+          estimatedServiceSeconds: 600
+        },
+        {
+          id: 'step-img-2',
+          stepOrder: 2,
+          serviceId: 'srv-xq-nguc',
+          serviceName: 'Chụp X-Quang Ngực Thẳng PACS Liều Tia Thấp',
+          servicePointId: 'sp-imaging',
+          servicePointName: 'Phòng Chụp X-Quang KTS',
+          roomNumber: 'Phòng CĐHA-01',
+          status: 'NOT_STARTED',
+          estimatedWaitSeconds: 240,
+          estimatedServiceSeconds: 300
+        },
+        {
+          id: 'step-img-3',
+          stepOrder: 3,
+          serviceId: 'srv-do-mat-do-xuong',
+          serviceName: 'Đo Mật Độ Xương Toàn Thân (DEXA)',
+          servicePointId: 'sp-dexa',
+          servicePointName: 'Phòng Đo Loãng Xương',
+          roomNumber: 'Phòng CĐHA-04',
+          status: 'NOT_STARTED',
+          estimatedWaitSeconds: 240,
+          estimatedServiceSeconds: 480
+        }
+      ];
+    } else if (pkgId === 'pkg-dental-care' || pkgName.includes('răng')) {
+      steps = [
+        {
+          id: 'step-den-1',
+          stepOrder: 1,
+          serviceId: 'srv-kham-rhm',
+          serviceName: 'Khám Chuyên Khoa Răng - Hàm - Mặt & Lấy Cao Răng',
+          servicePointId: 'sp-dental',
+          servicePointName: 'Phòng Khám Nha Khoa',
+          roomNumber: booking.doctorRoom || 'Phòng 105',
+          status: 'IN_PROGRESS',
+          estimatedWaitSeconds: 180,
+          estimatedServiceSeconds: 900
+        },
+        {
+          id: 'step-den-2',
+          stepOrder: 2,
+          serviceId: 'srv-xq-rang',
+          serviceName: 'Chụp X-Quang Toàn Cảnh Răng (Panorama KTS)',
+          servicePointId: 'sp-imaging',
+          servicePointName: 'Phòng Chụp X-Quang Nha Khoa',
+          roomNumber: 'Phòng CĐHA-02',
+          status: 'NOT_STARTED',
+          estimatedWaitSeconds: 180,
+          estimatedServiceSeconds: 300
+        }
+      ];
     } else {
       // MẶC ĐỊNH CHO CÁC GÓI DOANH NGHIỆP HOẶC GÓI CHUẨN KHÁC
       steps = [

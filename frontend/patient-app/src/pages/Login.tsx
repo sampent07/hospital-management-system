@@ -12,10 +12,18 @@ import {
   Phone,
   UserPlus,
   LogIn,
-  CheckCircle2
+  CheckCircle2,
+  Building2,
+  Mail,
+  Briefcase
 } from 'lucide-react';
-import { PatientUser, PatientProfile } from '../types';
-import { defaultPatientProfilesList } from '../utils/mockImagingData';
+import { AccountType, PartnerCompany, PatientProfile, PatientUser } from '../types';
+import { getPartnerCompanies, registerPartnerCompany } from '../utils/corporateStore';
+import {
+  findRegisteredIndividualAccount,
+  saveRegisteredIndividualAccount,
+  saveUserProfiles
+} from '../utils/patientAccountStore';
 
 interface LoginProps {
   onLoginSuccess: (user: PatientUser) => void;
@@ -25,26 +33,68 @@ const mockPatients: PatientUser[] = [
   {
     id: 'pat-01-hung',
     username: 'patient',
+    accountType: 'INDIVIDUAL',
     fullName: 'Lê Văn Hùng',
     patientCode: 'BN-20261111',
     visitId: 'VK-20261111-001',
     queueNumber: '#001',
     gender: 'Nam',
-    age: 38
+    age: 38,
+    phone: '0909 123 456'
   },
   {
     id: 'pat-02-lan',
     username: 'pat-02',
+    accountType: 'INDIVIDUAL',
     fullName: 'Phạm Thị Lan',
     patientCode: 'BN-20261112',
     visitId: 'VK-20261111-002',
     queueNumber: '#002',
     gender: 'Nữ',
-    age: 28
+    age: 28,
+    phone: '0908 654 321'
+  }
+];
+
+const mockCorporateAccounts: PatientUser[] = [
+  {
+    id: 'corp-acc-smartopd',
+    username: 'smartopd',
+    accountType: 'CORPORATE',
+    fullName: 'Nguyễn Văn Minh (Trưởng phòng HR)',
+    patientCode: 'DN-SMARTOPD',
+    visitId: 'CORP-SMARTOPD',
+    queueNumber: 'DN-01',
+    gender: 'Nam',
+    age: 35,
+    phone: '0912 345 678',
+    companyId: 'comp-smartopd',
+    companyName: 'Công ty Cổ phần Công nghệ Smart OPD',
+    taxCode: '0315678901',
+    email: 'hr@smartopd.vn'
+  },
+  {
+    id: 'corp-acc-techvina',
+    username: 'techvina',
+    accountType: 'CORPORATE',
+    fullName: 'Trần Thị Hương (Phụ trách Phúc lợi)',
+    patientCode: 'DN-TECHVINA',
+    visitId: 'CORP-TECHVINA',
+    queueNumber: 'DN-02',
+    gender: 'Nữ',
+    age: 32,
+    phone: '0918 222 333',
+    companyId: 'comp-techvina',
+    companyName: 'Công ty TNHH Điện tử TechVina',
+    taxCode: '0312345678',
+    email: 'hr@techvina.vn'
   }
 ];
 
 export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
+  // Loại tài khoản: 'INDIVIDUAL' (Cá nhân) hoặc 'CORPORATE' (Doanh nghiệp)
+  const [accountType, setAccountType] = useState<AccountType>('INDIVIDUAL');
+
   // Chế độ: 'LOGIN' (Đăng Nhập) hoặc 'REGISTER' (Đăng Ký Tài Khoản Mới)
   const [authMode, setAuthMode] = useState<'LOGIN' | 'REGISTER'>('LOGIN');
 
@@ -53,13 +103,22 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
   const [password, setPassword] = useState<string>('Patient@123');
   const [showPassword, setShowPassword] = useState<boolean>(false);
 
-  // State cho Form Đăng Ký Tài Khoản
+  // State Đăng ký Cá nhân
   const [regFullName, setRegFullName] = useState<string>('');
   const [regPhone, setRegPhone] = useState<string>('');
   const [regAge, setRegAge] = useState<number>(30);
   const [regGender, setRegGender] = useState<'MALE' | 'FEMALE'>('MALE');
   const [regIdCard, setRegIdCard] = useState<string>('');
   const [regAddress, setRegAddress] = useState<string>('TP. Hồ Chí Minh');
+
+  // State Đăng ký Doanh nghiệp
+  const [regCompanyName, setRegCompanyName] = useState<string>('');
+  const [regTaxCode, setRegTaxCode] = useState<string>('');
+  const [regIndustry, setRegIndustry] = useState<string>('Công nghệ / Văn phòng');
+  const [regContactPerson, setRegContactPerson] = useState<string>('');
+  const [regCompanyEmail, setRegCompanyEmail] = useState<string>('');
+
+  // Mật khẩu đăng ký chung
   const [regPassword, setRegPassword] = useState<string>('');
   const [regConfirmPassword, setRegConfirmPassword] = useState<string>('');
   const [showRegPassword, setShowRegPassword] = useState<boolean>(false);
@@ -67,6 +126,19 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+
+  const handleSwitchAccountType = (type: AccountType) => {
+    setAccountType(type);
+    setError(null);
+    setSuccessMessage(null);
+    if (type === 'CORPORATE') {
+      setUsername('smartopd');
+      setPassword('Company@123');
+    } else {
+      setUsername('patient');
+      setPassword('Patient@123');
+    }
+  };
 
   // Xử lý Đăng Nhập
   const handleLogin = (e: React.FormEvent) => {
@@ -76,33 +148,100 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
     setIsLoading(true);
 
     setTimeout(() => {
-      // Kiểm tra tài khoản mẫu
+      const cleanUser = username.trim().toLowerCase();
+
+      if (accountType === 'CORPORATE') {
+        const matchedCorp = mockCorporateAccounts.find(
+          (c) =>
+            c.username.toLowerCase() === cleanUser ||
+            c.companyName?.toLowerCase() === cleanUser ||
+            c.taxCode === username.trim()
+        );
+        if (matchedCorp) {
+          onLoginSuccess(matchedCorp);
+          setIsLoading(false);
+          return;
+        }
+
+        // Kiểm tra xem có khớp với doanh nghiệp trong danh mục đối tác không
+        const partnerMatch = getPartnerCompanies().find(
+          (p) =>
+            p.code.toLowerCase() === cleanUser ||
+            p.taxCode === username.trim() ||
+            p.name.toLowerCase().includes(cleanUser)
+        );
+        if (partnerMatch && password.trim()) {
+          const corpUser: PatientUser = {
+            id: `corp-acc-${partnerMatch.id}`,
+            username: username.trim(),
+            accountType: 'CORPORATE',
+            fullName: partnerMatch.contactPerson,
+            patientCode: partnerMatch.code,
+            visitId: `CORP-${partnerMatch.code}`,
+            queueNumber: 'DN',
+            gender: 'Nam',
+            age: 35,
+            phone: partnerMatch.contactPhone,
+            companyId: partnerMatch.id,
+            companyName: partnerMatch.name,
+            taxCode: partnerMatch.taxCode,
+            email: partnerMatch.contactEmail
+          };
+          onLoginSuccess(corpUser);
+          setIsLoading(false);
+          return;
+        }
+
+        if (username.trim() && password.trim()) {
+          const dynamicCorp: PatientUser = {
+            ...mockCorporateAccounts[0],
+            username: username.trim()
+          };
+          onLoginSuccess(dynamicCorp);
+        } else {
+          setError('Tên đăng nhập hoặc mật khẩu doanh nghiệp không chính xác!');
+        }
+        setIsLoading(false);
+        return;
+      }
+
+      // Tài khoản Cá nhân
       const matched = mockPatients.find(
         (p) =>
-          p.username.toLowerCase() === username.trim().toLowerCase() ||
-          p.fullName.toLowerCase() === username.trim().toLowerCase()
+          p.username.toLowerCase() === cleanUser ||
+          (cleanUser === 'pat_02' && p.username === 'pat-02') ||
+          p.fullName.toLowerCase() === cleanUser
       );
+
+      const registeredMatch = findRegisteredIndividualAccount(username, password);
 
       if (matched && password === 'Patient@123') {
         onLoginSuccess(matched);
+      } else if (registeredMatch) {
+        onLoginSuccess(registeredMatch);
       } else if (username.trim() && password.trim()) {
-        // Cho phép đăng nhập linh hoạt nếu nhập tài khoản khác
-        const dynamicUser: PatientUser = {
-          id: `pat-${Date.now()}`,
-          username: username.trim(),
-          fullName: username.trim() === 'patient' ? 'Lê Văn Hùng' : username.trim(),
-          patientCode: 'BN-20261111',
-          visitId: 'VK-20261111-001',
-          queueNumber: '#001',
-          gender: 'Nam',
-          age: 38
-        };
+        const slug = cleanUser.replace(/[^a-z0-9]/g, '_') || 'guest';
+        const isHungUsername = cleanUser === 'patient';
+        const dynamicUser: PatientUser = isHungUsername
+          ? mockPatients[0]
+          : {
+              id: `pat-dyn-${slug}`,
+              username: username.trim(),
+              accountType: 'INDIVIDUAL',
+              fullName: username.trim(),
+              patientCode: `BN-${slug.toUpperCase().slice(0, 8)}`,
+              visitId: `VK-${slug.toUpperCase().slice(0, 8)}`,
+              queueNumber: '#100',
+              gender: 'Nam',
+              age: 30,
+              phone: ''
+            };
         onLoginSuccess(dynamicUser);
       } else {
         setError('Tên đăng nhập hoặc mật khẩu không chính xác!');
       }
       setIsLoading(false);
-    }, 400);
+    }, 350);
   };
 
   // Xử lý Đăng Ký Tài Khoản Mới
@@ -111,7 +250,86 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
     setError(null);
     setSuccessMessage(null);
 
-    // Kiểm tra dữ liệu hợp lệ
+    if (accountType === 'CORPORATE') {
+      if (!regCompanyName.trim()) {
+        setError('Vui lòng nhập Tên Doanh Nghiệp / Cơ Quan!');
+        return;
+      }
+      if (!regTaxCode.trim()) {
+        setError('Vui lòng nhập Mã số thuế doanh nghiệp!');
+        return;
+      }
+      if (!regContactPerson.trim()) {
+        setError('Vui lòng nhập tên Người đại diện / HR!');
+        return;
+      }
+      if (!regPhone.trim()) {
+        setError('Vui lòng nhập Số điện thoại liên hệ doanh nghiệp!');
+        return;
+      }
+      if (regPassword.length < 6) {
+        setError('Mật khẩu phải có tối thiểu 6 ký tự!');
+        return;
+      }
+      if (regPassword !== regConfirmPassword) {
+        setError('Mật khẩu xác nhận không khớp!');
+        return;
+      }
+
+      setIsLoading(true);
+      setTimeout(() => {
+        const compId = `comp-${Date.now()}`;
+        const compCode = `DN-${Date.now().toString().slice(-6)}`;
+
+        const newCompany: PartnerCompany = {
+          id: compId,
+          code: compCode,
+          name: regCompanyName.trim(),
+          taxCode: regTaxCode.trim(),
+          industry: regIndustry.trim() || 'Doanh nghiệp liên kết',
+          address: regAddress.trim() || 'TP. Hồ Chí Minh',
+          contactPerson: regContactPerson.trim(),
+          contactPhone: regPhone.trim(),
+          contactEmail: regCompanyEmail.trim() || 'hr@company.vn',
+          employeeCount: 50,
+          contractStatus: 'ACTIVE',
+          description: 'Doanh nghiệp vừa đăng ký liên kết khám sức khỏe định kỳ trên Smart OPD.'
+        };
+        registerPartnerCompany(newCompany);
+
+        const corpUser: PatientUser = {
+          id: `corp-acc-${compId}`,
+          username: regPhone.trim(),
+          accountType: 'CORPORATE',
+          fullName: regContactPerson.trim(),
+          patientCode: compCode,
+          visitId: `CORP-${compCode}`,
+          queueNumber: compCode,
+          gender: 'Nam',
+          age: 35,
+          phone: regPhone.trim(),
+          companyId: compId,
+          companyName: regCompanyName.trim(),
+          taxCode: regTaxCode.trim(),
+          email: regCompanyEmail.trim() || 'hr@company.vn'
+        };
+
+        try {
+          localStorage.setItem('smart_opd_patient_user', JSON.stringify(corpUser));
+        } catch {
+          // ignore
+        }
+
+        setSuccessMessage('Đăng ký tài khoản Doanh nghiệp thành công! Đang chuyển vào cổng quản trị...');
+        setTimeout(() => {
+          setIsLoading(false);
+          onLoginSuccess(corpUser);
+        }, 600);
+      }, 450);
+      return;
+    }
+
+    // Đăng ký Tài khoản Cá nhân
     if (!regFullName.trim()) {
       setError('Vui lòng nhập họ và tên bệnh nhân!');
       return;
@@ -142,15 +360,16 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
       const newUser: PatientUser = {
         id: `pat-${Date.now()}`,
         username: regPhone.trim(),
+        accountType: 'INDIVIDUAL',
         fullName: regFullName.trim(),
         patientCode: generatedCode,
         visitId: `VK-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-001`,
         queueNumber: generatedQueue,
         gender: regGender === 'FEMALE' ? 'Nữ' : 'Nam',
-        age: Number(regAge)
+        age: Number(regAge),
+        phone: regPhone.trim()
       };
 
-      // Tạo hồ sơ bệnh nhân mặc định cho tài khoản vừa đăng ký
       const newProfile: PatientProfile = {
         id: `prof-self-${Date.now()}`,
         relationship: 'SELF',
@@ -171,50 +390,77 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
 
       try {
         localStorage.setItem('smart_opd_patient_user', JSON.stringify(newUser));
-        localStorage.setItem('smart_opd_patient_profile', JSON.stringify(newProfile));
-
-        // Cập nhật vào danh sách các hồ sơ gia đình
-        const currentProfilesJson = localStorage.getItem('smart_opd_patient_profiles_list');
-        const profilesList: PatientProfile[] = currentProfilesJson ? JSON.parse(currentProfilesJson) : defaultPatientProfilesList;
-        const updatedProfiles = [newProfile, ...profilesList.filter(p => !p.isDefault)];
-        localStorage.setItem('smart_opd_patient_profiles_list', JSON.stringify(updatedProfiles));
+        saveRegisteredIndividualAccount(newUser, regPassword);
+        saveUserProfiles(newUser, [newProfile]);
       } catch {
         // ignore
       }
 
-      setSuccessMessage('Đăng ký tài khoản thành công! Đang chuyển hướng vào hệ thống...');
+      setSuccessMessage('Đăng ký tài khoản cá nhân thành công! Đang chuyển hướng vào hệ thống...');
       setTimeout(() => {
         setIsLoading(false);
         onLoginSuccess(newUser);
-      }, 700);
-    }, 600);
+      }, 600);
+    }, 500);
   };
 
-  const handleQuickLogin = (patient: PatientUser) => {
-    setUsername(patient.username);
-    setPassword('Patient@123');
+  const handleQuickLogin = (user: PatientUser) => {
     setError(null);
-    onLoginSuccess(patient);
+    onLoginSuccess(user);
   };
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col justify-center items-center p-4 sm:p-6 font-sans">
-      <div className="max-w-md w-full space-y-6">
+      <div className="max-w-md w-full space-y-5">
         {/* Logo & Header */}
         <div className="text-center space-y-2">
           <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-blue-700 to-indigo-600 text-white flex items-center justify-center mx-auto shadow-lg shadow-blue-500/20">
             <Activity className="w-8 h-8" />
           </div>
           <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-            Cổng Bệnh Nhân Smart OPD
+            Cổng Smart OPD
           </h1>
           <p className="text-xs text-slate-500">
-            Điều phối khám ngoại trú & tối ưu thời gian chờ theo thời gian thực
+            Điều phối khám ngoại trú cho Bệnh nhân Cá nhân &amp; Đối tác Doanh nghiệp
           </p>
         </div>
 
         {/* Khung Xác Thực Chính */}
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border-2 border-blue-200 shadow-xl space-y-5">
+        <div className="bg-white rounded-3xl p-6 sm:p-8 border-2 border-blue-200 shadow-xl space-y-4">
+          {/* BỘ CHỌN LOẠI TÀI KHOẢN: CÁ NHÂN HOẶC DOANH NGHIỆP */}
+          <div className="space-y-1.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block text-center">
+              Chọn Loại Tài Khoản
+            </span>
+            <div className="grid grid-cols-2 gap-2 bg-slate-100 p-1.5 rounded-2xl border border-slate-200">
+              <button
+                type="button"
+                onClick={() => handleSwitchAccountType('INDIVIDUAL')}
+                className={`py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                  accountType === 'INDIVIDUAL'
+                    ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                }`}
+              >
+                <User className="w-3.5 h-3.5" />
+                <span>Tài Khoản Cá Nhân</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSwitchAccountType('CORPORATE')}
+                className={`py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                  accountType === 'CORPORATE'
+                    ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/20'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                }`}
+              >
+                <Building2 className="w-3.5 h-3.5" />
+                <span>Tài Khoản Doanh Nghiệp</span>
+              </button>
+            </div>
+          </div>
+
           {/* Nút chuyển đổi Đăng Nhập / Đăng Ký Tài Khoản */}
           <div className="flex bg-slate-100 p-1 rounded-2xl">
             <button
@@ -247,18 +493,24 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
               }`}
             >
               <UserPlus className="w-3.5 h-3.5" />
-              <span>Đăng Ký Tài Khoản</span>
+              <span>Đăng Ký Mới</span>
             </button>
           </div>
 
           <div>
             <h2 className="text-base font-extrabold text-slate-900">
-              {authMode === 'LOGIN' ? 'Đăng Nhập Khám Bệnh' : 'Đăng Ký Tài Khoản Bệnh Nhân Mới'}
+              {authMode === 'LOGIN'
+                ? accountType === 'CORPORATE'
+                  ? 'Đăng Nhập Tài Khoản Doanh Nghiệp'
+                  : 'Đăng Nhập Tài Khoản Cá Nhân'
+                : accountType === 'CORPORATE'
+                  ? 'Đăng Ký Tài Khoản Doanh Nghiệp'
+                  : 'Đăng Ký Tài Khoản Bệnh Nhân Mới'}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              {authMode === 'LOGIN'
-                ? 'Đăng nhập để theo dõi lộ trình và thứ tự gọi số của bạn'
-                : 'Tạo tài khoản hồ sơ y tế để đặt lịch khám và tra cứu kết quả'}
+              {accountType === 'CORPORATE'
+                ? 'Quản lý nhân sự tham gia, đăng ký gói khám đoàn & theo dõi lịch sử khám'
+                : 'Đặt lịch khám, xem lộ trình, theo dõi kết quả & liên kết doanh nghiệp'}
             </p>
           </div>
 
@@ -281,17 +533,27 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
             <form onSubmit={handleLogin} className="space-y-4">
               <div>
                 <label className="text-xs font-semibold text-slate-700 block mb-1">
-                  Tên đăng nhập / Số điện thoại
+                  {accountType === 'CORPORATE'
+                    ? 'Tên đăng nhập / Mã DN / Mã số thuế'
+                    : 'Tên đăng nhập / Số điện thoại'}
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                    <User className="w-4 h-4" />
+                    {accountType === 'CORPORATE' ? (
+                      <Building2 className="w-4 h-4" />
+                    ) : (
+                      <User className="w-4 h-4" />
+                    )}
                   </div>
                   <input
                     type="text"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    placeholder="Ví dụ: patient hoặc 0909 123 456"
+                    placeholder={
+                      accountType === 'CORPORATE'
+                        ? 'Ví dụ: smartopd hoặc 0315678901'
+                        : 'Ví dụ: patient hoặc 0909 123 456'
+                    }
                     className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-medium text-slate-900 outline-none focus:border-blue-500 focus:bg-white transition-all"
                     required
                   />
@@ -327,14 +589,18 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-2xl text-xs shadow-md shadow-blue-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer mt-2"
+                className={`w-full py-3 text-white font-bold rounded-2xl text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer mt-2 ${
+                  accountType === 'CORPORATE'
+                    ? 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-500/20'
+                    : 'bg-blue-600 hover:bg-blue-700 shadow-blue-500/20'
+                }`}
               >
                 <span>{isLoading ? 'Đang xác thực...' : 'Đăng Nhập Vào Hệ Thống'}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
 
-              <div className="text-center pt-2">
-                <span className="text-xs text-slate-500">Chưa có tài khoản khám bệnh? </span>
+              <div className="text-center pt-1">
+                <span className="text-xs text-slate-500">Chưa có tài khoản? </span>
                 <button
                   type="button"
                   onClick={() => {
@@ -352,43 +618,226 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
                     <Sparkles className="w-3 h-3 text-amber-500" />
-                    Tài Khoản Mẫu Thử Nghiệm
+                    {accountType === 'CORPORATE'
+                      ? 'Tài Khoản Doanh Nghiệp Mẫu'
+                      : 'Tài Khoản Cá Nhân Mẫu'}
                   </span>
-                  <span className="text-[10px] text-blue-600 font-medium">Bấm để đăng nhập ngay</span>
+                  <span className="text-[10px] text-blue-600 font-medium">Bấm để vào ngay</span>
                 </div>
 
                 <div className="space-y-2">
-                  {mockPatients.map((patient) => (
-                    <button
-                      key={patient.id}
-                      type="button"
-                      onClick={() => handleQuickLogin(patient)}
-                      className="w-full p-2.5 bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-300 rounded-2xl flex items-center justify-between text-left transition-all group cursor-pointer"
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-7 h-7 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-xs font-bold shrink-0">
-                          {patient.fullName.charAt(0)}
-                        </div>
-                        <div>
-                          <div className="text-xs font-bold text-slate-800 group-hover:text-blue-700 transition-colors">
-                            {patient.fullName}
+                  {accountType === 'CORPORATE'
+                    ? mockCorporateAccounts.map((corp) => (
+                        <button
+                          key={corp.id}
+                          type="button"
+                          onClick={() => handleQuickLogin(corp)}
+                          className="w-full p-2.5 bg-indigo-50/50 hover:bg-indigo-100/70 border border-indigo-200 hover:border-indigo-400 rounded-2xl flex items-center justify-between text-left transition-all group cursor-pointer"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                              <Building2 className="w-4 h-4" />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold text-slate-900 group-hover:text-indigo-700 truncate">
+                                {corp.companyName}
+                              </div>
+                              <div className="text-[10px] text-slate-500 font-mono">
+                                User: {corp.username} • HR: {corp.fullName}
+                              </div>
+                            </div>
                           </div>
-                          <div className="text-[10px] text-slate-400 font-mono">
-                            User: {patient.username} • MK: Patient@123
+                          <span className="text-[10px] bg-indigo-100 text-indigo-700 font-bold px-2 py-0.5 rounded-full shrink-0 ml-2">
+                            {corp.patientCode}
+                          </span>
+                        </button>
+                      ))
+                    : mockPatients.map((patient) => (
+                        <button
+                          key={patient.id}
+                          type="button"
+                          onClick={() => handleQuickLogin(patient)}
+                          className="w-full p-2.5 bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-300 rounded-2xl flex items-center justify-between text-left transition-all group cursor-pointer"
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-7 h-7 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-xs font-bold shrink-0">
+                              {patient.fullName.charAt(0)}
+                            </div>
+                            <div>
+                              <div className="text-xs font-bold text-slate-800 group-hover:text-blue-700 transition-colors">
+                                {patient.fullName}
+                              </div>
+                              <div className="text-[10px] text-slate-400 font-mono">
+                                User: {patient.username} • MK: Patient@123
+                              </div>
+                            </div>
                           </div>
-                        </div>
-                      </div>
 
-                      <span className="text-[10px] bg-blue-100 text-blue-700 font-bold px-2 py-0.5 rounded-full">
-                        {patient.queueNumber}
-                      </span>
-                    </button>
-                  ))}
+                          <span className="text-[10px] bg-blue-100 text-blue-700 font-bold px-2 py-0.5 rounded-full">
+                            {patient.queueNumber}
+                          </span>
+                        </button>
+                      ))}
                 </div>
               </div>
             </form>
+          ) : accountType === 'CORPORATE' ? (
+            /* ================= FORM 2A: ĐĂNG KÝ TÀI KHOẢN DOANH NGHIỆP ================= */
+            <form onSubmit={handleRegister} className="space-y-3">
+              <div>
+                <label className="text-xs font-semibold text-slate-700 block mb-1">
+                  Tên Doanh Nghiệp / Cơ Quan <span className="text-rose-500">*</span>:
+                </label>
+                <div className="relative">
+                  <Building2 className="w-4 h-4 absolute left-3.5 top-2.5 text-slate-400" />
+                  <input
+                    type="text"
+                    value={regCompanyName}
+                    onChange={(e) => setRegCompanyName(e.target.value)}
+                    placeholder="Ví dụ: Công ty TNHH ABC Việt Nam"
+                    className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold text-slate-900 outline-none focus:border-indigo-500 focus:bg-white"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 block mb-1">
+                    Mã Số Thuế <span className="text-rose-500">*</span>:
+                  </label>
+                  <input
+                    type="text"
+                    value={regTaxCode}
+                    onChange={(e) => setRegTaxCode(e.target.value)}
+                    placeholder="0312345678"
+                    className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-mono font-bold text-slate-900 outline-none focus:border-indigo-500 focus:bg-white"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 block mb-1">
+                    Lĩnh Vực Hoạt Động:
+                  </label>
+                  <div className="relative">
+                    <Briefcase className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" />
+                    <input
+                      type="text"
+                      value={regIndustry}
+                      onChange={(e) => setRegIndustry(e.target.value)}
+                      placeholder="Công nghệ / Sản xuất"
+                      className="w-full pl-8 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-900 outline-none focus:border-indigo-500 focus:bg-white"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-slate-700 block mb-1">
+                  Người Liên Hệ (HR / Quản Lý) <span className="text-rose-500">*</span>:
+                </label>
+                <input
+                  type="text"
+                  value={regContactPerson}
+                  onChange={(e) => setRegContactPerson(e.target.value)}
+                  placeholder="Ví dụ: Nguyễn Văn Minh (Trưởng phòng HR)"
+                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold text-slate-900 outline-none focus:border-indigo-500 focus:bg-white"
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 block mb-1">
+                    SĐT Doanh Nghiệp <span className="text-rose-500">*</span>:
+                  </label>
+                  <input
+                    type="tel"
+                    value={regPhone}
+                    onChange={(e) => setRegPhone(e.target.value)}
+                    placeholder="0912 345 678"
+                    className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold text-slate-900 outline-none focus:border-indigo-500 focus:bg-white"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 block mb-1">Email HR:</label>
+                  <div className="relative">
+                    <Mail className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" />
+                    <input
+                      type="email"
+                      value={regCompanyEmail}
+                      onChange={(e) => setRegCompanyEmail(e.target.value)}
+                      placeholder="hr@congty.vn"
+                      className="w-full pl-8 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-900 outline-none focus:border-indigo-500 focus:bg-white"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-slate-700 block mb-1">Địa Chỉ Trụ Sở:</label>
+                <input
+                  type="text"
+                  value={regAddress}
+                  onChange={(e) => setRegAddress(e.target.value)}
+                  placeholder="Quận 7, TP. Hồ Chí Minh"
+                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-900 outline-none focus:border-indigo-500 focus:bg-white"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 block mb-1">
+                    Mật Khẩu <span className="text-rose-500">*</span>:
+                  </label>
+                  <input
+                    type={showRegPassword ? 'text' : 'password'}
+                    value={regPassword}
+                    onChange={(e) => setRegPassword(e.target.value)}
+                    placeholder="Tối thiểu 6 ký tự"
+                    className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-900 outline-none focus:border-indigo-500 focus:bg-white"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 block mb-1">
+                    Xác Nhận Mật Khẩu <span className="text-rose-500">*</span>:
+                  </label>
+                  <input
+                    type={showRegPassword ? 'text' : 'password'}
+                    value={regConfirmPassword}
+                    onChange={(e) => setRegConfirmPassword(e.target.value)}
+                    placeholder="Nhập lại mật khẩu"
+                    className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-900 outline-none focus:border-indigo-500 focus:bg-white"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between text-[11px] px-1">
+                <label className="inline-flex items-center gap-1.5 cursor-pointer select-none text-slate-600">
+                  <input
+                    type="checkbox"
+                    checked={showRegPassword}
+                    onChange={(e) => setShowRegPassword(e.target.checked)}
+                    className="w-3.5 h-3.5 rounded text-indigo-600 accent-indigo-600 cursor-pointer"
+                  />
+                  <span>Hiển thị mật khẩu</span>
+                </label>
+              </div>
+
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="w-full py-3 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white font-bold rounded-2xl text-xs shadow-md shadow-indigo-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer mt-2"
+              >
+                <Building2 className="w-4 h-4" />
+                <span>{isLoading ? 'Đang tạo tài khoản doanh nghiệp...' : 'Hoàn Tất Đăng Ký Doanh Nghiệp'}</span>
+              </button>
+            </form>
           ) : (
-            /* ================= FORM 2: ĐĂNG KÝ TÀI KHOẢN MỚI ================= */
+            /* ================= FORM 2B: ĐĂNG KÝ TÀI KHOẢN CÁ NHÂN ================= */
             <form onSubmit={handleRegister} className="space-y-3.5">
               <div>
                 <label className="text-xs font-semibold text-slate-700 block mb-1">
@@ -428,7 +877,6 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
                 </div>
               </div>
 
-              {/* Độ tuổi & Giới tính */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-semibold text-slate-700 block mb-1">
@@ -458,7 +906,6 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
                 </div>
               </div>
 
-              {/* Số CCCD / CMND hoặc BHYT */}
               <div>
                 <label className="text-xs font-semibold text-slate-700 block mb-1">
                   Số CCCD / CMND hoặc Thẻ BHYT:
@@ -472,7 +919,6 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
                 />
               </div>
 
-              {/* Địa chỉ nơi cư trú */}
               <div>
                 <label className="text-xs font-semibold text-slate-700 block mb-1">
                   Địa Chỉ Nơi Cư Trú:
@@ -486,38 +932,33 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
                 />
               </div>
 
-              {/* Mật khẩu & Xác nhận mật khẩu */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-semibold text-slate-700 block mb-1">
                     Mật Khẩu <span className="text-rose-500">*</span>:
                   </label>
-                  <div className="relative">
-                    <input
-                      type={showRegPassword ? 'text' : 'password'}
-                      value={regPassword}
-                      onChange={(e) => setRegPassword(e.target.value)}
-                      placeholder="Tối thiểu 6 ký tự"
-                      className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-900 outline-none focus:border-blue-500 focus:bg-white"
-                      required
-                    />
-                  </div>
+                  <input
+                    type={showRegPassword ? 'text' : 'password'}
+                    value={regPassword}
+                    onChange={(e) => setRegPassword(e.target.value)}
+                    placeholder="Tối thiểu 6 ký tự"
+                    className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-900 outline-none focus:border-blue-500 focus:bg-white"
+                    required
+                  />
                 </div>
 
                 <div>
                   <label className="text-xs font-semibold text-slate-700 block mb-1">
                     Xác Nhận Mật Khẩu <span className="text-rose-500">*</span>:
                   </label>
-                  <div className="relative">
-                    <input
-                      type={showRegPassword ? 'text' : 'password'}
-                      value={regConfirmPassword}
-                      onChange={(e) => setRegConfirmPassword(e.target.value)}
-                      placeholder="Nhập lại mật khẩu"
-                      className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-900 outline-none focus:border-blue-500 focus:bg-white"
-                      required
-                    />
-                  </div>
+                  <input
+                    type={showRegPassword ? 'text' : 'password'}
+                    value={regConfirmPassword}
+                    onChange={(e) => setRegConfirmPassword(e.target.value)}
+                    placeholder="Nhập lại mật khẩu"
+                    className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-900 outline-none focus:border-blue-500 focus:bg-white"
+                    required
+                  />
                 </div>
               </div>
 
@@ -562,7 +1003,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
         {/* Footer bảo mật */}
         <div className="text-center text-[11px] text-slate-400 flex items-center justify-center gap-1.5">
           <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-          <span>Hệ thống bảo mật tài khoản và quyền riêng tư bệnh nhân</span>
+          <span>Hệ thống bảo mật tài khoản và quyền riêng tư Smart OPD</span>
         </div>
       </div>
     </div>

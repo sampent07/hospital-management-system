@@ -3,7 +3,6 @@ import {
   UserCircle,
   Layers,
   Sparkles,
-  Users,
   Activity,
   ChevronRight,
   RotateCw,
@@ -17,10 +16,13 @@ import {
   CheckCheck,
   AlertTriangle,
   FileCheck2,
-  Stethoscope
+  Stethoscope,
+  Building2,
+  ShieldCheck,
+  CalendarCheck,
+  History
 } from 'lucide-react';
 import { PackageAdvisor } from './pages/PackageAdvisor';
-import { QueueBoard } from './pages/QueueBoard';
 import { Login } from './pages/Login';
 import { RouteDecisionModal } from './components/RouteDecisionModal';
 import { RegisteredPackagesView } from './components/RegisteredPackagesView';
@@ -28,16 +30,48 @@ import { PatientProfileView } from './components/PatientProfileView';
 import { MedicalResultsView } from './components/MedicalResultsView';
 import { FollowUpAppointmentsView, defaultFollowUpAppointments } from './components/FollowUpAppointmentsView';
 import { DoctorsListView } from './components/DoctorsListView';
+import { PersonalCompanyView } from './components/PersonalCompanyView';
+import { CorporateProfileView } from './components/CorporateProfileView';
+import { CorporateAdminView } from './components/CorporateAdminView';
+import { CorporateBatchesView } from './components/CorporateBatchesView';
+import { CorporateHistoryView } from './components/CorporateHistoryView';
 import { buildRouteForBooking } from './utils/routeGenerator';
+import {
+  addCorporateBooking,
+  completeCorporateBooking,
+  deleteCorporateBooking,
+  getCompanyMemberships,
+  getCorporateBookings,
+  getCorporateNotifications,
+  requestCorporateBatchHeadcountUpdate,
+  saveCorporateNotifications
+} from './utils/corporateStore';
+import {
+  releaseDoctorBookedSlot,
+  reserveDoctorBookedSlot
+} from './utils/doctorSchedule';
 import {
   PatientUser,
   Route,
   BookingAppointment,
   PatientProfile,
   PatientNotificationItem,
-  DoctorFollowUpAppointment
+  DoctorFollowUpAppointment,
+  DoctorItem,
+  MedicalExamRecord
 } from './types';
-import { defaultPatientProfilesList } from './utils/mockImagingData';
+import { allMockExamRecords, defaultPatientProfilesList } from './utils/mockImagingData';
+import {
+  getUserBookings,
+  getUserExamRecords,
+  getUserFollowUps,
+  getUserNotifications,
+  getUserProfiles,
+  saveUserBookings,
+  saveUserFollowUps,
+  saveUserNotifications,
+  saveUserProfiles
+} from './utils/patientAccountStore';
 
 export const pastCompletedBooking: BookingAppointment = {
   packageId: 'pkg-digestive-general',
@@ -179,59 +213,69 @@ export const App: React.FC = () => {
     }
   });
 
-  // Danh sách các hồ sơ bệnh nhân trong tài khoản (Quản lý nhiều hồ sơ: Bản thân, Ba, Mẹ, Con...) - giống sổ địa chỉ Shopee
-  const [patientProfiles, setPatientProfiles] = useState<PatientProfile[]>(() => {
-    try {
-      const saved = localStorage.getItem('smart_opd_patient_profiles_list');
-      if (saved) return JSON.parse(saved);
-    } catch {
-      // ignore
-    }
-    return defaultPatientProfilesList;
-  });
+  // Danh sách các hồ sơ bệnh nhân trong tài khoản (tách riêng hoàn toàn theo từng tài khoản)
+  const [patientProfiles, setPatientProfiles] = useState<PatientProfile[]>(() =>
+    getUserProfiles(currentUser, defaultPatientProfilesList)
+  );
 
-  // Hồ sơ bệnh nhân đang được chọn để xem kết quả khám (bắt buộc chọn hồ sơ trước khi xem)
-  const [selectedProfileIdForResults, setSelectedProfileIdForResults] = useState<string>('prof-self');
+  // Hồ sơ bệnh nhân đang được chọn để xem kết quả khám
+  const [selectedProfileIdForResults, setSelectedProfileIdForResults] = useState<string>(() => {
+    const initial = getUserProfiles(currentUser, defaultPatientProfilesList);
+    return (initial.find((p) => p.isDefault) || initial[0])?.id || 'prof-self';
+  });
 
   // Hồ sơ bệnh nhân được chọn sẵn khi chuyển qua trang Đăng Ký Khám
   const [selectedProfileForAdvisor, setSelectedProfileForAdvisor] = useState<PatientProfile | null>(null);
 
+  // Bác sĩ được chọn sẵn khi bệnh nhân bấm "Đặt Khám Bác Sĩ Này" hoặc chọn trong form đăng ký
+  const [selectedDoctorForAdvisor, setSelectedDoctorForAdvisor] = useState<DoctorItem | null>(null);
+
   // Hồ sơ mặc định hiện tại
   const patientProfile = patientProfiles.find((p) => p.isDefault) || patientProfiles[0] || defaultPatientProfilesList[0];
 
-  // Tab đang hoạt động: 'profile' (Hồ Sơ Cá Nhân), 'packages' (Các Gói Khám Đã Đăng Ký), 'advisor' (Đăng Ký Gói Khám), 'doctors' (Danh Sách Bác Sĩ), 'results' (Kết Quả Khám), 'appointments' (Hẹn Tái Khám), 'queues' (Bảng Chờ Viện)
-  const [activeTab, setActiveTab] = useState<'profile' | 'packages' | 'advisor' | 'doctors' | 'results' | 'appointments' | 'queues'>('packages');
+  // Tab đang hoạt động cho Cá nhân & Doanh nghiệp
+  const [activeTab, setActiveTab] = useState<
+    | 'profile'
+    | 'packages'
+    | 'advisor'
+    | 'doctors'
+    | 'results'
+    | 'appointments'
+    | 'company'
+    | 'corp-profile'
+    | 'corp-batches'
+    | 'corp-history'
+    | 'corp-advisor'
+    | 'corp-admin'
+  >(() => (currentUser?.accountType === 'CORPORATE' ? 'corp-batches' : 'packages'));
 
-  // Danh sách các gói khám / dịch vụ lẻ đã đăng ký thành công
-  // Khởi tạo sẵn các gói mẫu đồng bộ với các hồ sơ trong tài khoản (Bản thân, Ba, Mẹ)
-  const [registeredBookings, setRegisteredBookings] = useState<BookingAppointment[]>(() => {
-    try {
-      const saved = localStorage.getItem('smart_opd_patient_bookings');
-      let list: BookingAppointment[] = saved ? JSON.parse(saved) : [];
+  const isCorporateAccount = currentUser?.accountType === 'CORPORATE';
 
-      const initialDefaults = [pastCompletedBooking, dadCompletedBooking, momCompletedBooking];
-      for (const defB of initialDefaults) {
-        if (!list.some((b) => b.bookingCode === defB.bookingCode)) {
-          list.push(defB);
-        }
-      }
+  const [membershipRefreshTick, setMembershipRefreshTick] = useState<number>(0);
+  const [corporateBookings, setCorporateBookings] = useState<BookingAppointment[]>(() =>
+    getCorporateBookings(currentUser?.companyId)
+  );
+  const [corporateNotifications, setCorporateNotifications] = useState<PatientNotificationItem[]>(() =>
+    getCorporateNotifications(currentUser?.companyId)
+  );
 
-      // Đảm bảo gán profileId và relationshipLabel nếu thiếu
-      list = list.map((b) => {
-        if (!b.profileId) {
-          if (b.contactName === 'Lê Văn Ba') return { ...b, profileId: 'prof-dad', relationship: 'FATHER', relationshipLabel: 'Ba' };
-          if (b.contactName === 'Trần Thị Mai') return { ...b, profileId: 'prof-mom', relationship: 'MOTHER', relationshipLabel: 'Mẹ' };
-          return { ...b, profileId: 'prof-self', relationship: 'SELF', relationshipLabel: 'Bản thân' };
-        }
-        return b;
-      });
-
-      localStorage.setItem('smart_opd_patient_bookings', JSON.stringify(list));
-      return list;
-    } catch {
-      return [pastCompletedBooking, dadCompletedBooking, momCompletedBooking];
+  // Đồng bộ danh sách đợt khám & thông báo doanh nghiệp khi đổi tài khoản doanh nghiệp
+  useEffect(() => {
+    if (currentUser?.accountType === 'CORPORATE') {
+      setCorporateBookings(getCorporateBookings(currentUser.companyId));
+      setCorporateNotifications(getCorporateNotifications(currentUser.companyId));
     }
-  });
+  }, [currentUser]);
+
+  // Danh sách các gói khám / dịch vụ lẻ đã đăng ký thành công (tách riêng theo từng tài khoản)
+  const [registeredBookings, setRegisteredBookings] = useState<BookingAppointment[]>(() =>
+    getUserBookings(currentUser, [pastCompletedBooking, dadCompletedBooking, momCompletedBooking])
+  );
+
+  // Danh sách kết quả / lịch sử khám bệnh (chỉ tài khoản mẫu Lê Văn Hùng có sẵn dữ liệu demo, tài khoản khác trống ban đầu)
+  const [examRecords, setExamRecords] = useState<MedicalExamRecord[]>(() =>
+    getUserExamRecords(currentUser, allMockExamRecords)
+  );
 
   // Gói khám đã chọn để xem chi tiết lộ trình di chuyển (null thì xem danh sách các gói)
   const [selectedBooking, setSelectedBooking] = useState<BookingAppointment | null>(null);
@@ -243,30 +287,18 @@ export const App: React.FC = () => {
   const [toastNotice, setToastNotice] = useState<{ title: string; message: string } | null>(null);
   const [isSubmittingDecision, setIsSubmittingDecision] = useState<boolean>(false);
 
-  // Danh sách thông báo cho bệnh nhân (Lịch hẹn, kết quả, cảnh báo khẩn cấp, lộ trình)
-  const [notifications, setNotifications] = useState<PatientNotificationItem[]>(() => {
-    try {
-      const saved = localStorage.getItem('smart_opd_patient_notifications');
-      if (saved) return JSON.parse(saved);
-    } catch {
-      // ignore
-    }
-    return defaultPatientNotifications;
-  });
+  // Danh sách thông báo cho bệnh nhân (tách riêng theo từng tài khoản)
+  const [notifications, setNotifications] = useState<PatientNotificationItem[]>(() =>
+    getUserNotifications(currentUser, defaultPatientNotifications)
+  );
 
   const [isNotifDropdownOpen, setIsNotifDropdownOpen] = useState<boolean>(false);
   const notifDropdownRef = useRef<HTMLDivElement>(null);
 
-  // Danh sách các lịch hẹn tái khám của bệnh nhân (đồng bộ và lưu trữ cục bộ)
-  const [followUpAppointments, setFollowUpAppointments] = useState<DoctorFollowUpAppointment[]>(() => {
-    try {
-      const saved = localStorage.getItem('smart_opd_patient_followups');
-      if (saved) return JSON.parse(saved);
-    } catch {
-      // ignore
-    }
-    return defaultFollowUpAppointments;
-  });
+  // Danh sách các lịch hẹn tái khám của bệnh nhân (tách riêng theo từng tài khoản)
+  const [followUpAppointments, setFollowUpAppointments] = useState<DoctorFollowUpAppointment[]>(() =>
+    getUserFollowUps(currentUser, defaultFollowUpAppointments)
+  );
 
   // Đếm số lượng lịch hẹn tái khám sắp tới (status: 'UPCOMING')
   const upcomingFollowUpCount = followUpAppointments.filter((a) => a.status === 'UPCOMING').length;
@@ -277,11 +309,7 @@ export const App: React.FC = () => {
       apt.id === appointmentId ? { ...apt, status: 'COMPLETED' as const } : apt
     );
     setFollowUpAppointments(updated);
-    try {
-      localStorage.setItem('smart_opd_patient_followups', JSON.stringify(updated));
-    } catch {
-      // ignore
-    }
+    saveUserFollowUps(currentUser, updated);
     showToast('Đã ghi nhận khám xong lượt tái khám. Số lượng lịch hẹn sắp tới giảm đi 1.', 'Đã Hoàn Tất Khám');
   };
 
@@ -313,11 +341,7 @@ export const App: React.FC = () => {
 
     const updated = [newApt, ...followUpAppointments];
     setFollowUpAppointments(updated);
-    try {
-      localStorage.setItem('smart_opd_patient_followups', JSON.stringify(updated));
-    } catch {
-      // ignore
-    }
+    saveUserFollowUps(currentUser, updated);
     showToast('Bác sĩ đã chỉ định thêm 1 lịch hẹn tái khám mới. Số lượng lịch hẹn tăng thêm 1.', 'Kê Thêm Lịch Hẹn');
   };
 
@@ -327,16 +351,13 @@ export const App: React.FC = () => {
       apt.id === appointmentId ? { ...apt, status: 'UPCOMING' as const } : apt
     );
     setFollowUpAppointments(updated);
-    try {
-      localStorage.setItem('smart_opd_patient_followups', JSON.stringify(updated));
-    } catch {
-      // ignore
-    }
+    saveUserFollowUps(currentUser, updated);
     showToast('Đã khôi phục lịch hẹn về trạng thái Chưa Khám. Số lượng lịch hẹn tăng thêm 1.', 'Khôi Phục Lịch Hẹn');
   };
 
-  // Đếm số lượng thông báo chưa đọc
-  const unreadNotifCount = notifications.filter((n) => !n.isRead).length;
+  // Danh sách thông báo hiển thị theo loại tài khoản (Cá nhân hoặc Doanh nghiệp)
+  const activeNotifications = isCorporateAccount ? corporateNotifications : notifications;
+  const unreadNotifCount = activeNotifications.filter((n) => !n.isRead).length;
 
   // Lắng nghe click bên ngoài để đóng dropdown thông báo
   useEffect(() => {
@@ -355,12 +376,16 @@ export const App: React.FC = () => {
 
   // Đánh dấu 1 thông báo là đã đọc và chuyển trực tiếp đến tab tương ứng
   const handleNotificationClick = (notif: PatientNotificationItem) => {
-    const updated = notifications.map((n) => (n.id === notif.id ? { ...n, isRead: true } : n));
-    setNotifications(updated);
-    try {
-      localStorage.setItem('smart_opd_patient_notifications', JSON.stringify(updated));
-    } catch {
-      // ignore
+    if (isCorporateAccount) {
+      const updated = corporateNotifications.map((n) =>
+        n.id === notif.id ? { ...n, isRead: true } : n
+      );
+      setCorporateNotifications(updated);
+      saveCorporateNotifications(currentUser?.companyId, updated);
+    } else {
+      const updated = notifications.map((n) => (n.id === notif.id ? { ...n, isRead: true } : n));
+      setNotifications(updated);
+      saveUserNotifications(currentUser, updated);
     }
     setIsNotifDropdownOpen(false);
     setActiveTab(notif.targetTab);
@@ -369,22 +394,56 @@ export const App: React.FC = () => {
 
   // Đánh dấu tất cả thông báo là đã đọc
   const handleMarkAllNotificationsAsRead = () => {
-    const updated = notifications.map((n) => ({ ...n, isRead: true }));
-    setNotifications(updated);
-    try {
-      localStorage.setItem('smart_opd_patient_notifications', JSON.stringify(updated));
-    } catch {
-      // ignore
+    if (isCorporateAccount) {
+      const updated = corporateNotifications.map((n) => ({ ...n, isRead: true }));
+      setCorporateNotifications(updated);
+      saveCorporateNotifications(currentUser?.companyId, updated);
+    } else {
+      const updated = notifications.map((n) => ({ ...n, isRead: true }));
+      setNotifications(updated);
+      saveUserNotifications(currentUser, updated);
     }
     showToast('Đã đánh dấu tất cả thông báo là đã đọc.', 'Thông Báo');
   };
 
   const showToast = (message: string, title: string = 'Thông Báo') => {
     setToastNotice({ title, message });
+    if (isCorporateAccount) {
+      setCorporateNotifications(getCorporateNotifications(currentUser?.companyId));
+    }
   };
 
   const handleLoginSuccess = (user: PatientUser) => {
     setCurrentUser(user);
+    setActiveTab(user.accountType === 'CORPORATE' ? 'corp-batches' : 'packages');
+    setSelectedBooking(null);
+    setCurrentRoute(null);
+    setProposedRoute(null);
+    setSelectedProfileForAdvisor(null);
+    setSelectedDoctorForAdvisor(null);
+
+    if (user.accountType === 'CORPORATE') {
+      setCorporateBookings(getCorporateBookings(user.companyId));
+      setCorporateNotifications(getCorporateNotifications(user.companyId));
+      setPatientProfiles([]);
+      setRegisteredBookings([]);
+      setNotifications([]);
+      setFollowUpAppointments([]);
+      setExamRecords([]);
+    } else {
+      const nextProfiles = getUserProfiles(user, defaultPatientProfilesList);
+      setPatientProfiles(nextProfiles);
+      setSelectedProfileIdForResults(
+        (nextProfiles.find((p) => p.isDefault) || nextProfiles[0])?.id || `prof-self-${user.id}`
+      );
+      setRegisteredBookings(
+        getUserBookings(user, [pastCompletedBooking, dadCompletedBooking, momCompletedBooking])
+      );
+      setNotifications(getUserNotifications(user, defaultPatientNotifications));
+      setFollowUpAppointments(getUserFollowUps(user, defaultFollowUpAppointments));
+      setExamRecords(getUserExamRecords(user, allMockExamRecords));
+    }
+
     try {
       localStorage.setItem('smart_opd_patient_user', JSON.stringify(user));
     } catch {
@@ -394,6 +453,11 @@ export const App: React.FC = () => {
 
   const handleLogout = () => {
     setCurrentUser(null);
+    setSelectedBooking(null);
+    setCurrentRoute(null);
+    setProposedRoute(null);
+    setSelectedProfileForAdvisor(null);
+    setSelectedDoctorForAdvisor(null);
     try {
       localStorage.removeItem('smart_opd_patient_user');
     } catch {
@@ -414,14 +478,10 @@ export const App: React.FC = () => {
     }
   }, [toastNotice]);
 
-  // Cập nhật và lưu danh sách hồ sơ người thân (giống sổ địa chỉ Shopee)
+  // Cập nhật và lưu danh sách hồ sơ người thân riêng theo tài khoản
   const handleUpdateProfiles = (newList: PatientProfile[]) => {
     setPatientProfiles(newList);
-    try {
-      localStorage.setItem('smart_opd_patient_profiles_list', JSON.stringify(newList));
-    } catch {
-      // ignore
-    }
+    saveUserProfiles(currentUser, newList);
 
     const defaultP = newList.find((p) => p.isDefault) || newList[0];
     if (defaultP && currentUser) {
@@ -450,20 +510,75 @@ export const App: React.FC = () => {
     setActiveTab('results');
   };
 
+  // Xử lý khi Doanh nghiệp đăng ký thành công gói khám đoàn mới
+  const handleCorporateRegisterSuccess = (booking: BookingAppointment) => {
+    const nowIso = new Date().toISOString();
+    const corpBooking: BookingAppointment = {
+      ...booking,
+      companyId: booking.companyId || currentUser?.companyId || 'comp-smartopd',
+      createdAt: booking.createdAt || booking.paidAt || nowIso,
+      adminConfirmationStatus: 'UNCONFIRMED'
+    };
+    addCorporateBooking(corpBooking);
+    setCorporateBookings(getCorporateBookings(currentUser?.companyId));
+    setActiveTab('corp-batches');
+    showToast(
+      `Đã tạo đợt khám "${corpBooking.packageName}" (#${corpBooking.bookingCode}) ở trạng thái Chưa Xác Nhận. Bạn có thể nhấn vào đợt khám để thêm nhân viên!`,
+      'Tạo Đợt Khám Doanh Nghiệp Thành Công'
+    );
+  };
+
+  // Xử lý khi HR gửi yêu cầu chỉnh sửa số lượng thành viên đã đăng ký tới Admin
+  const handleUpdateCorporateBatchHeadcount = (
+    bookingCode: string,
+    payload: { maleEmployees: number; femaleEmployees: number; reasonNote?: string }
+  ) => {
+    const res = requestCorporateBatchHeadcountUpdate(bookingCode, {
+      ...payload,
+      requestedBy: currentUser?.fullName || 'HR Doanh Nghiệp'
+    });
+    if (res.error) {
+      showToast(res.error, 'Không Thể Chỉnh Sửa');
+      return;
+    }
+    setCorporateBookings(getCorporateBookings(currentUser?.companyId));
+    setCorporateNotifications(getCorporateNotifications(currentUser?.companyId));
+    const total = payload.maleEmployees + payload.femaleEmployees;
+    showToast(
+      `Đã gửi yêu cầu chỉnh sửa số lượng thành viên đợt #${bookingCode} (${total} người) tới Admin bệnh viện chờ xác nhận.`,
+      'Đã Gửi Yêu Cầu Tới Admin'
+    );
+  };
+
+  // Xử lý khi HR đánh dấu hoàn thành một đợt khám -> chuyển sang tab Lịch Sử
+  const handleCompleteCorporateBatch = (bookingCode: string) => {
+    completeCorporateBooking(bookingCode);
+    setCorporateBookings(getCorporateBookings(currentUser?.companyId));
+    showToast(
+      `Đợt khám #${bookingCode} đã được chuyển vào mục Lịch Sử Khám để theo dõi nhân viên đã khám / chưa khám.`,
+      'Đã Hoàn Thành Đợt Khám'
+    );
+  };
+
+  // Xử lý khi HR xóa đợt khám khỏi danh sách Đợt Khám hoặc Lịch Sử
+  const handleDeleteCorporateBatch = (bookingCode: string) => {
+    deleteCorporateBooking(bookingCode);
+    setCorporateBookings(getCorporateBookings(currentUser?.companyId));
+    showToast(`Đã xóa đợt khám #${bookingCode} khỏi danh sách hiển thị.`, 'Đã Xóa Đợt Khám');
+  };
+
   // Xử lý khi bệnh nhân đăng ký thành công một gói khám hoặc khám lẻ mới
   const handleRegisterSuccess = (booking: BookingAppointment) => {
+    reserveDoctorBookedSlot(booking);
     const updated = [booking, ...registeredBookings.filter((b) => b.bookingCode !== booking.bookingCode)];
     setRegisteredBookings(updated);
-    try {
-      localStorage.setItem('smart_opd_patient_bookings', JSON.stringify(updated));
-    } catch {
-      // ignore
-    }
+    saveUserBookings(currentUser, updated);
 
     // Tự động chọn gói vừa đăng ký và sinh lộ trình tương ứng
     setSelectedBooking(booking);
     const newRoute = buildRouteForBooking(booking, visitId);
     setCurrentRoute(newRoute);
+    setSelectedDoctorForAdvisor(null);
     setActiveTab('packages');
 
     showToast(
@@ -481,13 +596,10 @@ export const App: React.FC = () => {
 
   // Hủy / xóa một gói đã đăng ký
   const handleDeleteBooking = (bookingCode: string) => {
+    releaseDoctorBookedSlot(bookingCode);
     const updated = registeredBookings.filter((b) => b.bookingCode !== bookingCode);
     setRegisteredBookings(updated);
-    try {
-      localStorage.setItem('smart_opd_patient_bookings', JSON.stringify(updated));
-    } catch {
-      // ignore
-    }
+    saveUserBookings(currentUser, updated);
 
     if (selectedBooking?.bookingCode === bookingCode) {
       setSelectedBooking(null);
@@ -615,8 +727,16 @@ export const App: React.FC = () => {
     }
   };
 
-  // CÁC MỤC CHÍNH Ở SIDEBAR
-  const navItems = [
+  const pendingCorpRequestsCount = React.useMemo(() => {
+    if (!isCorporateAccount) return 0;
+    const companyId = currentUser?.companyId || 'comp-smartopd';
+    return getCompanyMemberships().filter(
+      (m) => m.companyId === companyId && m.status === 'PENDING'
+    ).length;
+  }, [isCorporateAccount, currentUser, membershipRefreshTick, activeTab]);
+
+  // CÁC MỤC CHÍNH Ở SIDEBAR (TÁCH RIÊNG CÁ NHÂN VÀ DOANH NGHIỆP)
+  const personalNavItems = [
     {
       id: 'profile' as const,
       name: 'Hồ Sơ Cá Nhân',
@@ -632,7 +752,7 @@ export const App: React.FC = () => {
     {
       id: 'advisor' as const,
       name: 'Đăng Ký Gói Khám',
-      desc: 'Khám cá nhân & doanh nghiệp',
+      desc: 'Khám theo gói & khám lẻ cá nhân',
       icon: Sparkles
     },
     {
@@ -655,12 +775,54 @@ export const App: React.FC = () => {
       count: upcomingFollowUpCount
     },
     {
-      id: 'queues' as const,
-      name: 'Bảng Chờ Viện',
-      desc: 'Tình trạng tải các điểm khám',
-      icon: Users
+      id: 'company' as const,
+      name: 'Doanh Nghiệp Liên Kết',
+      desc: 'Tham gia công ty liên kết',
+      icon: Building2
     }
   ];
+
+  const corpNavItems = [
+    {
+      id: 'corp-profile' as const,
+      name: 'Thông Tin Doanh Nghiệp',
+      desc: 'Hồ sơ pháp lý & thống kê',
+      icon: Building2
+    },
+    {
+      id: 'corp-batches' as const,
+      name: 'Đợt Khám',
+      desc: 'Tạo đợt mới & add nhân viên',
+      icon: CalendarCheck
+    },
+    {
+      id: 'corp-history' as const,
+      name: 'Lịch Sử',
+      desc: 'Đợt đã hoàn thành & đã/chưa khám',
+      icon: History
+    },
+    {
+      id: 'corp-advisor' as const,
+      name: 'Đăng Ký Khám Doanh Nghiệp',
+      desc: 'Các gói khám chuẩn đoàn công ty',
+      icon: Sparkles
+    },
+    {
+      id: 'corp-admin' as const,
+      name: 'Quản Trị',
+      desc: 'Phê duyệt & xóa thành viên',
+      icon: ShieldCheck,
+      count: pendingCorpRequestsCount
+    }
+  ];
+
+  const navItems: Array<{
+    id: typeof activeTab;
+    name: string;
+    desc: string;
+    icon: React.ComponentType<{ className?: string }>;
+    count?: number;
+  }> = isCorporateAccount ? corpNavItems : personalNavItems;
 
   if (!currentUser) {
     return <Login onLoginSuccess={handleLoginSuccess} />;
@@ -671,18 +833,29 @@ export const App: React.FC = () => {
       {/* Top Header */}
       <header className="bg-white border-b border-slate-200 sticky top-0 z-30 px-4 md:px-8 py-3.5 flex items-center justify-between shadow-sm">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-blue-700 to-indigo-600 text-white flex items-center justify-center shadow-md">
-            <Activity className="w-6 h-6" />
+          <div
+            className={`w-10 h-10 rounded-2xl text-white flex items-center justify-center shadow-md ${isCorporateAccount
+                ? 'bg-gradient-to-tr from-indigo-700 to-blue-600'
+                : 'bg-gradient-to-tr from-blue-700 to-indigo-600'
+              }`}
+          >
+            {isCorporateAccount ? <Building2 className="w-6 h-6" /> : <Activity className="w-6 h-6" />}
           </div>
           <div>
-            <h1 className="text-base font-extrabold text-slate-900 tracking-tight">Cổng Bệnh Nhân Smart OPD</h1>
-            <p className="text-xs text-slate-500 hidden sm:block">Điều phối khám ngoại trú & tối ưu thời gian chờ</p>
+            <h1 className="text-base font-extrabold text-slate-900 tracking-tight">
+              {isCorporateAccount ? 'Cổng Doanh Nghiệp Smart OPD' : 'Cổng Bệnh Nhân Smart OPD'}
+            </h1>
+            <p className="text-xs text-slate-500 hidden sm:block">
+              {isCorporateAccount
+                ? 'Quản lý nhân sự, đăng ký gói khám đoàn & theo dõi lịch sử khám'
+                : 'Điều phối khám ngoại trú & tối ưu thời gian chờ'}
+            </p>
           </div>
         </div>
 
-        {/* Thông tin nhanh bệnh nhân trên Header & Đăng Xuất */}
+        {/* Thông tin nhanh tài khoản trên Header & Đăng Xuất */}
         <div className="flex items-center gap-3">
-          {/* NÚT CHUÔNG THÔNG BÁO (ĐẶT NGAY PHÍA TRƯỚC TÊN TÀI KHOẢN) */}
+          {/* NÚT CHUÔNG THÔNG BÁO (hiển thị cho cả Cá nhân và Doanh nghiệp) */}
           <div className="relative" ref={notifDropdownRef}>
             <button
               type="button"
@@ -692,7 +865,11 @@ export const App: React.FC = () => {
                   ? 'bg-blue-100 text-blue-700 ring-2 ring-blue-400'
                   : 'bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 hover:border-blue-300'
               }`}
-              title="Thông báo lịch hẹn & cảnh báo y tế"
+              title={
+                isCorporateAccount
+                  ? 'Thông báo đợt khám & phê duyệt từ Admin'
+                  : 'Thông báo lịch hẹn & cảnh báo y tế'
+              }
             >
               {unreadNotifCount > 0 ? (
                 <BellRing className="w-5 h-5 text-blue-600 animate-pulse" />
@@ -718,9 +895,13 @@ export const App: React.FC = () => {
                       <Bell className="w-3.5 h-3.5" />
                     </div>
                     <div>
-                      <h4 className="text-xs font-extrabold text-slate-900">Thông Báo Của Bạn</h4>
+                      <h4 className="text-xs font-extrabold text-slate-900">
+                        {isCorporateAccount ? 'Thông Báo Doanh Nghiệp' : 'Thông Báo Của Bạn'}
+                      </h4>
                       <p className="text-[10px] text-slate-500">
-                        {unreadNotifCount > 0 ? `${unreadNotifCount} thông báo chưa đọc` : 'Đã đọc tất cả thông báo'}
+                        {unreadNotifCount > 0
+                          ? `${unreadNotifCount} thông báo chưa đọc`
+                          : 'Đã đọc tất cả thông báo'}
                       </p>
                     </div>
                   </div>
@@ -739,12 +920,12 @@ export const App: React.FC = () => {
 
                 {/* Danh sách thông báo */}
                 <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
-                  {notifications.length === 0 ? (
+                  {activeNotifications.length === 0 ? (
                     <div className="p-6 text-center text-xs text-slate-400">
                       Hiện tại bạn không có thông báo nào.
                     </div>
                   ) : (
-                    notifications.map((notif) => {
+                    activeNotifications.map((notif) => {
                       const isUnread = !notif.isRead;
                       return (
                         <div
@@ -821,16 +1002,29 @@ export const App: React.FC = () => {
             )}
           </div>
 
-          <div className="text-right hidden sm:block">
-            <div className="text-xs font-bold text-slate-800">{currentUser.fullName}</div>
-            <div className="text-[11px] text-slate-500 font-mono">
-              Mã BN: {currentUser.patientCode} • {currentUser.gender}, {currentUser.age} tuổi
+          {isCorporateAccount ? (
+            <>
+              <div className="text-right hidden sm:block">
+                <div className="text-xs font-bold text-slate-900">
+                  {currentUser.companyName || 'Doanh Nghiệp Đối Tác'}
+                </div>
+                <div className="text-[11px] text-slate-500">
+                  HR: {currentUser.fullName}
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 bg-indigo-50 border border-indigo-200 rounded-2xl px-3 py-1.5 shadow-sm">
+                <span className="text-[11px] font-semibold text-indigo-700">Tài Khoản DN:</span>
+                <span className="text-xs font-black text-indigo-900 font-mono">{currentUser.patientCode}</span>
+              </div>
+            </>
+          ) : (
+            <div className="text-right hidden sm:block">
+              <div className="text-xs font-bold text-slate-800">{currentUser.fullName}</div>
+              <div className="text-[11px] text-slate-500 font-mono">
+                Mã BN: {currentUser.patientCode} • {currentUser.gender}, {currentUser.age} tuổi
+              </div>
             </div>
-          </div>
-          <div className="flex items-center gap-2 bg-blue-50 border border-blue-200 rounded-2xl px-3 py-1.5 shadow-sm">
-            <span className="text-[11px] font-semibold text-blue-700">STT Khám:</span>
-            <span className="text-sm font-black text-blue-900">{currentUser.queueNumber}</span>
-          </div>
+          )}
           <button
             onClick={handleLogout}
             title="Đăng xuất tài khoản"
@@ -848,7 +1042,7 @@ export const App: React.FC = () => {
         <aside className="w-full md:w-72 lg:w-80 shrink-0 space-y-5">
           <div className="bg-white p-3 rounded-3xl border-2 border-blue-200 shadow-sm space-y-1.5">
             <div className="px-3 pt-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Chức Năng Chính
+              {isCorporateAccount ? 'Chức Năng Doanh Nghiệp' : 'Chức Năng Chính'}
             </div>
 
             {navItems.map((item) => {
@@ -864,17 +1058,15 @@ export const App: React.FC = () => {
                     }
                     setActiveTab(item.id);
                   }}
-                  className={`w-full flex items-center justify-between p-3 rounded-2xl text-left transition-all cursor-pointer ${
-                    isActive
+                  className={`w-full flex items-center justify-between p-3 rounded-2xl text-left transition-all cursor-pointer ${isActive
                       ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20 font-bold'
                       : 'hover:bg-slate-100 text-slate-700'
-                  }`}
+                    }`}
                 >
                   <div className="flex items-center gap-3">
                     <div
-                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                        isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
-                      }`}
+                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                        }`}
                     >
                       <Icon className="w-5 h-5" />
                     </div>
@@ -889,11 +1081,10 @@ export const App: React.FC = () => {
                   <div className="flex items-center gap-2">
                     {item.count !== undefined && item.count > 0 && (
                       <span
-                        className={`min-w-[20px] h-5 px-1.5 text-[11px] font-black rounded-full flex items-center justify-center shrink-0 transition-all ${
-                          isActive
+                        className={`min-w-[20px] h-5 px-1.5 text-[11px] font-black rounded-full flex items-center justify-center shrink-0 transition-all ${isActive
                             ? 'bg-white text-blue-700 shadow-xs'
                             : 'bg-rose-500 text-white shadow-sm shadow-rose-500/30'
-                        }`}
+                          }`}
                         title={`${item.count} lịch hẹn tái khám chưa khám`}
                       >
                         {item.count}
@@ -905,102 +1096,162 @@ export const App: React.FC = () => {
               );
             })}
 
-            {/* Mục Thứ 5: Lộ Trình Tối Ưu Hơn */}
-            <div className="pt-2 border-t border-slate-100">
-              <button
-                onClick={handleRecalculate}
-                disabled={isRecalculating}
-                className="w-full flex items-center justify-between p-3 rounded-2xl text-left transition-all hover:bg-slate-100 text-slate-700 group cursor-pointer"
-              >
-                <div className="flex items-center gap-3">
-                  <div
-                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-slate-100 text-slate-600 ${
-                      isRecalculating ? 'animate-spin text-blue-600' : ''
-                    }`}
-                  >
-                    <RotateCw className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <div className="text-sm font-bold leading-tight text-slate-800">Lộ Trình Tối Ưu Hơn</div>
-                    <div className="text-[11px] leading-tight mt-0.5 text-slate-400">
-                      {isRecalculating ? 'Đang phân tích lưu lượng...' : 'Tìm phương án nhanh hơn'}
+            {/* Mục Tối Ưu Lộ Trình (chỉ hiển thị cho tài khoản cá nhân) */}
+            {!isCorporateAccount && (
+              <div className="pt-2 border-t border-slate-100">
+                <button
+                  onClick={handleRecalculate}
+                  disabled={isRecalculating}
+                  className="w-full flex items-center justify-between p-3 rounded-2xl text-left transition-all hover:bg-slate-100 text-slate-700 group cursor-pointer"
+                >
+                  <div className="flex items-center gap-3">
+                    <div
+                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-slate-100 text-slate-600 ${isRecalculating ? 'animate-spin text-blue-600' : ''
+                        }`}
+                    >
+                      <RotateCw className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <div className="text-sm font-bold leading-tight text-slate-800">Lộ Trình Tối Ưu Hơn</div>
+                      <div className="text-[11px] leading-tight mt-0.5 text-slate-400">
+                        {isRecalculating ? 'Đang phân tích lưu lượng...' : 'Tìm phương án nhanh hơn'}
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                <div className="flex items-center">
-                  <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-slate-500 group-hover:translate-x-0.5 transition-all" />
-                </div>
-              </button>
-            </div>
+                  <div className="flex items-center">
+                    <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-slate-500 group-hover:translate-x-0.5 transition-all" />
+                  </div>
+                </button>
+              </div>
+            )}
           </div>
         </aside>
 
-        {/* Cột Phải: Nội Dung Chính */}
-        <main className="flex-1 min-w-0">
-          {activeTab === 'profile' && (
-            <PatientProfileView
-              profiles={patientProfiles}
-              onUpdateProfiles={handleUpdateProfiles}
-              onGoToAdvisorWithProfile={handleGoToAdvisorWithProfile}
-              onGoToResultsWithProfile={handleGoToResultsWithProfile}
-            />
-          )}
+        {/* Cột Phải: Nội Dung Chính (key theo user.id để tách trạng thái UI sạch khi đổi tài khoản) */}
+        <main key={currentUser.id} className="flex-1 min-w-0">
+          {isCorporateAccount ? (
+            <>
+              {activeTab === 'corp-profile' && (
+                <CorporateProfileView
+                  currentUser={currentUser}
+                  onNotify={showToast}
+                />
+              )}
 
-          {activeTab === 'packages' && (
-            <RegisteredPackagesView
-              registeredBookings={registeredBookings}
-              selectedBooking={selectedBooking}
-              onSelectBooking={handleSelectBooking}
-              onBackToList={() => setSelectedBooking(null)}
-              onGoToAdvisor={() => setActiveTab('advisor')}
-              onGoToAdvisorWithProfile={handleGoToAdvisorWithProfile}
-              onGoToResults={() => setActiveTab('results')}
-              onDeleteBooking={handleDeleteBooking}
-              currentRoute={currentRoute}
-              queueNumber={currentUser.queueNumber}
-              profiles={patientProfiles}
-            />
-          )}
+              {activeTab === 'corp-batches' && (
+                <CorporateBatchesView
+                  currentUser={currentUser}
+                  bookings={corporateBookings}
+                  onCreateNewBatch={() => setActiveTab('corp-advisor')}
+                  onCompleteBatch={handleCompleteCorporateBatch}
+                  onDeleteBatch={handleDeleteCorporateBatch}
+                  onUpdateBatchHeadcount={handleUpdateCorporateBatchHeadcount}
+                  onGoToAdmin={() => setActiveTab('corp-admin')}
+                  onNotify={showToast}
+                />
+              )}
 
-          {activeTab === 'advisor' && (
-            <PackageAdvisor
-              currentUser={currentUser}
-              patientProfile={patientProfile}
-              patientProfiles={patientProfiles}
-              initialSelectedProfile={selectedProfileForAdvisor}
-              onRegisterSuccess={handleRegisterSuccess}
-            />
-          )}
+              {activeTab === 'corp-history' && (
+                <CorporateHistoryView
+                  bookings={corporateBookings}
+                  onDeleteBatch={handleDeleteCorporateBatch}
+                />
+              )}
 
-          {activeTab === 'doctors' && (
-            <DoctorsListView
-              onBookDoctor={(doc) => {
-                setActiveTab('advisor');
-                showToast(`Đã chọn bác sĩ khám: ${doc.fullName} (${doc.specialty})`, 'Đặt Khám Bác Sĩ');
-              }}
-            />
-          )}
+              {activeTab === 'corp-advisor' && (
+                <PackageAdvisor
+                  currentUser={currentUser}
+                  lockedTargetType="CORPORATE"
+                  onRegisterSuccess={handleCorporateRegisterSuccess}
+                />
+              )}
 
-          {activeTab === 'results' && (
-            <MedicalResultsView
-              profiles={patientProfiles}
-              selectedProfileId={selectedProfileIdForResults}
-              onSelectProfile={(profId) => setSelectedProfileIdForResults(profId)}
-              onGoToProfileView={() => setActiveTab('profile')}
-            />
-          )}
+              {activeTab === 'corp-admin' && (
+                <CorporateAdminView
+                  currentUser={currentUser}
+                  onMembershipChange={() => setMembershipRefreshTick((t) => t + 1)}
+                  onNotify={showToast}
+                />
+              )}
+            </>
+          ) : (
+            <>
+              {activeTab === 'profile' && (
+                <PatientProfileView
+                  profiles={patientProfiles}
+                  onUpdateProfiles={handleUpdateProfiles}
+                  onGoToAdvisorWithProfile={handleGoToAdvisorWithProfile}
+                  onGoToResultsWithProfile={handleGoToResultsWithProfile}
+                />
+              )}
 
-          {activeTab === 'appointments' && (
-            <FollowUpAppointmentsView
-              appointments={followUpAppointments}
-              onCompleteAppointment={handleCompleteAppointment}
-              onAddAppointment={handleAddAppointment}
-              onReopenAppointment={handleReopenAppointment}
-            />
-          )}
+              {activeTab === 'packages' && (
+                <RegisteredPackagesView
+                  registeredBookings={registeredBookings}
+                  selectedBooking={selectedBooking}
+                  onSelectBooking={handleSelectBooking}
+                  onBackToList={() => setSelectedBooking(null)}
+                  onGoToAdvisor={() => setActiveTab('advisor')}
+                  onGoToAdvisorWithProfile={handleGoToAdvisorWithProfile}
+                  onGoToResults={() => setActiveTab('results')}
+                  onDeleteBooking={handleDeleteBooking}
+                  currentRoute={currentRoute}
+                  queueNumber={currentUser.queueNumber}
+                  profiles={patientProfiles}
+                />
+              )}
 
-          {activeTab === 'queues' && <QueueBoard />}
+              {activeTab === 'advisor' && (
+                <PackageAdvisor
+                  currentUser={currentUser}
+                  patientProfile={patientProfile}
+                  patientProfiles={patientProfiles}
+                  initialSelectedProfile={selectedProfileForAdvisor}
+                  selectedDoctor={selectedDoctorForAdvisor}
+                  onSelectDoctor={setSelectedDoctorForAdvisor}
+                  lockedTargetType="INDIVIDUAL"
+                  onRegisterSuccess={handleRegisterSuccess}
+                />
+              )}
+
+              {activeTab === 'doctors' && (
+                <DoctorsListView
+                  onBookDoctor={(doc) => {
+                    setSelectedDoctorForAdvisor(doc);
+                    setActiveTab('advisor');
+                    showToast(
+                      `Đã chọn ${doc.fullName} (${doc.specialty}). Chỉ các gói và dịch vụ thuộc chuyên khoa này sẽ được hiển thị.`,
+                      'Đặt Khám Bác Sĩ'
+                    );
+                  }}
+                />
+              )}
+
+              {activeTab === 'results' && (
+                <MedicalResultsView
+                  profiles={patientProfiles}
+                  examRecords={examRecords}
+                  selectedProfileId={selectedProfileIdForResults}
+                  onSelectProfile={(profId) => setSelectedProfileIdForResults(profId)}
+                  onGoToProfileView={() => setActiveTab('profile')}
+                />
+              )}
+
+              {activeTab === 'appointments' && (
+                <FollowUpAppointmentsView
+                  appointments={followUpAppointments}
+                  onCompleteAppointment={handleCompleteAppointment}
+                  onAddAppointment={handleAddAppointment}
+                  onReopenAppointment={handleReopenAppointment}
+                />
+              )}
+
+              {activeTab === 'company' && (
+                <PersonalCompanyView currentUser={currentUser} onNotify={showToast} />
+              )}
+            </>
+          )}
         </main>
       </div>
 

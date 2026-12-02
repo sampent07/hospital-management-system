@@ -6,9 +6,11 @@ import {
   CalendarCheck,
   ChevronRight,
   Layers,
-  Check
+  Check,
+  Stethoscope
 } from 'lucide-react';
-import { PackageDetail } from '../types';
+import { PackageDetail, DoctorItem } from '../types';
+import { filterPackagesByDoctor } from '../utils/specialtyMapping';
 
 export interface PatientBasicInfo {
   fullName: string;
@@ -43,6 +45,7 @@ interface PackageConsultationModalProps {
   targetType?: 'INDIVIDUAL' | 'CORPORATE';
   patientInfo?: PatientBasicInfo;
   corporateInfo?: CorporateBasicInfo;
+  selectedDoctor?: DoctorItem | null;
   onProceedToBooking: (selectedPackage: PackageDetail) => void;
   mockPackages: Record<string, PackageDetail>;
 }
@@ -70,33 +73,42 @@ export const PackageConsultationModal: React.FC<PackageConsultationModalProps> =
   onClose,
   targetType = 'INDIVIDUAL',
   corporateInfo,
+  selectedDoctor,
   onProceedToBooking,
   mockPackages,
 }) => {
-  // Gói khám đang được chọn
-  const [selectedPkgId, setSelectedPkgId] = useState<string>('male-general');
+  // Danh sách gói hiển thị: nếu đã chọn bác sĩ khám thì chỉ hiện các gói thuộc chuyên ngành của bác sĩ đó
+  const packagesList: PackageDetail[] = React.useMemo(() => {
+    if (selectedDoctor && targetType === 'INDIVIDUAL') {
+      const allIndividual = Object.values(mockPackages).filter((p) => p.targetType === 'INDIVIDUAL');
+      return filterPackagesByDoctor(allIndividual, selectedDoctor);
+    }
+    const popularKeys = targetType === 'CORPORATE' ? corporatePopularKeys : individualPopularKeys;
+    const baseList = popularKeys.map((k) => mockPackages[k]).filter(Boolean);
+    if (selectedDoctor) {
+      const matched = filterPackagesByDoctor(baseList, selectedDoctor);
+      return matched.length > 0 ? matched : baseList;
+    }
+    return baseList;
+  }, [mockPackages, targetType, selectedDoctor]);
+
+  // Gói khám đang được chọn (dùng pkg.id)
+  const [selectedPkgId, setSelectedPkgId] = useState<string>(() => packagesList[0]?.id || '');
 
   // Xem chi tiết danh mục dịch vụ của gói nào
   const [expandedPkgId, setExpandedPkgId] = useState<string | null>(null);
 
-  // Lấy danh sách 5 gói khám phổ biến tương ứng với loại khám
-  const popularKeys = targetType === 'CORPORATE' ? corporatePopularKeys : individualPopularKeys;
-  const packagesList: PackageDetail[] = popularKeys
-    .map((k) => mockPackages[k])
-    .filter(Boolean);
-
-  // Reset khi mở modal
+  // Reset khi mở modal hoặc đổi bác sĩ / loại hình khám
   React.useEffect(() => {
-    if (isOpen) {
-      const keys = targetType === 'CORPORATE' ? corporatePopularKeys : individualPopularKeys;
-      setSelectedPkgId(keys[0]);
-      setExpandedPkgId(keys[0]);
+    if (isOpen && packagesList.length > 0) {
+      setSelectedPkgId(packagesList[0].id);
+      setExpandedPkgId(packagesList[0].id);
     }
-  }, [isOpen, targetType]);
+  }, [isOpen, targetType, selectedDoctor, packagesList]);
 
   if (!isOpen) return null;
 
-  const activePackage = mockPackages[selectedPkgId] || packagesList[0];
+  const activePackage = packagesList.find((p) => p.id === selectedPkgId) || packagesList[0];
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
@@ -117,14 +129,18 @@ export const PackageConsultationModal: React.FC<PackageConsultationModalProps> =
               <span className="text-[11px] text-slate-400 font-medium">Smart OPD</span>
             </div>
             <h3 className="text-base sm:text-lg font-black text-slate-900 leading-snug">
-              {targetType === 'CORPORATE'
-                ? '5 Gói Khám Doanh Nghiệp Phổ Biến Nhất Hiện Nay'
-                : '5 Gói Khám Sức Khỏe Phổ Biến Nhất Hiện Nay'}
+              {selectedDoctor && targetType === 'INDIVIDUAL'
+                ? `Các Gói Khám Chuyên Khoa: ${selectedDoctor.specialty}`
+                : targetType === 'CORPORATE'
+                  ? '5 Gói Khám Doanh Nghiệp Phổ Biến Nhất Hiện Nay'
+                  : '5 Gói Khám Sức Khỏe Phổ Biến Nhất Hiện Nay'}
             </h3>
             <p className="text-xs text-slate-500">
               {targetType === 'CORPORATE'
                 ? `Doanh nghiệp: ${corporateInfo?.companyName || ''} • Quy mô khám: Nam: ${corporateInfo?.maleEmployees ?? 60} ; Nữ: ${corporateInfo?.femaleEmployees ?? 40} (Tổng: ${corporateInfo?.totalEmployees ?? 100} người)`
-                : 'Vui lòng lựa chọn một trong các gói khám sức khỏe phù hợp bên dưới để tiếp tục đặt lịch.'}
+                : selectedDoctor
+                  ? `Đã lọc chỉ hiển thị ${packagesList.length} gói khám phù hợp với chuyên ngành của ${selectedDoctor.fullName}.`
+                  : 'Vui lòng lựa chọn một trong các gói khám sức khỏe phù hợp bên dưới để tiếp tục đặt lịch.'}
             </p>
           </div>
 
@@ -138,6 +154,24 @@ export const PackageConsultationModal: React.FC<PackageConsultationModalProps> =
           </button>
         </div>
 
+        {/* Banner ghi riêng Bác sĩ đã chọn (nếu có) */}
+        {selectedDoctor && (
+          <div className="px-4 sm:px-6 py-2.5 bg-blue-50 border-b border-blue-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 text-blue-900">
+              <div className="p-1.5 bg-blue-600 text-white rounded-lg shrink-0">
+                <Stethoscope className="w-3.5 h-3.5" />
+              </div>
+              <div>
+                <span className="font-bold">Bác sĩ đã chọn: {selectedDoctor.fullName}</span>
+                <span className="text-blue-700 ml-1.5 font-medium">• Chuyên khoa: {selectedDoctor.specialty}</span>
+              </div>
+            </div>
+            <span className="text-[11px] font-bold text-blue-700 bg-white px-2.5 py-1 rounded-xl border border-blue-200">
+              Chỉ hiện gói đúng chuyên ngành
+            </span>
+          </div>
+        )}
+
         {/* Thanh công cụ: Cảnh báo y khoa (Đã bỏ nút gợi ý AI) */}
         <div className="p-3 sm:px-6 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
           <div className="flex items-center gap-2 text-amber-900 leading-tight">
@@ -147,7 +181,7 @@ export const PackageConsultationModal: React.FC<PackageConsultationModalProps> =
             </span>
           </div>
           <span className="text-[11px] text-slate-500 hidden sm:inline">
-            5 gói khám tiêu chuẩn được thiết kế theo tiêu chuẩn Bộ Y Tế
+            {packagesList.length} gói khám tiêu chuẩn được thiết kế theo tiêu chuẩn Bộ Y Tế
           </span>
         </div>
 

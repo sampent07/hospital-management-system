@@ -28,6 +28,7 @@ import { allMockExamRecords, defaultPatientProfilesList } from '../utils/mockIma
 
 interface MedicalResultsViewProps {
   profiles?: PatientProfile[];
+  examRecords?: MedicalExamRecord[];
   selectedProfileId?: string;
   onSelectProfile?: (profileId: string) => void;
   onGoToProfileView?: () => void;
@@ -35,6 +36,7 @@ interface MedicalResultsViewProps {
 
 export const MedicalResultsView: React.FC<MedicalResultsViewProps> = ({
   profiles = defaultPatientProfilesList,
+  examRecords = allMockExamRecords,
   selectedProfileId: propSelectedProfileId,
   onSelectProfile,
   onGoToProfileView
@@ -47,7 +49,12 @@ export const MedicalResultsView: React.FC<MedicalResultsViewProps> = ({
     return defaultP?.id || 'prof-self';
   });
 
-  const activeProfileId = propSelectedProfileId || internalSelectedProfileId;
+  const activeProfileId =
+    propSelectedProfileId && profiles.some((p) => p.id === propSelectedProfileId)
+      ? propSelectedProfileId
+      : profiles.some((p) => p.id === internalSelectedProfileId)
+        ? internalSelectedProfileId
+        : (profiles.find((p) => p.isDefault) || profiles[0])?.id || 'prof-self';
   const currentProfile = profiles.find((p) => p.id === activeProfileId) || profiles[0] || defaultPatientProfilesList[0];
 
   const handleSelectMember = (profileId: string) => {
@@ -68,12 +75,12 @@ export const MedicalResultsView: React.FC<MedicalResultsViewProps> = ({
   const [isInverted, setIsInverted] = useState<boolean>(false);
 
   // Lọc các đợt khám thuộc hồ sơ bệnh nhân đang chọn
-  const patientRecords = allMockExamRecords.filter((rec) => {
+  const patientRecords = examRecords.filter((rec) => {
     if (rec.profileId) {
       return rec.profileId === currentProfile.id;
     }
     // Nếu chưa gán profileId thì mặc định gán cho hồ sơ bản thân
-    return currentProfile.id === 'prof-self';
+    return currentProfile.id === 'prof-self' || currentProfile.relationship === 'SELF';
   });
 
   // Lọc tiếp theo từ khóa tìm kiếm
@@ -140,22 +147,20 @@ export const MedicalResultsView: React.FC<MedicalResultsViewProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {profiles.map((p) => {
             const isSelected = p.id === activeProfileId;
-            const recordsCount = allMockExamRecords.filter((r) => r.profileId === p.id).length;
+            const recordsCount = examRecords.filter((r) => r.profileId === p.id).length;
 
             return (
               <div
                 key={p.id}
                 onClick={() => handleSelectMember(p.id)}
-                className={`p-3.5 rounded-2xl border-2 transition-all cursor-pointer relative flex items-start gap-3 ${
-                  isSelected
+                className={`p-3.5 rounded-2xl border-2 transition-all cursor-pointer relative flex items-start gap-3 ${isSelected
                     ? 'border-blue-600 bg-blue-50/60 shadow-md ring-2 ring-blue-500/20'
                     : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
-                }`}
+                  }`}
               >
                 <div
-                  className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 font-bold text-sm shadow-xs ${
-                    isSelected ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'
-                  }`}
+                  className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 font-bold text-sm shadow-xs ${isSelected ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'
+                    }`}
                 >
                   {p.gender === 'FEMALE' ? '👩' : '👨'}
                 </div>
@@ -164,11 +169,10 @@ export const MedicalResultsView: React.FC<MedicalResultsViewProps> = ({
                   <div className="flex items-center justify-between gap-1">
                     <div className="text-xs font-black text-slate-900 truncate">{p.fullName}</div>
                     <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
-                        p.relationship === 'SELF'
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${p.relationship === 'SELF'
                           ? 'bg-blue-100 text-blue-800'
                           : 'bg-amber-100 text-amber-800'
-                      }`}
+                        }`}
                     >
                       {p.relationshipLabel || (p.relationship === 'SELF' ? 'Bản thân' : 'Người thân')}
                     </span>
@@ -288,11 +292,10 @@ export const MedicalResultsView: React.FC<MedicalResultsViewProps> = ({
             return (
               <div
                 key={record.id}
-                className={`bg-white rounded-3xl border transition-all overflow-hidden ${
-                  isLatest
+                className={`bg-white rounded-3xl border transition-all overflow-hidden ${isLatest
                     ? 'border-blue-300 shadow-md shadow-blue-500/5'
                     : 'border-slate-200 shadow-sm'
-                }`}
+                  }`}
               >
                 {/* Header Thẻ Đợt Khám */}
                 <div
@@ -481,13 +484,12 @@ export const MedicalResultsView: React.FC<MedicalResultsViewProps> = ({
                                   {srv.name}
                                 </span>
                                 <span
-                                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
-                                    isNormal
+                                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${isNormal
                                       ? 'bg-emerald-100 text-emerald-800'
                                       : isAttention
-                                      ? 'bg-amber-100 text-amber-800'
-                                      : 'bg-rose-100 text-rose-800'
-                                  }`}
+                                        ? 'bg-amber-100 text-amber-800'
+                                        : 'bg-rose-100 text-rose-800'
+                                    }`}
                                 >
                                   {isNormal ? 'Bình thường' : isAttention ? 'Cần chú ý' : 'Bất thường'}
                                 </span>
@@ -624,9 +626,8 @@ export const MedicalResultsView: React.FC<MedicalResultsViewProps> = ({
                   <button
                     onClick={() => setIsInverted((v) => !v)}
                     title="Đảo âm bản / High Contrast"
-                    className={`px-2 py-1 text-[11px] font-bold rounded-lg transition-colors cursor-pointer ${
-                      isInverted ? 'bg-purple-600 text-white' : 'text-slate-300 hover:bg-slate-800'
-                    }`}
+                    className={`px-2 py-1 text-[11px] font-bold rounded-lg transition-colors cursor-pointer ${isInverted ? 'bg-purple-600 text-white' : 'text-slate-300 hover:bg-slate-800'
+                      }`}
                   >
                     Âm bản
                   </button>
@@ -836,13 +837,12 @@ export const MedicalResultsView: React.FC<MedicalResultsViewProps> = ({
                           <td className="p-2.5 font-mono text-blue-900">{s.resultValue}</td>
                           <td className="p-2.5">
                             <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                s.status === 'NORMAL'
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${s.status === 'NORMAL'
                                   ? 'bg-emerald-100 text-emerald-800'
                                   : s.status === 'ATTENTION'
-                                  ? 'bg-amber-100 text-amber-800'
-                                  : 'bg-rose-100 text-rose-800'
-                              }`}
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : 'bg-rose-100 text-rose-800'
+                                }`}
                             >
                               {s.status === 'NORMAL' ? 'Bình thường' : s.status === 'ATTENTION' ? 'Cần chú ý' : 'Bất thường'}
                             </span>

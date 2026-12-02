@@ -17,7 +17,8 @@ import {
   Wallet,
   QrCode,
   Printer,
-  X
+  X,
+  Stethoscope
 } from 'lucide-react';
 import { BookingAppointment, Route, PatientProfile } from '../types';
 import { defaultPatientProfilesList } from '../utils/mockImagingData';
@@ -65,24 +66,30 @@ export const RegisteredPackagesView: React.FC<RegisteredPackagesViewProps> = ({
     return sortedProfiles[0]?.id || 'prof-self';
   });
 
+  // Đồng bộ lại bộ lọc nếu chuyển sang tài khoản khác có ID hồ sơ khác
+  const effectiveProfileFilterId =
+    selectedProfileFilterId === 'ALL' || sortedProfiles.some((p) => p.id === selectedProfileFilterId)
+      ? selectedProfileFilterId
+      : sortedProfiles[0]?.id || 'ALL';
+
   // Hồ sơ bệnh nhân đang kích hoạt xem
-  const activeProfile = sortedProfiles.find((p) => p.id === selectedProfileFilterId);
+  const activeProfile = sortedProfiles.find((p) => p.id === effectiveProfileFilterId);
 
   // Danh sách các gói khám sau khi lọc theo hồ sơ đã chọn
   const displayedBookings = useMemo(() => {
-    if (selectedProfileFilterId === 'ALL') {
+    if (effectiveProfileFilterId === 'ALL') {
       return registeredBookings;
     }
     return registeredBookings.filter((b) => {
       if (b.profileId) {
-        return b.profileId === selectedProfileFilterId;
+        return b.profileId === effectiveProfileFilterId;
       }
       if (activeProfile) {
         return b.contactName.trim().toLowerCase() === activeProfile.fullName.trim().toLowerCase();
       }
       return true;
     });
-  }, [registeredBookings, selectedProfileFilterId, activeProfile]);
+  }, [registeredBookings, effectiveProfileFilterId, activeProfile]);
 
   // Trạng thái mở popup xem Mã QR Check-in tiếp nhận tại Kiosk
   const [qrModalBooking, setQrModalBooking] = useState<BookingAppointment | null>(null);
@@ -134,6 +141,14 @@ export const RegisteredPackagesView: React.FC<RegisteredPackagesViewProps> = ({
               {booking.packageName}
             </span>
           </div>
+          {booking.doctorName && (
+            <div className="flex justify-between">
+              <span className="text-slate-400">Bác sĩ khám:</span>
+              <span className="font-bold text-blue-700 text-right truncate max-w-[180px]" title={booking.doctorName}>
+                {booking.doctorName}
+              </span>
+            </div>
+          )}
           <div className="flex justify-between">
             <span className="text-slate-400">Thời gian:</span>
             <strong className="text-blue-700">{booking.appointmentDate} ({booking.timeSlot})</strong>
@@ -190,11 +205,10 @@ export const RegisteredPackagesView: React.FC<RegisteredPackagesViewProps> = ({
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <span
-                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
-                    isCompleted
+                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${isCompleted
                       ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
                       : 'bg-emerald-100 text-emerald-800'
-                  }`}
+                    }`}
                 >
                   {isCompleted ? '✓ Đã Hoàn Thành' : 'Đã Đăng Ký Thành Công'}
                 </span>
@@ -205,6 +219,15 @@ export const RegisteredPackagesView: React.FC<RegisteredPackagesViewProps> = ({
               <h2 className="text-base sm:text-lg font-black text-slate-900 truncate mt-0.5">
                 {selectedBooking.packageName}
               </h2>
+              {selectedBooking.doctorName && (
+                <div className="inline-flex items-center gap-1.5 mt-1 text-[11px] font-bold text-blue-800 bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-lg">
+                  <Stethoscope className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                  <span>Bác sĩ khám: {selectedBooking.doctorName}</span>
+                  {selectedBooking.doctorSpecialty && (
+                    <span className="text-blue-600 font-semibold">• {selectedBooking.doctorSpecialty}</span>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
@@ -280,22 +303,20 @@ export const RegisteredPackagesView: React.FC<RegisteredPackagesViewProps> = ({
         {/* Danh sách thẻ hồ sơ bệnh nhân dạng ngang (Hồ sơ mặc định xếp đầu tiên) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {sortedProfiles.map((p) => {
-            const isSelected = p.id === selectedProfileFilterId;
+            const isSelected = p.id === effectiveProfileFilterId;
 
             return (
               <div
                 key={p.id}
                 onClick={() => setSelectedProfileFilterId(p.id)}
-                className={`p-3.5 rounded-2xl border-2 transition-all cursor-pointer relative flex items-center gap-3 ${
-                  isSelected
+                className={`p-3.5 rounded-2xl border-2 transition-all cursor-pointer relative flex items-center gap-3 ${isSelected
                     ? 'border-blue-600 bg-blue-50/70 shadow-md ring-2 ring-blue-500/20'
                     : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
-                }`}
+                  }`}
               >
                 <div
-                  className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 font-bold text-sm shadow-xs ${
-                    isSelected ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'
-                  }`}
+                  className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 font-bold text-sm shadow-xs ${isSelected ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'
+                    }`}
                 >
                   {p.gender === 'FEMALE' ? '👩' : '👨'}
                 </div>
@@ -327,16 +348,14 @@ export const RegisteredPackagesView: React.FC<RegisteredPackagesViewProps> = ({
           {/* Thẻ Lọc: Tất Cả Thành Viên */}
           <div
             onClick={() => setSelectedProfileFilterId('ALL')}
-            className={`p-3.5 rounded-2xl border-2 transition-all cursor-pointer relative flex items-center gap-3 ${
-              selectedProfileFilterId === 'ALL'
+            className={`p-3.5 rounded-2xl border-2 transition-all cursor-pointer relative flex items-center gap-3 ${effectiveProfileFilterId === 'ALL'
                 ? 'border-indigo-600 bg-indigo-50/70 shadow-md ring-2 ring-indigo-500/20'
                 : 'border-slate-200 bg-slate-50/70 hover:border-slate-300 hover:bg-white'
-            }`}
+              }`}
           >
             <div
-              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 font-bold text-sm shadow-xs ${
-                selectedProfileFilterId === 'ALL' ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-600'
-              }`}
+              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 font-bold text-sm shadow-xs ${effectiveProfileFilterId === 'ALL' ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-600'
+                }`}
             >
               📑
             </div>
@@ -353,7 +372,7 @@ export const RegisteredPackagesView: React.FC<RegisteredPackagesViewProps> = ({
         <div>
           <h3 className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-2">
             <span>
-              {selectedProfileFilterId === 'ALL'
+              {effectiveProfileFilterId === 'ALL'
                 ? 'Tất Cả Các Gói Khám Đã Đăng Ký'
                 : `Danh Sách Gói Khám Của: ${activeProfile?.fullName} (${activeProfile?.relationshipLabel || 'Bản thân'})`}
             </span>
@@ -415,19 +434,17 @@ export const RegisteredPackagesView: React.FC<RegisteredPackagesViewProps> = ({
               <div
                 key={booking.bookingCode}
                 onClick={() => onSelectBooking(booking)}
-                className={`bg-white rounded-3xl border-2 p-5 sm:p-6 shadow-sm hover:shadow-md transition-all flex flex-col justify-between group cursor-pointer relative overflow-hidden ${
-                  isCompleted
+                className={`bg-white rounded-3xl border-2 p-5 sm:p-6 shadow-sm hover:shadow-md transition-all flex flex-col justify-between group cursor-pointer relative overflow-hidden ${isCompleted
                     ? 'border-emerald-200 hover:border-emerald-400 bg-gradient-to-b from-white via-white to-emerald-50/20'
                     : 'border-blue-100 hover:border-blue-400'
-                }`}
+                  }`}
               >
                 {/* Thanh màu bên cạnh */}
                 <div
-                  className={`absolute top-0 left-0 right-0 h-1.5 ${
-                    isCompleted
+                  className={`absolute top-0 left-0 right-0 h-1.5 ${isCompleted
                       ? 'bg-gradient-to-r from-emerald-500 to-teal-600'
                       : 'bg-gradient-to-r from-blue-600 to-indigo-600'
-                  }`}
+                    }`}
                 />
 
                 <div className="space-y-4">
@@ -435,13 +452,12 @@ export const RegisteredPackagesView: React.FC<RegisteredPackagesViewProps> = ({
                   <div className="flex items-center justify-between gap-2 pt-1">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span
-                        className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1 ${
-                          isCorporate
+                        className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1 ${isCorporate
                             ? 'bg-amber-100 text-amber-800 border border-amber-200'
                             : isSingle
-                            ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                            : 'bg-blue-100 text-blue-800 border border-blue-200'
-                        }`}
+                              ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                              : 'bg-blue-100 text-blue-800 border border-blue-200'
+                          }`}
                       >
                         {isCorporate ? (
                           <>
@@ -489,11 +505,10 @@ export const RegisteredPackagesView: React.FC<RegisteredPackagesViewProps> = ({
 
                     <div className="flex items-center gap-2">
                       <span
-                        className={`font-mono text-xs font-bold px-2 py-0.5 rounded-lg border ${
-                          isCompleted
+                        className={`font-mono text-xs font-bold px-2 py-0.5 rounded-lg border ${isCompleted
                             ? 'text-emerald-800 bg-emerald-50 border-emerald-300'
                             : 'text-emerald-700 bg-emerald-50 border-emerald-200'
-                        }`}
+                          }`}
                       >
                         #{booking.bookingCode}
                       </span>
@@ -519,9 +534,8 @@ export const RegisteredPackagesView: React.FC<RegisteredPackagesViewProps> = ({
                   {/* Tên Gói Khám */}
                   <div>
                     <h3
-                      className={`text-base font-extrabold transition-colors leading-snug ${
-                        isCompleted ? 'text-slate-900 group-hover:text-emerald-700' : 'text-slate-900 group-hover:text-blue-700'
-                      }`}
+                      className={`text-base font-extrabold transition-colors leading-snug ${isCompleted ? 'text-slate-900 group-hover:text-emerald-700' : 'text-slate-900 group-hover:text-blue-700'
+                        }`}
                     >
                       {booking.packageName}
                     </h3>
@@ -535,16 +549,14 @@ export const RegisteredPackagesView: React.FC<RegisteredPackagesViewProps> = ({
 
                   {/* KHUNG THỜI GIAN ĐÃ ĐĂNG KÝ KHÁM */}
                   <div
-                    className={`p-3.5 rounded-2xl border space-y-2 ${
-                      isCompleted
+                    className={`p-3.5 rounded-2xl border space-y-2 ${isCompleted
                         ? 'bg-gradient-to-br from-emerald-50/70 to-teal-50/70 border-emerald-200'
                         : 'bg-gradient-to-br from-blue-50/80 to-indigo-50/80 border-blue-200'
-                    }`}
+                      }`}
                   >
                     <div
-                      className={`text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 ${
-                        isCompleted ? 'text-emerald-800' : 'text-blue-700'
-                      }`}
+                      className={`text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 ${isCompleted ? 'text-emerald-800' : 'text-blue-700'
+                        }`}
                     >
                       <Clock className="w-3.5 h-3.5" />
                       <span>Thời Gian Đã Đăng Ký Khám</span>
@@ -581,16 +593,31 @@ export const RegisteredPackagesView: React.FC<RegisteredPackagesViewProps> = ({
                       <div className="flex items-center gap-1.5">
                         <strong className="text-slate-800">{booking.contactName}</strong>
                         {matchedProfile && (
-                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                            matchedProfile.relationship === 'SELF'
+                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${matchedProfile.relationship === 'SELF'
                               ? 'bg-blue-100 text-blue-700'
                               : 'bg-amber-100 text-amber-800'
-                          }`}>
+                            }`}>
                             {matchedProfile.relationshipLabel || (matchedProfile.relationship === 'SELF' ? 'Bản thân' : 'Người thân')}
                           </span>
                         )}
                       </div>
                     </div>
+
+                    {/* Hiển thị riêng Bác sĩ đã chọn nếu có */}
+                    {booking.doctorName && (
+                      <div className="p-2.5 bg-blue-50/80 border border-blue-200 rounded-xl space-y-0.5 text-[11px]">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-blue-700 flex items-center gap-1">
+                          <Stethoscope className="w-3 h-3 text-blue-600 shrink-0" />
+                          <span>Bác sĩ khám đã chọn:</span>
+                        </div>
+                        <div className="font-bold text-slate-900 truncate">{booking.doctorName}</div>
+                        {booking.doctorSpecialty && (
+                          <div className="text-[10px] text-blue-700 font-medium truncate">
+                            Chuyên khoa: {booking.doctorSpecialty}
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                     {booking.targetType === 'CORPORATE' && (booking.maleEmployees !== undefined || booking.femaleEmployees !== undefined) && (
                       <div className="flex items-center justify-between text-[11px] bg-slate-50 p-2 rounded-xl border border-slate-100">
@@ -661,11 +688,10 @@ export const RegisteredPackagesView: React.FC<RegisteredPackagesViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onSelectBooking(booking)}
-                      className={`py-2.5 px-4 font-bold rounded-xl text-xs transition-all flex items-center gap-1.5 cursor-pointer ${
-                        isCompleted
+                      className={`py-2.5 px-4 font-bold rounded-xl text-xs transition-all flex items-center gap-1.5 cursor-pointer ${isCompleted
                           ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
                           : 'bg-blue-600 hover:bg-blue-700 text-white group-hover:shadow-md group-hover:shadow-blue-500/20'
-                      }`}
+                        }`}
                     >
                       <Navigation className="w-3.5 h-3.5" />
                       <span>Xem Lộ Trình Khám Này</span>

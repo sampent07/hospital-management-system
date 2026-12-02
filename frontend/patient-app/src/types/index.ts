@@ -37,15 +37,23 @@ export interface PackageAdvisorResult {
   warning_disclaimer: string;
 }
 
+export type AccountType = 'INDIVIDUAL' | 'CORPORATE';
+
 export interface PatientUser {
   id: string;
   username: string;
+  accountType?: AccountType;
   fullName: string;
   patientCode: string;
   visitId: string;
   queueNumber: string;
   gender: string;
   age: number;
+  phone?: string;
+  companyId?: string;
+  companyName?: string;
+  taxCode?: string;
+  email?: string;
 }
 
 export interface PatientProfile {
@@ -80,6 +88,16 @@ export interface MedicalImagingItem {
   techniqueDetails?: string; // Thông số kỹ thuật chụp
 }
 
+export type DoctorSpecialtyCode =
+  | 'GASTRO'
+  | 'CARDIO'
+  | 'IMAGING'
+  | 'ENDOCRINE'
+  | 'EYE'
+  | 'DENTAL'
+  | 'GENERAL'
+  | 'OCCUPATIONAL';
+
 export interface PackageDetail {
   id: string;
   code: string;
@@ -90,6 +108,7 @@ export interface PackageDetail {
   discountNote?: string;
   targetAudienceText: string;
   description: string;
+  specialtyCodes?: DoctorSpecialtyCode[];
   clinicalServices: string[];
   imagingServices: string[];
   laboratoryServices: string[];
@@ -139,6 +158,7 @@ export interface BookingAppointment {
   patientGender?: string;
   insuranceCardNumber?: string;
   medicalHistory?: string;
+  companyId?: string;
   companyName?: string;
   estimatedEmployees?: string;
   maleEmployees?: number;
@@ -148,10 +168,26 @@ export interface BookingAppointment {
   notes?: string;
   bookingCode: string;
   status?: 'CONFIRMED' | 'COMPLETED' | 'CANCELLED';
+  adminConfirmationStatus?: 'CONFIRMED' | 'UNCONFIRMED';
+  pendingHeadcountRequest?: {
+    maleEmployees: number;
+    femaleEmployees: number;
+    totalEmployees: number;
+    reasonNote?: string;
+    requestedAt: string;
+    requestedBy: string;
+  };
   paymentStatus?: 'PAID_QR' | 'PAY_AT_COUNTER' | 'PENDING';
   paymentMethod?: 'VIETQR' | 'COUNTER';
   paidAt?: string;
+  createdAt?: string;
   resultRecordCode?: string;
+  doctorId?: string;
+  doctorName?: string;
+  doctorTitle?: string;
+  doctorSpecialty?: string;
+  doctorSpecialtyCode?: DoctorSpecialtyCode;
+  doctorRoom?: string;
 }
 
 export interface PatientNotificationItem {
@@ -160,7 +196,19 @@ export interface PatientNotificationItem {
   message: string;
   time: string;
   type: 'URGENT' | 'APPOINTMENT' | 'RESULT' | 'ROUTE' | 'SYSTEM';
-  targetTab: 'profile' | 'packages' | 'advisor' | 'results' | 'appointments' | 'queues' | 'doctors';
+  targetTab:
+    | 'profile'
+    | 'packages'
+    | 'advisor'
+    | 'results'
+    | 'appointments'
+    | 'doctors'
+    | 'company'
+    | 'corp-profile'
+    | 'corp-batches'
+    | 'corp-history'
+    | 'corp-advisor'
+    | 'corp-admin';
   isRead: boolean;
   actionLabel?: string;
 }
@@ -174,7 +222,7 @@ export interface DoctorItem {
   age: number;
   gender: 'Nam' | 'Nữ';
   specialty: string;
-  specialtyCode: 'GASTRO' | 'CARDIO' | 'IMAGING' | 'ENDOCRINE' | 'GENERAL' | 'OCCUPATIONAL';
+  specialtyCode: DoctorSpecialtyCode;
   roomNumber: string;
   facilityName: string;
   facilityId: 'CS1' | 'CS2';
@@ -242,4 +290,70 @@ export interface DoctorFollowUpAppointment {
   status: 'UPCOMING' | 'COMPLETED' | 'CANCELLED';
   isDoctorAssignedOnly: boolean; // Chỉ bác sĩ đặt, bệnh nhân không tự đặt được
   notes?: string;
+}
+
+export interface PartnerCompany {
+  id: string;
+  code: string;
+  name: string;
+  taxCode: string;
+  industry: string;
+  address: string;
+  contactPerson: string;
+  contactPhone: string;
+  contactEmail: string;
+  employeeCount: number;
+  contractStatus: 'ACTIVE' | 'PARTNER';
+  description: string;
+}
+
+export type CompanyMembershipStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+export interface CompanyMembershipRecord {
+  id: string;
+  companyId: string;
+  companyName: string;
+  userId: string;
+  username: string;
+  patientCode: string;
+  fullName: string;
+  phone: string;
+  gender: string;
+  age: number;
+  department?: string;
+  position?: string;
+  status: CompanyMembershipStatus;
+  requestedAt: string;
+  approvedAt?: string;
+}
+
+export interface CorporateExamParticipant {
+  id: string;
+  bookingCode: string;
+  userId: string;
+  patientCode: string;
+  fullName: string;
+  phone: string;
+  gender: string;
+  age: number;
+  department?: string;
+  examStatus: 'NOT_EXAMINED' | 'EXAMINED';
+  completedAt?: string;
+  resultSummary?: string;
+}
+
+export interface CompanyProfileUpdateRequest {
+  id: string;
+  companyId: string;
+  companyName: string;
+  taxCode: string;
+  industry: string;
+  contactPerson: string;
+  contactPhone: string;
+  contactEmail: string;
+  address: string;
+  reasonNote?: string;
+  status: 'PENDING_ADMIN' | 'APPROVED' | 'REJECTED';
+  submittedAt: string;
+  submittedBy: string;
 }

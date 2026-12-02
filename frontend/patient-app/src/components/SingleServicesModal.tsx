@@ -4,15 +4,21 @@ import {
   ListChecks,
   CalendarCheck,
   ChevronRight,
-  Layers
+  Layers,
+  Stethoscope
 } from 'lucide-react';
-import { SingleServiceItem, ServiceCategoryGroup } from '../types';
+import { SingleServiceItem, ServiceCategoryGroup, DoctorItem } from '../types';
 import { PatientBasicInfo } from './PackageConsultationModal';
+import {
+  filterCategoriesByDoctor,
+  filterSingleServicesByDoctor
+} from '../utils/specialtyMapping';
 
 interface SingleServicesModalProps {
   isOpen: boolean;
   onClose: () => void;
   patientInfo: PatientBasicInfo;
+  selectedDoctor?: DoctorItem | null;
   selectedServiceIds: string[];
   onToggleService: (serviceId: string) => void;
   onApplyCombo?: (serviceIds: string[]) => void;
@@ -26,6 +32,7 @@ interface SingleServicesModalProps {
 export const SingleServicesModal: React.FC<SingleServicesModalProps> = ({
   isOpen,
   onClose,
+  selectedDoctor,
   selectedServiceIds,
   onToggleService,
   onClearAll,
@@ -35,14 +42,25 @@ export const SingleServicesModal: React.FC<SingleServicesModalProps> = ({
 }) => {
   const [activeCategoryFilter, setActiveCategoryFilter] = useState<string>('ALL');
 
+  // Khi mở modal hoặc đổi bác sĩ thì reset bộ lọc chuyên khoa về ALL (trong phạm vi của bác sĩ)
+  React.useEffect(() => {
+    if (isOpen) {
+      setActiveCategoryFilter('ALL');
+    }
+  }, [isOpen, selectedDoctor]);
+
   if (!isOpen) return null;
+
+  // Lọc nghiêm ngặt danh sách dịch vụ và chuyên khoa theo bác sĩ đã chọn
+  const allowedServices = filterSingleServicesByDoctor(servicesList, selectedDoctor);
+  const allowedCategories = filterCategoriesByDoctor(categories, servicesList, selectedDoctor);
 
   const displayCategories =
     activeCategoryFilter === 'ALL'
-      ? categories
-      : categories.filter((c) => c.id === activeCategoryFilter);
+      ? allowedCategories
+      : allowedCategories.filter((c) => c.id === activeCategoryFilter);
 
-  const selectedServices = servicesList.filter((s) => selectedServiceIds.includes(s.id));
+  const selectedServices = allowedServices.filter((s) => selectedServiceIds.includes(s.id));
   const singleTotalPrice = selectedServices.reduce((sum, s) => sum + s.price, 0);
 
   return (
@@ -79,6 +97,25 @@ export const SingleServicesModal: React.FC<SingleServicesModalProps> = ({
 
         {/* Thân Cửa Sổ: Cuộn nội dung */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5">
+          {/* Banner lọc chuyên khoa khi đã chọn Bác sĩ */}
+          {selectedDoctor && (
+            <div className="p-3 bg-blue-50 border border-blue-200 rounded-2xl flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 text-blue-950">
+                <div className="p-1.5 bg-blue-600 text-white rounded-lg shrink-0">
+                  <Stethoscope className="w-3.5 h-3.5" />
+                </div>
+                <div>
+                  <span className="font-bold">Bác sĩ đã chọn: {selectedDoctor.fullName}</span>
+                  <span className="text-blue-700 block sm:inline sm:ml-1.5 font-medium">
+                    • Chuyên khoa: {selectedDoctor.specialty}
+                  </span>
+                </div>
+              </div>
+              <span className="text-[11px] font-bold text-blue-800 bg-white px-2.5 py-1 rounded-xl border border-blue-200">
+                Chỉ hiển thị dịch vụ đúng chuyên ngành của bác sĩ
+              </span>
+            </div>
+          )}
           
           {/* CÁC MỤC CHUYÊN KHOA LỚN (RĂNG, DẠ DÀY, XƯƠNG...) - THU NHỎ GỌN GÀNG */}
           <div className="space-y-1.5">
@@ -89,9 +126,9 @@ export const SingleServicesModal: React.FC<SingleServicesModalProps> = ({
               </label>
               <div className="flex items-center gap-2">
                 <span className="text-[11px] text-blue-600 font-bold">
-                  Đã chọn {selectedServiceIds.length} dịch vụ
+                  Đã chọn {selectedServices.length} dịch vụ
                 </span>
-                {selectedServiceIds.length > 0 && (
+                {selectedServices.length > 0 && (
                   <button
                     type="button"
                     onClick={onClearAll}
@@ -119,16 +156,16 @@ export const SingleServicesModal: React.FC<SingleServicesModalProps> = ({
                   <span className="text-sm">🌟</span>
                   <div className="min-w-0">
                     <div className="text-xs font-bold text-slate-900 truncate">Tất Cả</div>
-                    <div className="text-[10px] text-slate-400">{servicesList.length} DV</div>
+                    <div className="text-[10px] text-slate-400">{allowedServices.length} DV</div>
                   </div>
                 </div>
               </button>
 
-              {/* Từng chuyên khoa: Răng, Dạ dày, Xương... */}
-              {categories.map((cat) => {
+              {/* Từng chuyên khoa: chỉ hiện những mục hợp lệ theo bác sĩ */}
+              {allowedCategories.map((cat) => {
                 const isCatActive = activeCategoryFilter === cat.id;
-                const countInCat = servicesList.filter((s) => s.categoryId === cat.id).length;
-                const countSelectedInCat = servicesList.filter(
+                const countInCat = allowedServices.filter((s) => s.categoryId === cat.id).length;
+                const countSelectedInCat = allowedServices.filter(
                   (s) => s.categoryId === cat.id && selectedServiceIds.includes(s.id)
                 ).length;
 
@@ -164,7 +201,7 @@ export const SingleServicesModal: React.FC<SingleServicesModalProps> = ({
           {/* DANH SÁCH DỊCH VỤ - CÁC Ô ĐƯỢC THU NHỎ GỌN GÀNG */}
           <div className="space-y-2.5">
             {displayCategories.map((cat) => {
-              const servicesInCat = servicesList.filter((s) => s.categoryId === cat.id);
+              const servicesInCat = allowedServices.filter((s) => s.categoryId === cat.id);
               if (servicesInCat.length === 0) return null;
 
               const countSelected = servicesInCat.filter((s) => selectedServiceIds.includes(s.id)).length;
@@ -263,7 +300,7 @@ export const SingleServicesModal: React.FC<SingleServicesModalProps> = ({
         <div className="p-3.5 px-5 border-t border-slate-200 bg-slate-50 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="text-xs">
             <span className="text-slate-500">Đã chọn: </span>
-            <strong className="text-slate-900 font-bold">{selectedServiceIds.length} dịch vụ</strong>
+            <strong className="text-slate-900 font-bold">{selectedServices.length} dịch vụ</strong>
             <span className="mx-2 text-slate-300">|</span>
             <span className="text-slate-500">Tổng chi phí: </span>
             <strong className="text-blue-700 text-sm font-black">
@@ -273,7 +310,7 @@ export const SingleServicesModal: React.FC<SingleServicesModalProps> = ({
 
           <button
             type="button"
-            disabled={selectedServiceIds.length === 0}
+            disabled={selectedServices.length === 0}
             onClick={() => {
               onProceedToBooking();
               onClose();

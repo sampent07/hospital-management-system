@@ -12,8 +12,7 @@ import {
   Building2,
   FileText,
   ShieldCheck,
-  Info,
-  Plus
+  Info
 } from 'lucide-react';
 import { DoctorFollowUpAppointment } from '../types';
 
@@ -79,7 +78,6 @@ export interface FollowUpAppointmentsViewProps {
 export const FollowUpAppointmentsView: React.FC<FollowUpAppointmentsViewProps> = ({
   appointments = defaultFollowUpAppointments,
   onCompleteAppointment,
-  onAddAppointment,
   onReopenAppointment
 }) => {
   const upcomingAppointments = appointments.filter((a) => a.status === 'UPCOMING');
@@ -114,22 +112,6 @@ export const FollowUpAppointmentsView: React.FC<FollowUpAppointmentsViewProps> =
           <p className="text-xs md:text-sm text-slate-500 mt-1">
             Danh sách các lịch hẹn tái khám được Bác sĩ điều trị thiết lập theo phác đồ theo dõi bệnh
           </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-bold px-3 py-1.5 bg-blue-600 text-white rounded-xl shadow-sm">
-            {upcomingAppointments.length} Lịch Hẹn Sắp Tới
-          </span>
-          {onAddAppointment && (
-            <button
-              onClick={onAddAppointment}
-              className="px-3.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95"
-              title="Mô phỏng Bác sĩ kê thêm 1 lịch tái khám mới (tăng số lịch hẹn)"
-            >
-              <Plus className="w-3.5 h-3.5 text-indigo-600" />
-              <span>+ Kê Thêm Lịch Hẹn</span>
-            </button>
-          )}
         </div>
       </div>
 
@@ -312,17 +294,6 @@ export const FollowUpAppointmentsView: React.FC<FollowUpAppointmentsViewProps> =
           <p className="text-xs text-slate-500 max-w-md mx-auto">
             Bạn đã hoàn tất tất cả các lịch hẹn tái khám hoặc chưa có chỉ định mới từ bác sĩ.
           </p>
-          {onAddAppointment && (
-            <div className="pt-2">
-              <button
-                onClick={onAddAppointment}
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                <span>+ Bác Sĩ Kê Thêm Lịch Tái Khám Mới</span>
-              </button>
-            </div>
-          )}
         </div>
       )}
 
