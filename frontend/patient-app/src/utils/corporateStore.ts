@@ -526,6 +526,18 @@ export function getCorporateBookings(companyId?: string): BookingAppointment[] {
     list = defaultCorporateBookings;
   }
 
+  // Đồng bộ tổng nhân viên khi đợt chưa xác nhận đã gửi yêu cầu điều chỉnh
+  list = list.map((b) =>
+    b.pendingHeadcountRequest && b.adminConfirmationStatus !== 'CONFIRMED'
+      ? {
+          ...b,
+          maleEmployees: b.pendingHeadcountRequest.maleEmployees,
+          femaleEmployees: b.pendingHeadcountRequest.femaleEmployees,
+          totalEmployees: b.pendingHeadcountRequest.totalEmployees
+        }
+      : b
+  );
+
   if (!companyId) return list;
   return list.filter((b) => b.companyId === companyId || (!b.companyId && companyId === 'comp-smartopd'));
 }
@@ -596,6 +608,10 @@ export function requestCorporateBatchHeadcountUpdate(
     b.bookingCode === bookingCode
       ? {
           ...b,
+          maleEmployees: payload.maleEmployees,
+          femaleEmployees: payload.femaleEmployees,
+          totalEmployees,
+          estimatedEmployees: `${totalEmployees} nhân sự (Nam: ${payload.maleEmployees} • Nữ: ${payload.femaleEmployees})`,
           adminConfirmationStatus: 'UNCONFIRMED' as const,
           pendingHeadcountRequest: {
             maleEmployees: payload.maleEmployees,

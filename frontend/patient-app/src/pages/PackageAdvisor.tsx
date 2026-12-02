@@ -1093,9 +1093,17 @@ export const PackageAdvisor: React.FC<PackageAdvisorProps> = ({
   const [contactEmail, setContactEmail] = useState<string>(
     () => (currentUser?.accountType === 'CORPORATE' ? currentUser.email || 'hr@smartopd.vn' : 'hr@smartopd.vn')
   );
-  const [maleEmployees, setMaleEmployees] = useState<number>(60);
-  const [femaleEmployees, setFemaleEmployees] = useState<number>(40);
-  const totalEmployees = (Number(maleEmployees) || 0) + (Number(femaleEmployees) || 0);
+  const [maleEmployeesInput, setMaleEmployeesInput] = useState<string>('60');
+  const [femaleEmployeesInput, setFemaleEmployeesInput] = useState<string>('40');
+  const maleEmployees = parseInt(maleEmployeesInput || '0', 10) || 0;
+  const femaleEmployees = parseInt(femaleEmployeesInput || '0', 10) || 0;
+  const totalEmployees = maleEmployees + femaleEmployees;
+
+  const sanitizeEmployeeCountInput = (raw: string): string => {
+    const digitsOnly = raw.replace(/\D/g, '');
+    if (digitsOnly === '') return '';
+    return digitsOnly.replace(/^0+(?=\d)/, '');
+  };
 
   const [workEnvironment, setWorkEnvironment] = useState<string>('OFFICE');
   const [corporatePackageNeed, setCorporatePackageNeed] = useState<string>('TT32_STANDARD');
@@ -1217,6 +1225,10 @@ export const PackageAdvisor: React.FC<PackageAdvisorProps> = ({
     setConfirmedBooking(null);
 
     if (targetType === 'CORPORATE') {
+      if (maleEmployeesInput.trim() === '' || femaleEmployeesInput.trim() === '' || totalEmployees <= 0) {
+        alert('Vui lòng nhập đầy đủ số lượng nhân viên Nam và Nữ (tổng lớn hơn 0, không được để trống)!');
+        return;
+      }
       setExamMode('PACKAGE');
       setIsPackageConsultationModalOpen(true);
     } else {
@@ -1881,10 +1893,10 @@ export const PackageAdvisor: React.FC<PackageAdvisorProps> = ({
                         Số Lượng Nam <span className="text-rose-500">*</span>:
                       </label>
                       <input
-                        type="number"
-                        min={0}
-                        value={maleEmployees}
-                        onChange={(e) => setMaleEmployees(Math.max(0, parseInt(e.target.value) || 0))}
+                        type="text"
+                        inputMode="numeric"
+                        value={maleEmployeesInput}
+                        onChange={(e) => setMaleEmployeesInput(sanitizeEmployeeCountInput(e.target.value))}
                         placeholder="Ví dụ: 60"
                         className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-2xl text-xs font-bold text-slate-900 outline-none focus:border-blue-500 focus:bg-white"
                         required
@@ -1896,10 +1908,10 @@ export const PackageAdvisor: React.FC<PackageAdvisorProps> = ({
                         Số Lượng Nữ <span className="text-rose-500">*</span>:
                       </label>
                       <input
-                        type="number"
-                        min={0}
-                        value={femaleEmployees}
-                        onChange={(e) => setFemaleEmployees(Math.max(0, parseInt(e.target.value) || 0))}
+                        type="text"
+                        inputMode="numeric"
+                        value={femaleEmployeesInput}
+                        onChange={(e) => setFemaleEmployeesInput(sanitizeEmployeeCountInput(e.target.value))}
                         placeholder="Ví dụ: 40"
                         className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-2xl text-xs font-bold text-slate-900 outline-none focus:border-blue-500 focus:bg-white"
                         required

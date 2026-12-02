@@ -72,6 +72,13 @@ function getRegisteredLimit(booking: BookingAppointment): number {
   return male + female > 0 ? male + female : 100;
 }
 
+/** Chuẩn hóa ô nhập số nguyên: loại bỏ ký tự không phải số và số 0 đứng đầu (không cho 0020), giữ rỗng nếu xóa hết */
+function sanitizeIntegerInput(raw: string): string {
+  const digitsOnly = raw.replace(/\D/g, '');
+  if (digitsOnly === '') return '';
+  return digitsOnly.replace(/^0+(?=\d)/, '');
+}
+
 export const CorporateBatchesView: React.FC<CorporateBatchesViewProps> = ({
   currentUser,
   bookings,
@@ -106,15 +113,15 @@ export const CorporateBatchesView: React.FC<CorporateBatchesViewProps> = ({
 
   // Form nhập nhân viên trực tiếp (Tên, Tuổi, SĐT, Giới tính)
   const [empName, setEmpName] = useState<string>('');
-  const [empAge, setEmpAge] = useState<number>(28);
+  const [empAgeInput, setEmpAgeInput] = useState<string>('28');
   const [empPhone, setEmpPhone] = useState<string>('');
   const [empGender, setEmpGender] = useState<'Nam' | 'Nữ'>('Nam');
   const [empDept, setEmpDept] = useState<string>('');
 
   // Modal Chỉnh sửa số lượng thành viên đã đăng ký (gửi yêu cầu tới Admin)
   const [editingHeadcountBatch, setEditingHeadcountBatch] = useState<BookingAppointment | null>(null);
-  const [editMaleCount, setEditMaleCount] = useState<number>(0);
-  const [editFemaleCount, setEditFemaleCount] = useState<number>(0);
+  const [editMaleInput, setEditMaleInput] = useState<string>('0');
+  const [editFemaleInput, setEditFemaleInput] = useState<string>('0');
   const [editReasonNote, setEditReasonNote] = useState<string>('');
   const [editHeadcountError, setEditHeadcountError] = useState<string | null>(null);
 
@@ -124,11 +131,11 @@ export const CorporateBatchesView: React.FC<CorporateBatchesViewProps> = ({
     const baseFemale = batch.pendingHeadcountRequest?.femaleEmployees ?? batch.femaleEmployees ?? 0;
     if (baseMale + baseFemale === 0) {
       const total = getRegisteredLimit(batch);
-      setEditMaleCount(Math.ceil(total / 2));
-      setEditFemaleCount(Math.floor(total / 2));
+      setEditMaleInput(String(Math.ceil(total / 2)));
+      setEditFemaleInput(String(Math.floor(total / 2)));
     } else {
-      setEditMaleCount(baseMale);
-      setEditFemaleCount(baseFemale);
+      setEditMaleInput(String(baseMale));
+      setEditFemaleInput(String(baseFemale));
     }
     setEditReasonNote(batch.pendingHeadcountRequest?.reasonNote || '');
     setEditHeadcountError(null);
@@ -145,26 +152,33 @@ export const CorporateBatchesView: React.FC<CorporateBatchesViewProps> = ({
       return;
     }
 
-    const totalNew = editMaleCount + editFemaleCount;
+    if (editMaleInput.trim() === '' || editFemaleInput.trim() === '') {
+      setEditHeadcountError('Không được để trống số lượng nhân viên Nam hoặc Nữ!');
+      return;
+    }
+
+    const maleCount = parseInt(editMaleInput, 10);
+    const femaleCount = parseInt(editFemaleInput, 10);
+    const totalNew = maleCount + femaleCount;
     const currentAdded = participants.filter(
       (p) => p.bookingCode === editingHeadcountBatch.bookingCode
     ).length;
 
-    if (editMaleCount < 0 || editFemaleCount < 0 || totalNew <= 0) {
-      setEditHeadcountError('Tổng số lượng thành viên đăng ký phải lớn hơn 0.');
+    if (Number.isNaN(maleCount) || Number.isNaN(femaleCount) || maleCount < 0 || femaleCount < 0 || totalNew <= 0) {
+      setEditHeadcountError('Tổng số lượng thành viên phải lớn hơn 0.');
       return;
     }
 
     if (totalNew < currentAdded) {
       setEditHeadcountError(
-        `Số lượng đăng ký mới (${totalNew}) không được nhỏ hơn số nhân viên đã add vào đợt (${currentAdded} người)!`
+        `Tổng nhân viên mới (${totalNew}) không được nhỏ hơn số nhân viên đã add vào đợt (${currentAdded} người)!`
       );
       return;
     }
 
     onUpdateBatchHeadcount(editingHeadcountBatch.bookingCode, {
-      maleEmployees: editMaleCount,
-      femaleEmployees: editFemaleCount,
+      maleEmployees: maleCount,
+      femaleEmployees: femaleCount,
       reasonNote: editReasonNote
     });
     setEditingHeadcountBatch(null);
@@ -223,7 +237,7 @@ export const CorporateBatchesView: React.FC<CorporateBatchesViewProps> = ({
     setAddError(null);
     setSelectedMemberIdsToAdd([]);
     setEmpName('');
-    setEmpAge(28);
+    setEmpAgeInput('28');
     setEmpPhone('');
     setEmpGender('Nam');
     setEmpDept('');
@@ -279,7 +293,12 @@ export const CorporateBatchesView: React.FC<CorporateBatchesViewProps> = ({
       setAddError('Vui lòng nhập Họ và Tên nhân viên!');
       return;
     }
-    if (!empAge || empAge <= 0 || empAge > 110) {
+    if (empAgeInput.trim() === '') {
+      setAddError('Không được để trống Độ Tuổi nhân viên!');
+      return;
+    }
+    const parsedAge = parseInt(empAgeInput, 10);
+    if (Number.isNaN(parsedAge) || parsedAge <= 0 || parsedAge > 110) {
       setAddError('Vui lòng nhập Tuổi hợp lệ (1 - 110)!');
       return;
     }
@@ -292,7 +311,7 @@ export const CorporateBatchesView: React.FC<CorporateBatchesViewProps> = ({
       selectedBooking.bookingCode,
       {
         fullName: empName,
-        age: empAge,
+        age: parsedAge,
         phone: empPhone,
         gender: empGender,
         department: empDept
@@ -307,11 +326,12 @@ export const CorporateBatchesView: React.FC<CorporateBatchesViewProps> = ({
 
     setParticipants(res.participants);
     setEmpName('');
+    setEmpAgeInput('28');
     setEmpPhone('');
     setEmpDept('');
     setIsAddModalOpen(false);
     onNotify?.(
-      `Đã thêm nhân viên "${empName.trim()}" (${empGender}, ${empAge} tuổi) vào đợt khám #${selectedBooking.bookingCode}.`,
+      `Đã thêm nhân viên "${empName.trim()}" (${empGender}, ${parsedAge} tuổi) vào đợt khám #${selectedBooking.bookingCode}.`,
       'Thêm Nhân Viên Thành Công'
     );
   };
@@ -521,10 +541,10 @@ export const CorporateBatchesView: React.FC<CorporateBatchesViewProps> = ({
                       )}
                     </div>
 
-                    {/* Dàn ngang bên phải: Số lượng đăng ký, đã add và nút Chi tiết */}
+                    {/* Dàn ngang bên phải: Tổng nhân viên, đã add và nút Chi tiết */}
                     <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 shrink-0 pt-3 lg:pt-0 border-t lg:border-t-0 border-slate-100">
-                      <div className="px-3.5 py-2 rounded-2xl bg-slate-50 border border-slate-200 text-center min-w-[96px]">
-                        <div className="text-[10px] font-semibold text-slate-500">Đã Đăng Ký</div>
+                      <div className="px-3.5 py-2 rounded-2xl bg-slate-50 border border-slate-200 text-center min-w-[104px]">
+                        <div className="text-[10px] font-semibold text-slate-500">Tổng Nhân Viên</div>
                         <div className="text-base font-black text-slate-900">{limit} NV</div>
                       </div>
 
@@ -648,7 +668,7 @@ export const CorporateBatchesView: React.FC<CorporateBatchesViewProps> = ({
               <div className="p-4 bg-indigo-50/70 rounded-2xl border border-indigo-200 flex items-center justify-between">
                 <div>
                   <div className="text-xs text-indigo-700 font-bold">
-                    Số Lượng Thành Viên Đăng Ký (Lúc Đăng Ký)
+                    Tổng Nhân Viên
                   </div>
                   {(selectedBooking.maleEmployees !== undefined ||
                     selectedBooking.femaleEmployees !== undefined) && (
@@ -862,11 +882,11 @@ export const CorporateBatchesView: React.FC<CorporateBatchesViewProps> = ({
                       Độ Tuổi <span className="text-rose-500">*</span>:
                     </label>
                     <input
-                      type="number"
-                      min={18}
-                      max={100}
-                      value={empAge}
-                      onChange={(e) => setEmpAge(parseInt(e.target.value) || 0)}
+                      type="text"
+                      inputMode="numeric"
+                      value={empAgeInput}
+                      onChange={(e) => setEmpAgeInput(sanitizeIntegerInput(e.target.value))}
+                      placeholder="Ví dụ: 28"
                       className="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl font-bold text-slate-900 outline-none focus:border-indigo-500 focus:bg-white"
                       required
                     />
@@ -1075,7 +1095,7 @@ export const CorporateBatchesView: React.FC<CorporateBatchesViewProps> = ({
 
             <form onSubmit={handleSubmitEditHeadcount} className="p-5 space-y-4 text-xs">
               <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 flex items-center justify-between">
-                <span className="text-slate-600 font-semibold">Số lượng đã đăng ký hiện tại:</span>
+                <span className="text-slate-600 font-semibold">Tổng nhân viên hiện tại:</span>
                 <strong className="text-sm text-slate-900">
                   {getRegisteredLimit(editingHeadcountBatch)} NV
                 </strong>
@@ -1094,11 +1114,11 @@ export const CorporateBatchesView: React.FC<CorporateBatchesViewProps> = ({
                     Số nhân viên Nam <span className="text-rose-500">*</span>:
                   </label>
                   <input
-                    type="number"
-                    min={0}
-                    max={5000}
-                    value={editMaleCount}
-                    onChange={(e) => setEditMaleCount(Math.max(0, parseInt(e.target.value) || 0))}
+                    type="text"
+                    inputMode="numeric"
+                    value={editMaleInput}
+                    onChange={(e) => setEditMaleInput(sanitizeIntegerInput(e.target.value))}
+                    placeholder="Ví dụ: 20"
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl font-bold text-slate-900 outline-none focus:border-indigo-500 focus:bg-white"
                     required
                   />
@@ -1108,11 +1128,11 @@ export const CorporateBatchesView: React.FC<CorporateBatchesViewProps> = ({
                     Số nhân viên Nữ <span className="text-rose-500">*</span>:
                   </label>
                   <input
-                    type="number"
-                    min={0}
-                    max={5000}
-                    value={editFemaleCount}
-                    onChange={(e) => setEditFemaleCount(Math.max(0, parseInt(e.target.value) || 0))}
+                    type="text"
+                    inputMode="numeric"
+                    value={editFemaleInput}
+                    onChange={(e) => setEditFemaleInput(sanitizeIntegerInput(e.target.value))}
+                    placeholder="Ví dụ: 20"
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl font-bold text-slate-900 outline-none focus:border-indigo-500 focus:bg-white"
                     required
                   />
@@ -1120,9 +1140,9 @@ export const CorporateBatchesView: React.FC<CorporateBatchesViewProps> = ({
               </div>
 
               <div className="p-3 bg-indigo-50/80 border border-indigo-200 rounded-2xl flex items-center justify-between">
-                <span className="text-indigo-800 font-bold">Tổng thành viên đăng ký mới:</span>
+                <span className="text-indigo-800 font-bold">Tổng nhân viên mới:</span>
                 <span className="text-base font-black text-indigo-900">
-                  {editMaleCount + editFemaleCount} người
+                  {(parseInt(editMaleInput || '0', 10) || 0) + (parseInt(editFemaleInput || '0', 10) || 0)} người
                 </span>
               </div>
 
