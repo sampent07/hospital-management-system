@@ -1,8 +1,10 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Bell,
+  Check,
   Clock,
   CalendarDays,
+  CheckCircle2,
   FileSpreadsheet,
   ChevronRight,
 } from 'lucide-react';
@@ -10,6 +12,7 @@ import type {
   CompanyExamBatchItem,
   CompanyMemberItem,
   HealthSummaryItem,
+  NotificationItem,
 } from '../types/api';
 import type { PatientPage } from '../types/navigation';
 
@@ -17,15 +20,24 @@ interface EnterpriseNotificationsPageProps {
   batches: CompanyExamBatchItem[];
   members: CompanyMemberItem[];
   summaries: HealthSummaryItem[];
+  notifications: NotificationItem[];
+  notificationsError: string | null;
   onNavigate: (page: PatientPage) => void;
+  onMarkRead: (notificationId: string) => void;
+  onMarkAllRead: () => void;
 }
 
 export function EnterpriseNotificationsPage({
   batches,
   members,
   summaries,
+  notifications,
+  notificationsError,
   onNavigate,
+  onMarkRead,
+  onMarkAllRead,
 }: EnterpriseNotificationsPageProps) {
+  const [markingAllRead, setMarkingAllRead] = useState(false);
   const pendingMembers = useMemo(
     () => members.filter((m) => m.company_join_status === 'CHO_DUYET'),
     [members],
@@ -35,15 +47,47 @@ export function EnterpriseNotificationsPage({
     () => batches.filter((b) => b.status === 'IN_PROGRESS' || b.status === 'CONFIRMED'),
     [batches],
   );
+  const batchNotifications = useMemo(
+    () => notifications.filter((notification) => notification.notification_type.startsWith('COMPANY_BATCH_')),
+    [notifications],
+  );
+  const unreadCount = notifications.filter((notification) => !notification.is_read).length;
+
+  async function handleMarkAllRead() {
+    setMarkingAllRead(true);
+    try {
+      await onMarkAllRead();
+    } finally {
+      setMarkingAllRead(false);
+    }
+  }
 
   return (
     <section className="space-y-4">
-      <div>
-        <h2 className="text-base font-black text-slate-900">Thông báo doanh nghiệp</h2>
-        <p className="text-[11px] text-slate-500">
-          Cập nhật yêu cầu gia nhập, đợt khám và kết luận sức khỏe (D09)
-        </p>
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h2 className="text-base font-black text-slate-900">Thông báo doanh nghiệp</h2>
+          <p className="text-[11px] text-slate-500">
+            Cập nhật yêu cầu gia nhập, đợt khám và kết luận sức khỏe (D09)
+          </p>
+        </div>
+        {unreadCount > 0 && (
+          <button
+            type="button"
+            onClick={() => void handleMarkAllRead()}
+            disabled={markingAllRead}
+            className="shrink-0 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-[10px] font-bold text-blue-700 hover:bg-blue-100 disabled:opacity-50"
+          >
+            {markingAllRead ? 'Đang cập nhật...' : 'Đánh dấu tất cả đã đọc'}
+          </button>
+        )}
       </div>
+
+      {notificationsError && (
+        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+          Không tải được thông báo: {notificationsError}
+        </div>
+      )}
 
       <div className="space-y-3">
         {/* Thông báo 1: Yêu cầu tham gia mới cần duyệt (D03) */}
@@ -72,6 +116,54 @@ export function EnterpriseNotificationsPage({
             </p>
           </div>
         )}
+
+        {batchNotifications.map((notification) => {
+          const isApproved = notification.notification_type === 'COMPANY_BATCH_APPROVED';
+          return (
+            <article
+              key={notification.id}
+              className={`rounded-2xl border p-4 ${
+                isApproved ? 'border-emerald-200 bg-emerald-50/70' : 'border-blue-200 bg-white'
+              }`}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <div className={`flex h-8 w-8 items-center justify-center rounded-xl ${
+                    isApproved ? 'bg-emerald-600 text-white' : 'bg-blue-100 text-blue-700'
+                  }`}>
+                    {isApproved ? <CheckCircle2 size={16} /> : <CalendarDays size={16} />}
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-bold text-slate-900">
+                      {isApproved ? 'Đợt khám đã được bệnh viện duyệt' : 'Cập nhật đợt khám'}
+                    </h4>
+                    <span className="text-[10px] text-slate-500">
+                      {new Date(notification.created_at).toLocaleString('vi-VN')}
+                    </span>
+                  </div>
+                </div>
+                {!notification.is_read && (
+                  <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-800">
+                    Mới
+                  </span>
+                )}
+              </div>
+              <p className="mt-2 text-[11px] leading-relaxed text-slate-700">{notification.content}</p>
+              {!notification.is_read && (
+                <div className="mt-3 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => onMarkRead(notification.id)}
+                    className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-700 hover:text-blue-900 hover:underline"
+                  >
+                    <Check size={13} />
+                    Đánh dấu đã đọc
+                  </button>
+                </div>
+              )}
+            </article>
+          );
+        })}
 
         {/* Thông báo 2: Đợt khám đang diễn ra / sắp tới (D06, D07) */}
         {ongoingBatches.map((b) => (
@@ -132,7 +224,7 @@ export function EnterpriseNotificationsPage({
           </div>
         )}
 
-        {pendingMembers.length === 0 && ongoingBatches.length === 0 && summaries.length === 0 && (
+        {pendingMembers.length === 0 && ongoingBatches.length === 0 && summaries.length === 0 && batchNotifications.length === 0 && (
           <div className="rounded-2xl border border-dashed border-slate-200 bg-white py-12 text-center text-xs text-slate-500">
             <Bell size={32} className="mx-auto text-slate-300 mb-2" />
             <p>Hiện không có thông báo mới nào cho doanh nghiệp.</p>

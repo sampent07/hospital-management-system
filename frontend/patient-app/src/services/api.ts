@@ -229,15 +229,27 @@ export const patientApi = {
     const qs = sp.toString();
     return request<import('../types/api').CompanySummary[]>(`/companies${qs ? `?${qs}` : ''}`);
   },
-  joinCompany: (token: string, companyId: string, consentShareHealth: boolean, patientId?: string) =>
+  joinCompany: (
+    token: string,
+    companyId: string,
+    inviteCode: string,
+    consentShareHealth: boolean,
+    patientId?: string,
+  ) =>
     request<import('../types/api').PatientProfile>(
       `/patients/me/company/join${patientId ? `?patient_id=${patientId}` : ''}`,
       {
         method: 'POST',
-        body: JSON.stringify({ company_id: companyId, consent_share_health: consentShareHealth }),
+        body: JSON.stringify({
+          company_id: companyId,
+          invite_code: inviteCode,
+          consent_share_health: consentShareHealth,
+        }),
       },
       token,
     ),
+  createCompanyJoinCode: (token: string, companyId: string) =>
+    request<import('../types/api').CompanyJoinCode>(`/companies/${companyId}/join-codes`, { method: 'POST' }, token),
   updateCompanyConsent: (token: string, isConsented: boolean, patientId?: string) =>
     request<import('../types/api').PatientProfile>(
       `/patients/me/company/consent${patientId ? `?patient_id=${patientId}` : ''}`,
@@ -300,13 +312,25 @@ export const patientApi = {
     companyId: string,
     data: import('../types/api').CompanyProfileUpdateRequest,
   ) =>
-    request<import('../types/api').CompanySummary>(
-      `/companies/${companyId}`,
+    request<import('../types/api').CompanyProfileChangeRequest>(
+      `/companies/${companyId}/profile-change-request`,
       {
-        method: 'PATCH',
+        method: 'POST',
         body: JSON.stringify(data),
       },
       token,
+    ),
+  companyProfileChangeRequest: (token: string, companyId: string) =>
+    request<import('../types/api').CompanyProfileChangeRequest | null>(
+      `/companies/${companyId}/profile-change-request`,
+      {},
+      token,
+    ),
+  demoApproveCompanyProfileChangeRequest: (requestId: string) =>
+    request<import('../types/api').CompanySummary>(
+      `/admin/company-profile-change-requests/${requestId}/demo-approve`,
+      { method: 'POST' },
+      'mock-token',
     ),
   removeCompanyMember: (token: string, companyId: string, patientId: string) =>
     request<{ message: string }>(
@@ -323,6 +347,12 @@ export const patientApi = {
   companyPackages: (token: string, companyId: string) =>
     request<import('../types/api').CompanyPackageOption[]>(
       `/companies/${companyId}/packages`,
+      {},
+      token,
+    ),
+  companyPackageInvoices: (token: string, companyId: string) =>
+    request<import('../types/api').CompanyPackageInvoice[]>(
+      `/companies/${companyId}/invoices`,
       {},
       token,
     ),
@@ -428,6 +458,12 @@ export const patientApi = {
   markNotificationRead: (token: string, notificationId: string) =>
     request<{ message: string }>(
       `/patients/me/notifications/${notificationId}/read`,
+      { method: 'POST' },
+      token,
+    ),
+  markAllNotificationsRead: (token: string) =>
+    request<{ message: string; updated_count: number }>(
+      '/patients/me/notifications/read-all',
       { method: 'POST' },
       token,
     ),

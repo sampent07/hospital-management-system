@@ -1,0 +1,52 @@
+export const vi = {
+  companyBatchApprovals: {
+    nav: 'Duyệt đợt khám đoàn',
+    title: 'Duyệt đợt khám doanh nghiệp',
+    description: 'Các đợt đã khóa được gửi đến đây để bệnh viện kiểm tra danh sách và quy mô trước khi duyệt.',
+    loading: 'Đang tải danh sách chờ duyệt...',
+    loadError: 'Không thể tải các đợt khám chờ duyệt.',
+    emptyTitle: 'Hiện không có đợt khám nào chờ duyệt.',
+    emptyDescription: 'Đợt đang mở hoặc đã được duyệt sẽ không xuất hiện trong danh sách này.',
+    companyFallback: 'Doanh nghiệp',
+    packageFallback: 'Gói khám đoàn',
+    pending: 'Chờ duyệt',
+    showPatients: 'Xem danh sách',
+    hidePatients: 'Ẩn danh sách',
+    approve: 'Duyệt đợt',
+    approving: 'Đang duyệt...',
+    confirmApprove: 'Duyệt đợt "{batch}" của {company}?',
+    approveSuccess: 'Đã duyệt đợt khám "{batch}".',
+    approveError: 'Không thể duyệt đợt khám.',
+    patientLoadError: 'Không thể tải danh sách nhân viên.',
+    loadingPatients: 'Đang tải danh sách nhân viên...',
+    noPatients: 'Đợt này chưa có nhân viên được phân bổ.',
+    employee: 'Nhân viên',
+    patientCode: 'Mã hồ sơ',
+    employeeCode: 'Mã nhân viên',
+    department: 'Phòng ban',
+    submittedAt: 'Gửi lúc',
+    patients: 'nhân viên',
+    refresh: 'Làm mới',
+    loadDemo: 'Nạp dữ liệu demo',
+    exitDemo: 'Thoát chế độ demo',
+    demoBanner:
+      'Đang dùng dữ liệu demo. Các thao tác duyệt chỉ thay đổi giao diện; không gửi yêu cầu đến backend và không lưu vào cơ sở dữ liệu. Nhấn “Làm mới” để đặt lại dữ liệu mẫu.',
+    demoApproveSuccess: (batch: string) =>
+      `Đã duyệt đợt demo "${batch}". Đây chỉ là mô phỏng, không lưu vào cơ sở dữ liệu.`,
+    demoApprovedTitle: 'Đợt demo đã duyệt',
+    demoApproved: 'Đã duyệt (demo)',
+    lockedPending: 'Đã khóa · Chờ duyệt',
+    requestFailed: 'Yêu cầu thất bại ({status}).',
+  },
+  batchApprovalPending: 'Chờ bệnh viện duyệt',
+  batchApprovalApproved: 'Bệnh viện đã duyệt',
+  batchLockSuccess: (batch: string) =>
+    `Đã khóa đợt khám "${batch}" và gửi bệnh viện chờ duyệt. Nhân viên có tài khoản ứng dụng sẽ nhận thông báo trong Smart OPD.`,
+  batchLockedPendingNotice:
+    'Đợt khám đã khóa và đang chờ bệnh viện duyệt. Nếu mở lại để chỉnh sửa, yêu cầu duyệt hiện tại sẽ bị hủy.',
+  batchLockedApprovedNotice: 'Bệnh viện đã duyệt đợt này. Đợt đã duyệt không thể mở lại.',
+  batchLockDialog:
+    'Khóa đợt "{batch}" sẽ chốt danh sách nhân viên và tự động gửi bệnh viện chờ duyệt. Nếu cần chỉnh sửa trước khi được duyệt, bạn phải mở lại đợt; yêu cầu hiện tại sẽ bị hủy và cần gửi lại sau khi khóa lần nữa.',
+  batchUnlockDialog:
+    'Mở lại đợt "{batch}" sẽ hủy yêu cầu duyệt hiện tại. Sau khi chỉnh sửa, bạn cần khóa lại để gửi bệnh viện duyệt lần nữa.',
+} as const;

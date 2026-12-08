@@ -27,6 +27,7 @@ export function CompanyMembershipCard({ token, profile, onProfileUpdated }: Comp
   const [loadingCompanies, setLoadingCompanies] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCompanyId, setSelectedCompanyId] = useState('');
+  const [inviteCode, setInviteCode] = useState('');
   const [consentShareHealth, setConsentShareHealth] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,6 +37,7 @@ export function CompanyMembershipCard({ token, profile, onProfileUpdated }: Comp
   const joinStatus = profile.company_join_status;
   const isJoined = joinStatus === 'DA_THAM_GIA';
   const isPending = joinStatus === 'CHO_DUYET';
+  const isRejected = joinStatus === 'TU_CHOI';
   const hasCompany = Boolean(profile.company_id && (isJoined || isPending));
 
   // Tải danh sách công ty khi mở modal
@@ -73,12 +75,17 @@ export function CompanyMembershipCard({ token, profile, onProfileUpdated }: Comp
       setError('Vui lòng chọn một doanh nghiệp');
       return;
     }
+    if (!/^[0-9A-F]{16}$/.test(inviteCode.trim().toUpperCase())) {
+      setError('Mã tham gia không hợp lệ. Vui lòng nhập đủ 16 ký tự từ mã doanh nghiệp cấp.');
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
       const updated = await patientApi.joinCompany(
         token,
         selectedCompanyId,
+        inviteCode.trim().toUpperCase(),
         consentShareHealth,
         profile.id,
       );
@@ -155,7 +162,13 @@ export function CompanyMembershipCard({ token, profile, onProfileUpdated }: Comp
             Chờ duyệt
           </span>
         )}
-        {!hasCompany && (
+        {isRejected && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700">
+            <AlertTriangle size={13} />
+            Đã từ chối
+          </span>
+        )}
+        {!hasCompany && !isRejected && (
           <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
             Chưa liên kết
           </span>
@@ -179,6 +192,15 @@ export function CompanyMembershipCard({ token, profile, onProfileUpdated }: Comp
       {/* NỘI DUNG THEO TỪNG TRẠNG THÁI */}
       {!hasCompany && (
         <div className="space-y-3 pt-1">
+          {isRejected && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-800">
+              <p className="font-bold">Doanh nghiệp đã từ chối yêu cầu gia nhập của bạn.</p>
+              {profile.rejection_reason && (
+                <p className="mt-1">Lý do: {profile.rejection_reason}</p>
+              )}
+              <p className="mt-1">Thông báo cũng đã được gửi vào mục Thông báo.</p>
+            </div>
+          )}
           <p className="text-xs leading-relaxed text-slate-600">
             Hồ sơ này hiện chưa thuộc doanh nghiệp nào. Bạn có thể gửi yêu cầu gia nhập doanh nghiệp để được phân bổ gói khám sức khỏe định kỳ theo hợp đồng của công ty.
           </p>
@@ -362,7 +384,11 @@ export function CompanyMembershipCard({ token, profile, onProfileUpdated }: Comp
                   return (
                     <div
                       key={comp.id}
-                      onClick={() => setSelectedCompanyId(comp.id)}
+                      onClick={() => {
+                        setSelectedCompanyId(comp.id);
+                        setInviteCode('');
+                        setError(null);
+                      }}
                       className={`cursor-pointer rounded-xl border p-3 text-left transition ${
                         isSelected
                           ? 'border-blue-600 bg-blue-50/40 ring-1 ring-blue-500'
@@ -383,6 +409,24 @@ export function CompanyMembershipCard({ token, profile, onProfileUpdated }: Comp
                 })
               )}
             </div>
+
+            <label className="block space-y-1.5">
+              <span className="text-xs font-bold text-slate-800">Mã tham gia doanh nghiệp</span>
+              <input
+                type="text"
+                autoComplete="off"
+                maxLength={16}
+                value={inviteCode}
+                onChange={(e) =>
+                  setInviteCode(e.target.value.replace(/[^0-9a-f]/gi, '').slice(0, 16).toUpperCase())
+                }
+                placeholder="Nhập mã 16 ký tự do doanh nghiệp cấp"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-mono text-sm tracking-widest text-slate-900 outline-none focus:border-blue-500"
+              />
+              <span className="block text-[10px] leading-relaxed text-slate-500">
+                Mã chỉ dùng một lần và có hiệu lực trong 10 phút. Hệ thống sẽ báo nếu mã không tồn tại, đã hết hạn hoặc đã được sử dụng.
+              </span>
+            </label>
 
             {/* Cài đặt chia sẻ sức khỏe */}
             <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-3 space-y-2">
@@ -415,7 +459,7 @@ export function CompanyMembershipCard({ token, profile, onProfileUpdated }: Comp
               </button>
               <button
                 type="button"
-                disabled={submitting || !selectedCompanyId}
+                disabled={submitting || !selectedCompanyId || !inviteCode.trim()}
                 onClick={handleJoinSubmit}
                 className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50"
               >

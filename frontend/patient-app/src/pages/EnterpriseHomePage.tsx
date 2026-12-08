@@ -21,8 +21,12 @@ import {
   Search,
   Lock,
   Unlock,
+  Receipt,
 } from 'lucide-react';
 import { patientApi } from '../services/api';
+import { CompanyJoinCodePanel } from '../components/CompanyJoinCodePanel';
+import { EnterpriseInvoicesPage } from './EnterpriseInvoicesPage';
+import { vi } from '../i18n/vi';
 import type {
   CompanySummary,
   CompanyExamBatchItem,
@@ -42,13 +46,14 @@ interface EnterpriseHomePageProps {
   packages: CompanyPackageOption[];
   members: CompanyMemberItem[];
   summaries: HealthSummaryItem[];
+  facilityTimezone: string;
   initialView?: HomeView;
   onViewChange?: (view: HomeView) => void;
   onRefresh: () => Promise<void>;
   onSignOut?: () => void;
 }
 
-export type HomeView = 'menu' | 'orderPackage' | 'examSchedule' | 'openBatch' | 'healthReport' | 'packageHistory';
+export type HomeView = 'menu' | 'orderPackage' | 'examSchedule' | 'openBatch' | 'healthReport' | 'packageHistory' | 'invoices';
 
 export function EnterpriseHomePage({
   token,
@@ -57,6 +62,7 @@ export function EnterpriseHomePage({
   packages,
   members,
   summaries,
+  facilityTimezone,
   initialView,
   onViewChange,
   onRefresh,
@@ -127,6 +133,14 @@ export function EnterpriseHomePage({
   // Modal xem chi tiết nhân sự trong đợt (Mở đợt khám)
   const [showBatchDetailModal, setShowBatchDetailModal] = useState(false);
   const [activeBatchForDetail, setActiveBatchForDetail] = useState<CompanyExamBatchItem | null>(null);
+  const [batchDetailSearchQuery, setBatchDetailSearchQuery] = useState('');
+  const [batchDetailStatusFilter, setBatchDetailStatusFilter] = useState<
+    'ALL' | 'ASSIGNED' | 'CHECKED_IN' | 'COMPLETED' | 'ABSENT'
+  >('ALL');
+
+  // Modal xác nhận khóa đợt khám
+  const [showLockBatchModal, setShowLockBatchModal] = useState(false);
+  const [activeBatchForLock, setActiveBatchForLock] = useState<CompanyExamBatchItem | null>(null);
 
   // Modal Mở lại đợt khám (yêu cầu lý do bắt buộc)
   const [showUnlockBatchModal, setShowUnlockBatchModal] = useState(false);
@@ -272,24 +286,26 @@ export function EnterpriseHomePage({
 
   // XỬ LÝ KHÓA ĐỢT KHÁM (CHỐT DANH SÁCH KHÁM)
   async function handleLockBatch(batch: CompanyExamBatchItem) {
-    if (
-      !window.confirm(
-        `Khóa đợt khám "${batch.name}"?\n\nSau khi khóa, danh sách nhân viên tham gia sẽ được chốt và không thể thêm/xóa nhân sự trừ khi mở lại đợt kèm lý do.`
-      )
-    ) {
-      return;
-    }
     setActionBusy(true);
     setError(null);
     try {
       await patientApi.lockCompanyBatch(token, company.id, batch.id);
-      setNotice(`Đã khóa thành công đợt khám "${batch.name}" (chốt danh sách nhân sự).`);
+      setShowLockBatchModal(false);
+      setActiveBatchForLock(null);
+      setNotice(vi.batchLockSuccess(batch.name));
       await onRefresh();
     } catch (err) {
+      setShowLockBatchModal(false);
+      setActiveBatchForLock(null);
       setError(err instanceof Error ? err.message : 'Lỗi khi khóa đợt khám');
     } finally {
       setActionBusy(false);
     }
+  }
+
+  function openLockBatchModal(batch: CompanyExamBatchItem) {
+    setActiveBatchForLock(batch);
+    setShowLockBatchModal(true);
   }
 
   // XỬ LÝ MỞ LẠI ĐỢT KHÁM (KÈM LÝ DO MỞ LẠI BẮT BUỘC)
@@ -362,6 +378,8 @@ export function EnterpriseHomePage({
   async function handleOpenBatchDetail(batch: CompanyExamBatchItem) {
     setActiveBatchForDetail(batch);
     setBatchPatients([]);
+    setBatchDetailSearchQuery('');
+    setBatchDetailStatusFilter('ALL');
     setShowBatchDetailModal(true);
     setLoadingBatchPatients(true);
     try {
@@ -392,6 +410,33 @@ export function EnterpriseHomePage({
   }
 
   const existingInBatch = new Set(batchPatients.map((p) => p.patient_id));
+  const normalizedBatchDetailSearch = batchDetailSearchQuery
+    .trim()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/đ/g, 'd');
+  const filteredBatchPatients = batchPatients.filter((patient) => {
+    const searchableText = `${patient.full_name} ${patient.phone_number ?? ''}`
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/đ/g, 'd');
+    const matchesSearch = searchableText.includes(normalizedBatchDetailSearch);
+    const matchesStatus =
+      batchDetailStatusFilter === 'ALL' || patient.status === batchDetailStatusFilter;
+    return matchesSearch && matchesStatus;
+  });
+  const batchDetailStatusOptions: Array<{
+    value: typeof batchDetailStatusFilter;
+    label: string;
+  }> = [
+    { value: 'ALL', label: 'Tất cả' },
+    { value: 'ASSIGNED', label: 'Chưa khám' },
+    { value: 'CHECKED_IN', label: 'Đang khám' },
+    { value: 'COMPLETED', label: 'Đã khám' },
+    { value: 'ABSENT', label: 'Vắng mặt' },
+  ];
   const availableToAssign = approvedMembers.filter(
     (m) =>
       !existingInBatch.has(m.patient_id) &&
@@ -446,14 +491,16 @@ export function EnterpriseHomePage({
       )}
 
       {/* ======================================================== */}
-      {/* VIEW CHÍNH: 5 Ô CHỨC NĂNG (FEATURE GRID / TILE FORMAT)  */}
+      {/* VIEW CHÍNH: 6 Ô CHỨC NĂNG (FEATURE GRID / TILE FORMAT)  */}
       {/* ======================================================== */}
       {activeView === 'menu' && (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-extrabold text-slate-900">Chức năng quản lý khám đoàn</h2>
-            <span className="text-xs font-medium text-slate-500">5 phân hệ nghiệp vụ</span>
+            <span className="text-xs font-medium text-slate-500">6 phân hệ nghiệp vụ</span>
           </div>
+
+          <CompanyJoinCodePanel token={token} company={company} />
 
           <div className="feature-grid">
             {/* Ô 1: ĐẶT KHÁM */}
@@ -528,6 +575,20 @@ export function EnterpriseHomePage({
               <span className="feature-tile-title">Lịch sử gói khám</span>
               <span className="text-[10px] text-slate-400 block px-1 text-center line-clamp-1">
                 Các gói đã đăng ký
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleViewChange('invoices')}
+              className="feature-tile"
+            >
+              <span className="feature-tile-icon text-violet-600">
+                <Receipt size={28} strokeWidth={1.8} />
+              </span>
+              <span className="feature-tile-title">{vi.companyInvoicesTitle}</span>
+              <span className="text-[10px] text-slate-400 block px-1 text-center line-clamp-1">
+                {vi.companyInvoicesDescription}
               </span>
             </button>
           </div>
@@ -1002,6 +1063,7 @@ export function EnterpriseHomePage({
               return filteredBatches.map((b) => {
                 const isCancelled = b.status === 'CANCELLED';
                 const isCompleted = b.status === 'COMPLETED';
+                const isApproved = b.approval_status === 'APPROVED';
 
                 return (
                   <div
@@ -1041,7 +1103,7 @@ export function EnterpriseHomePage({
                               ? 'Đã hủy'
                               : 'Bản nháp'}
                           </span>
-                          {b.is_locked ? (
+                          {b.is_locked && !isApproved ? (
                             <span className="rounded px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200 inline-flex items-center gap-1">
                               <Lock size={10} />
                               Đã khóa
@@ -1052,6 +1114,16 @@ export function EnterpriseHomePage({
                               Đã mở lại
                             </span>
                           ) : null}
+                          {b.approval_status === 'PENDING_APPROVAL' && (
+                            <span className="rounded px-2 py-0.5 text-[10px] font-bold bg-violet-100 text-violet-800 border border-violet-200">
+                              {vi.batchApprovalPending}
+                            </span>
+                          )}
+                          {b.approval_status === 'APPROVED' && (
+                            <span className="rounded px-2 py-0.5 text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                              {vi.batchApprovalApproved}
+                            </span>
+                          )}
                         </div>
                         <h4 className="font-bold text-slate-900 text-sm mt-1">{b.name}</h4>
                         <p className="text-[11px] text-blue-600 font-semibold">{b.package_name}</p>
@@ -1067,10 +1139,14 @@ export function EnterpriseHomePage({
                       <span>Đã khám: <strong className="text-emerald-600">{b.completed_patients}</strong> · Vắng: <strong className="text-rose-500">{b.absent_patients}</strong></span>
                     </div>
 
-                    {b.is_locked && (
+                    {b.is_locked && !isApproved && (
                       <div className="text-[11px] text-amber-800 bg-amber-50/80 border border-amber-200/60 p-2.5 rounded-xl flex items-center gap-2">
                         <Lock size={13} className="shrink-0 text-amber-600" />
-                        <span>Đợt khám đã <strong>khóa chốt danh sách</strong>. Bấm <em>"Mở lại đợt"</em> để bổ sung hoặc thay đổi nhân sự.</span>
+                        <span>
+                          {b.approval_status === 'APPROVED'
+                            ? vi.batchLockedApprovedNotice
+                            : vi.batchLockedPendingNotice}
+                        </span>
                       </div>
                     )}
                     {!b.is_locked && b.unlock_reason && (
@@ -1086,7 +1162,8 @@ export function EnterpriseHomePage({
                           <button
                             type="button"
                             onClick={() => handleCancelBatch(b.id, b.name)}
-                            disabled={actionBusy}
+                            disabled={actionBusy || isApproved}
+                            title={isApproved ? vi.batchLockedApprovedNotice : 'Hủy đợt khám'}
                             className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50"
                           >
                             <Ban size={13} />
@@ -1094,7 +1171,11 @@ export function EnterpriseHomePage({
                           </button>
                         )}
                         {!isCompleted && (
-                          b.is_locked ? (
+                          b.approval_status === 'APPROVED' ? (
+                            <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-800">
+                              {vi.batchApprovalApproved}
+                            </span>
+                          ) : b.is_locked ? (
                             <button
                               type="button"
                               onClick={() => openUnlockModal(b)}
@@ -1108,7 +1189,7 @@ export function EnterpriseHomePage({
                           ) : (
                             <button
                               type="button"
-                              onClick={() => handleLockBatch(b)}
+                              onClick={() => openLockBatchModal(b)}
                               disabled={actionBusy}
                               className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
                               title="Khóa đợt khám chốt danh sách nhân sự"
@@ -1122,9 +1203,9 @@ export function EnterpriseHomePage({
                           <button
                             type="button"
                             onClick={() => openEditBatch(b)}
-                            disabled={actionBusy || b.is_locked}
+                            disabled={actionBusy || b.is_locked || isApproved}
                             className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed"
-                            title={b.is_locked ? 'Đợt khám đang bị khóa' : 'Chỉnh sửa đợt khám'}
+                            title={isApproved ? vi.batchLockedApprovedNotice : b.is_locked ? 'Đợt khám đang bị khóa' : 'Chỉnh sửa đợt khám'}
                           >
                             Chỉnh sửa
                           </button>
@@ -1132,9 +1213,9 @@ export function EnterpriseHomePage({
                         <button
                           type="button"
                           onClick={() => handleOpenAssign(b)}
-                          disabled={actionBusy || isCompleted || b.is_locked}
+                          disabled={actionBusy || isCompleted || b.is_locked || isApproved}
                           className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50/60 px-3 py-1.5 text-[11px] font-bold text-blue-700 hover:bg-blue-100 disabled:opacity-40 disabled:cursor-not-allowed"
-                          title={b.is_locked ? 'Đợt khám đã khóa chốt danh sách' : 'Gán nhân sự vào đợt'}
+                          title={isApproved ? vi.batchLockedApprovedNotice : b.is_locked ? 'Đợt khám đã khóa chốt danh sách' : 'Gán nhân sự vào đợt'}
                         >
                           <UserPlus size={13} />
                           Gán nhân sự
@@ -1890,6 +1971,16 @@ export function EnterpriseHomePage({
         </div>
       )}
 
+      {activeView === 'invoices' && (
+        <EnterpriseInvoicesPage
+          token={token}
+          companyId={company.id}
+          facilityTimezone={facilityTimezone}
+          onBack={() => handleViewChange('menu')}
+          onOrderPackage={() => handleViewChange('orderPackage')}
+        />
+      )}
+
       {/* MODAL DÙNG CHUNG: DANH SÁCH NHÂN SỰ ĐỢT KHÁM (HIỂN THỊ ĐƠN GIẢN, RÕ RÀNG) */}
       {showBatchDetailModal && activeBatchForDetail && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm animate-in fade-in duration-150">
@@ -1910,7 +2001,7 @@ export function EnterpriseHomePage({
               </button>
             </div>
 
-            {activeBatchForDetail.is_locked && (
+            {activeBatchForDetail.is_locked && activeBatchForDetail.approval_status !== 'APPROVED' && (
               <div className="rounded-xl bg-amber-50 p-2.5 text-xs text-amber-800 flex items-center gap-2 border border-amber-200/60">
                 <Lock size={14} className="shrink-0 text-amber-600" />
                 <span>Đợt khám đã <strong>khóa chốt danh sách</strong>. Không thể xóa hoặc gán thêm nhân sự trừ khi mở lại đợt.</span>
@@ -1924,70 +2015,116 @@ export function EnterpriseHomePage({
                 Đợt khám này hiện chưa được phân bổ nhân sự nào.
               </div>
             ) : (
-              <div className="space-y-2 overflow-y-auto max-h-80 pr-1 text-xs">
-                {batchPatients.map((p) => (
+              <div className="flex min-h-0 flex-col gap-3 text-xs">
+                <div className="shrink-0 space-y-2">
+                  <label className="relative block">
+                    <Search
+                      size={15}
+                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                    />
+                    <input
+                      type="search"
+                      value={batchDetailSearchQuery}
+                      onChange={(event) => setBatchDetailSearchQuery(event.target.value)}
+                      placeholder="Tìm theo tên hoặc số điện thoại nhân viên"
+                      aria-label="Tìm nhân viên theo tên hoặc số điện thoại"
+                      className="w-full rounded-xl border border-slate-200 py-2.5 pl-9 pr-3 text-xs outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    />
+                  </label>
                   <div
-                    key={p.id}
-                    className="flex items-center justify-between p-3 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white hover:border-blue-200 transition"
+                    role="group"
+                    aria-label="Lọc nhân viên theo trạng thái khám"
+                    className="grid min-w-0 grid-cols-3 gap-2"
                   >
-                    <div className="space-y-0.5">
-                      <div className="flex items-center gap-2">
-                        <strong className="text-slate-900 text-sm">{p.full_name}</strong>
-                        {p.employee_code && (
-                          <span className="font-mono text-[10px] font-bold px-1.5 py-0.2 rounded bg-blue-50 text-blue-700">
-                            {p.employee_code}
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
-                        <span>{p.department || 'Đoàn khám'}</span>
-                        <span>·</span>
-                        <span>{p.gender === 'FEMALE' ? 'Nữ' : 'Nam'}</span>
-                        {p.phone_number && (
-                          <>
-                            <span>·</span>
-                            <span>{p.phone_number}</span>
-                          </>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`rounded-lg px-2.5 py-1 text-[10px] font-bold ${
-                          p.status === 'COMPLETED'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : p.status === 'CHECKED_IN'
-                            ? 'bg-blue-100 text-blue-800'
-                            : p.status === 'ABSENT'
-                            ? 'bg-rose-100 text-rose-800'
-                            : 'bg-amber-100 text-amber-800'
+                    {batchDetailStatusOptions.map((option) => (
+                      <button
+                        key={option.value}
+                        type="button"
+                        aria-pressed={batchDetailStatusFilter === option.value}
+                        onClick={() => setBatchDetailStatusFilter(option.value)}
+                        className={`min-w-0 rounded-xl border px-2 py-2 text-center text-[11px] font-semibold transition ${
+                          batchDetailStatusFilter === option.value
+                            ? 'border-blue-600 bg-blue-50 text-blue-700'
+                            : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                         }`}
                       >
-                        {p.status === 'COMPLETED'
-                          ? 'Đã khám xong'
-                          : p.status === 'CHECKED_IN'
-                          ? 'Đang khám'
-                          : p.status === 'ABSENT'
-                          ? 'Vắng mặt'
-                          : 'Chưa khám'}
-                      </span>
-
-                      {/* Nút xóa nhân viên chỉ khả dụng khi đang ở view Mở đợt khám, đợt chưa bị khóa và người đó chưa khám */}
-                      {activeView === 'openBatch' && !activeBatchForDetail.is_locked && p.status === 'ASSIGNED' && (
-                        <button
-                          type="button"
-                          onClick={() => handleRemovePatientFromBatch(p.patient_id, p.full_name)}
-                          disabled={actionBusy}
-                          title="Xóa khỏi đợt"
-                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      )}
-                    </div>
+                        {option.label}
+                      </button>
+                    ))}
                   </div>
-                ))}
+                </div>
+
+                {filteredBatchPatients.length === 0 ? (
+                  <div className="py-8 text-center text-xs text-slate-500">
+                    Không tìm thấy nhân viên phù hợp với bộ lọc.
+                  </div>
+                ) : (
+                  <div className="min-h-0 max-h-[360px] space-y-2 overflow-y-auto overscroll-contain pr-1 text-xs">
+                    {filteredBatchPatients.map((p) => (
+                      <div
+                        key={p.id}
+                        className="flex items-center justify-between p-3 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white hover:border-blue-200 transition"
+                      >
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-2">
+                            <strong className="text-slate-900 text-sm">{p.full_name}</strong>
+                            {p.employee_code && (
+                              <span className="font-mono text-[10px] font-bold px-1.5 py-0.2 rounded bg-blue-50 text-blue-700">
+                                {p.employee_code}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
+                            <span>{p.department || 'Đoàn khám'}</span>
+                            <span>·</span>
+                            <span>{p.gender === 'FEMALE' ? 'Nữ' : 'Nam'}</span>
+                            {p.phone_number && (
+                              <>
+                                <span>·</span>
+                                <span>{p.phone_number}</span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`rounded-lg px-2.5 py-1 text-[10px] font-bold ${
+                              p.status === 'COMPLETED'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : p.status === 'CHECKED_IN'
+                                ? 'bg-blue-100 text-blue-800'
+                                : p.status === 'ABSENT'
+                                ? 'bg-rose-100 text-rose-800'
+                                : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {p.status === 'COMPLETED'
+                              ? 'Đã khám xong'
+                              : p.status === 'CHECKED_IN'
+                              ? 'Đang khám'
+                              : p.status === 'ABSENT'
+                              ? 'Vắng mặt'
+                              : 'Chưa khám'}
+                          </span>
+
+                          {/* Nút xóa nhân viên chỉ khả dụng khi đang ở view Mở đợt khám, đợt chưa bị khóa và người đó chưa khám */}
+                          {activeView === 'openBatch' && !activeBatchForDetail.is_locked && activeBatchForDetail.approval_status !== 'APPROVED' && p.status === 'ASSIGNED' && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemovePatientFromBatch(p.patient_id, p.full_name)}
+                              disabled={actionBusy}
+                              title="Xóa khỏi đợt"
+                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 
@@ -1998,6 +2135,68 @@ export function EnterpriseHomePage({
                 className="rounded-xl bg-slate-100 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-200"
               >
                 Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal xác nhận khóa đợt khám */}
+      {showLockBatchModal && activeBatchForLock && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm animate-in fade-in duration-150">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="lock-batch-title"
+            aria-describedby="lock-batch-description"
+            className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl space-y-4"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+              <div className="flex items-center gap-2">
+                <span className="p-1.5 rounded-lg bg-amber-50 text-amber-700">
+                  <Lock size={18} />
+                </span>
+                <h4 id="lock-batch-title" className="text-sm font-bold text-slate-900">
+                  Khóa đợt khám
+                </h4>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowLockBatchModal(false);
+                  setActiveBatchForLock(null);
+                }}
+                disabled={actionBusy}
+                aria-label="Đóng hộp thoại"
+                className="rounded-full p-1 text-slate-400 hover:bg-slate-100 disabled:opacity-50"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <p id="lock-batch-description" className="text-xs text-slate-600">
+              {vi.batchLockDialog.replace('{batch}', activeBatchForLock.name)}
+            </p>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowLockBatchModal(false);
+                  setActiveBatchForLock(null);
+                }}
+                disabled={actionBusy}
+                className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                onClick={() => handleLockBatch(activeBatchForLock)}
+                disabled={actionBusy}
+                className="rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white hover:bg-amber-700 disabled:opacity-50"
+              >
+                {actionBusy ? 'Đang khóa...' : 'Xác nhận khóa đợt'}
               </button>
             </div>
           </div>
@@ -2025,7 +2224,7 @@ export function EnterpriseHomePage({
             </div>
 
             <p className="text-xs text-slate-600">
-              Đợt khám <strong>{activeBatchForUnlock.name}</strong> ({activeBatchForUnlock.batch_code}) hiện đang bị khóa chốt danh sách. Khi mở lại, doanh nghiệp có thể gán thêm hoặc điều chỉnh nhân viên tham gia.
+              {vi.batchUnlockDialog.replace('{batch}', activeBatchForUnlock.name)}
             </p>
 
             <form onSubmit={handleConfirmUnlockBatch} className="space-y-3 text-xs">

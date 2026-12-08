@@ -19,7 +19,11 @@ export function AuthPage({ onAuthenticated, facilityTimezone }: AuthPageProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [registration, setRegistration] = useState<DemoRegistration | null>(null);
-  const [companySuccess, setCompanySuccess] = useState<{ company_name: string; username: string } | null>(null);
+  const [companySuccess, setCompanySuccess] = useState<{
+    company_name: string;
+    username: string;
+    message: string;
+  } | null>(null);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
@@ -58,7 +62,11 @@ export function AuthPage({ onAuthenticated, facilityTimezone }: AuthPageProps) {
         if (email) compValues.email = email;
 
         const res = await patientApi.registerCompany(compValues);
-        setCompanySuccess({ company_name: res.company_name, username: res.username });
+        setCompanySuccess({
+          company_name: res.company_name,
+          username: res.username,
+          message: res.message,
+        });
       } else {
         const values: Record<string, string> = {
           username: String(form.get('username') ?? ''),
@@ -159,26 +167,127 @@ export function AuthPage({ onAuthenticated, facilityTimezone }: AuthPageProps) {
             <SubmitButton busy={busy} label={vi.login} />
             <button type="button" onClick={() => { setMode('register'); setError(null); }} className="w-full py-2 text-sm font-semibold text-blue-700">{vi.register}</button>
           </form>
+        ) : companySuccess ? (
+          <div className="space-y-4">
+            <div className="flex items-center gap-2 text-sm font-semibold text-blue-700">
+              <ArrowLeft size={16} />
+              <button type="button" onClick={() => { setCompanySuccess(null); setMode('login'); }}>
+                {vi.backToLogin}
+              </button>
+            </div>
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+              <div className="flex items-start gap-3">
+                <CheckCircle2 className="mt-0.5 shrink-0 text-emerald-600" size={22} />
+                <div className="space-y-2">
+                  <h2 className="font-bold text-emerald-900">Đã gửi yêu cầu đăng ký doanh nghiệp</h2>
+                  <p className="text-sm text-emerald-800">
+                    Doanh nghiệp <strong>{companySuccess.company_name}</strong> đã được ghi nhận.
+                    {` ${companySuccess.message}`}
+                  </p>
+                  <p className="text-xs text-emerald-800">
+                    Tên đăng nhập: <strong>{companySuccess.username}</strong>. Tài khoản chỉ sử dụng được sau khi bệnh viện duyệt doanh nghiệp.
+                  </p>
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => { setCompanySuccess(null); setMode('login'); }}
+              className="w-full rounded-xl bg-blue-600 px-4 py-3 font-bold text-white hover:bg-blue-700"
+            >
+              Về đăng nhập
+            </button>
+          </div>
         ) : (
           <form className="space-y-3" onSubmit={handleRegister}>
             <button type="button" onClick={() => { setMode('login'); setError(null); }} className="flex items-center gap-1 text-sm font-semibold text-blue-700">
               <ArrowLeft size={16} /> {vi.backToLogin}
             </button>
             <h2 className="text-lg font-bold text-slate-900">{vi.register}</h2>
-            <div className="grid grid-cols-2 gap-3">
-              <FormField name="username" label={vi.username} autoComplete="username" minLength={3} />
-              <FormField name="password" label={vi.password} type="password" autoComplete="new-password" minLength={8} />
-              <FormField name="full_name" label={vi.fullName} className="col-span-2" />
-              <FormField name="date_of_birth" label={vi.dateOfBirth} type="date" />
-              <FormField name="phone_number" label={vi.phone} type="tel" />
-              <SelectField name="gender" label={vi.gender} values={[["MALE", vi.male], ["FEMALE", vi.female], ["OTHER", vi.other]]} />
-              <SelectField name="marital_status" label={vi.maritalStatus} values={[["SINGLE", vi.single], ["MARRIED", vi.married], ["DIVORCED", vi.divorced]]} />
-              <FormField name="email" label={vi.email} type="email" className="col-span-2" />
-              <FormField name="address" label={vi.address} className="col-span-2" />
+            <div role="tablist" aria-label="Loại tài khoản đăng ký" className="grid grid-cols-2 rounded-xl bg-slate-100 p-1">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={registerType === 'patient'}
+                onClick={() => { setRegisterType('patient'); setError(null); }}
+                className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold transition ${
+                  registerType === 'patient' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600'
+                }`}
+              >
+                <User size={16} />
+                Tài khoản cá nhân
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={registerType === 'enterprise'}
+                onClick={() => { setRegisterType('enterprise'); setError(null); }}
+                className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold transition ${
+                  registerType === 'enterprise' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600'
+                }`}
+              >
+                <Building2 size={16} />
+                Doanh nghiệp
+              </button>
             </div>
-            <p className="text-xs text-slate-500">{vi.demoCodeNote}</p>
+
+            {registerType === 'patient' ? (
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  <FormField name="username" label={vi.username} autoComplete="username" minLength={3} />
+                  <FormField name="password" label={vi.password} type="password" autoComplete="new-password" minLength={8} />
+                  <FormField name="full_name" label={vi.fullName} className="col-span-2" />
+                  <FormField name="date_of_birth" label={vi.dateOfBirth} type="date" />
+                  <FormField name="phone_number" label={vi.phone} type="tel" />
+                  <SelectField name="gender" label={vi.gender} values={[["MALE", vi.male], ["FEMALE", vi.female], ["OTHER", vi.other]]} />
+                  <SelectField name="marital_status" label={vi.maritalStatus} values={[["SINGLE", vi.single], ["MARRIED", vi.married], ["DIVORCED", vi.divorced]]} />
+                  <FormField name="email" label={vi.email} type="email" className="col-span-2" />
+                  <FormField name="address" label={vi.address} className="col-span-2" />
+                </div>
+                <p className="text-xs text-slate-500">{vi.demoCodeNote}</p>
+              </>
+            ) : (
+              <div className="space-y-4">
+                <fieldset className="space-y-3 rounded-xl border border-slate-200 p-3">
+                  <legend className="px-1 text-xs font-bold uppercase tracking-wide text-slate-700">
+                    Thông tin doanh nghiệp
+                  </legend>
+                  <FormField name="company_name" label="Tên doanh nghiệp" />
+                  <div className="grid grid-cols-2 gap-3">
+                    <FormField name="tax_code" label="Mã số thuế" minLength={5} />
+                    <FormField name="email" label="Email doanh nghiệp" type="email" />
+                  </div>
+                  <FormField name="company_address" label="Địa chỉ trụ sở" />
+                </fieldset>
+
+                <fieldset className="space-y-3 rounded-xl border border-slate-200 p-3">
+                  <legend className="px-1 text-xs font-bold uppercase tracking-wide text-slate-700">
+                    Người đại diện
+                  </legend>
+                  <FormField name="full_name" label="Họ và tên người đại diện" />
+                  <FormField name="phone_number" label="Số điện thoại liên hệ" type="tel" minLength={7} />
+                </fieldset>
+
+                <fieldset className="space-y-3 rounded-xl border border-slate-200 p-3">
+                  <legend className="px-1 text-xs font-bold uppercase tracking-wide text-slate-700">
+                    Tài khoản đăng nhập
+                  </legend>
+                  <FormField name="username" label={vi.username} autoComplete="username" minLength={3} />
+                  <FormField name="password" label={vi.password} type="password" autoComplete="new-password" minLength={8} />
+                </fieldset>
+                <div className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">
+                  <ShieldAlert size={16} className="mt-0.5 shrink-0" />
+                  <p>
+                    Bệnh viện sẽ xem xét thông tin doanh nghiệp và điều kiện hợp tác. Tài khoản doanh nghiệp chỉ được kích hoạt sau khi yêu cầu được duyệt.
+                  </p>
+                </div>
+              </div>
+            )}
             {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
-            <SubmitButton busy={busy} label={vi.register} />
+            <SubmitButton
+              busy={busy}
+              label={registerType === 'enterprise' ? 'Gửi yêu cầu đăng ký doanh nghiệp' : vi.register}
+            />
           </form>
         )}
       </section>

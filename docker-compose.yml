@@ -31,6 +31,7 @@ services:
       AI_SERVICE_URL: http://ai-service:8001
       SECRET_KEY: smart-opd-super-secret-key-change-in-production-2026
       FACILITY_TIMEZONE: Asia/Ho_Chi_Minh
+      DEMO_MODE: "true"
     ports:
       - "8000:8000"
     volumes:

@@ -18,8 +18,10 @@ import {
   Check,
   Ban,
   Info,
+  KeyRound,
 } from 'lucide-react';
 import { patientApi } from '../services/api';
+import { CompanyJoinCodePanel } from './CompanyJoinCodePanel';
 import type {
   CompanySummary,
   CompanyMemberItem,
@@ -37,7 +39,7 @@ interface CompanyManagementPortalProps {
   onRefresh?: () => void;
 }
 
-type TabType = 'pending' | 'members' | 'batches' | 'summaries';
+type TabType = 'pending' | 'members' | 'batches' | 'summaries' | 'join-code';
 
 export function CompanyManagementPortal({ token, company }: CompanyManagementPortalProps) {
   const [activeTab, setActiveTab] = useState<TabType>('batches');
@@ -371,7 +373,7 @@ export function CompanyManagementPortal({ token, company }: CompanyManagementPor
       )}
 
       {/* Tabs chuyển đổi */}
-      <div className="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1 text-[11px] font-bold text-slate-600">
+      <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 text-[11px] font-bold text-slate-600 sm:grid-cols-5">
         <button
           type="button"
           onClick={() => setActiveTab('batches')}
@@ -427,6 +429,17 @@ export function CompanyManagementPortal({ token, company }: CompanyManagementPor
           <span>Tóm tắt</span>
           <span className="text-[10px] text-slate-400 font-normal">({healthSummaries.length})</span>
         </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('join-code')}
+          className={`flex items-center justify-center gap-1 rounded-lg py-2 transition ${
+            activeTab === 'join-code' ? 'bg-white text-blue-600 shadow-sm' : 'hover:text-slate-900'
+          }`}
+        >
+          <KeyRound size={14} />
+          <span>Mã tham gia</span>
+        </button>
       </div>
 
       {/* ============================================================ */}
@@ -466,6 +479,7 @@ export function CompanyManagementPortal({ token, company }: CompanyManagementPor
               {batches.map((b) => {
                 const isCancelled = b.status === 'CANCELLED';
                 const isCompleted = b.status === 'COMPLETED';
+                const isApproved = b.approval_status === 'APPROVED';
                 const progressPercent =
                   b.total_patients > 0
                     ? Math.round((b.completed_patients / b.total_patients) * 100)
@@ -510,6 +524,16 @@ export function CompanyManagementPortal({ token, company }: CompanyManagementPor
                               ? 'Đã hủy'
                               : 'Bản nháp'}
                           </span>
+                          {isApproved && (
+                            <span className="rounded px-1.5 py-0.5 text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                              Bệnh viện đã duyệt
+                            </span>
+                          )}
+                          {b.approval_status === 'PENDING_APPROVAL' && (
+                            <span className="rounded px-1.5 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800">
+                              Chờ bệnh viện duyệt
+                            </span>
+                          )}
                         </div>
                         <h4 className="font-black text-slate-900 text-sm mt-1">{b.name}</h4>
                         <p className="text-[11px] text-blue-600 font-semibold mt-0.5">
@@ -565,7 +589,8 @@ export function CompanyManagementPortal({ token, company }: CompanyManagementPor
                           <button
                             type="button"
                             onClick={() => handleCancelBatch(b.id, b.name)}
-                            disabled={actionBusy}
+                            disabled={actionBusy || isApproved}
+                            title={isApproved ? 'Đợt đã được bệnh viện duyệt nên không thể hủy.' : 'Hủy đợt khám'}
                             className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50"
                           >
                             <Ban size={13} />
@@ -575,7 +600,8 @@ export function CompanyManagementPortal({ token, company }: CompanyManagementPor
                         <button
                           type="button"
                           onClick={() => handleOpenAssignModal(b)}
-                          disabled={actionBusy || isCompleted}
+                          disabled={actionBusy || isCompleted || b.is_locked || isApproved}
+                          title={isApproved ? 'Đợt đã được bệnh viện duyệt nên không thể thay đổi nhân sự.' : b.is_locked ? 'Đợt khám đã khóa chốt danh sách.' : 'Gán nhân sự'}
                           className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50/60 px-3 py-1.5 text-[11px] font-bold text-blue-700 hover:bg-blue-100 disabled:opacity-50"
                         >
                           <UserPlus size={13} />
@@ -786,6 +812,10 @@ export function CompanyManagementPortal({ token, company }: CompanyManagementPor
             </div>
           )}
         </div>
+      )}
+
+      {activeTab === 'join-code' && (
+        <CompanyJoinCodePanel token={token} company={company} />
       )}
 
       {/* ============================================================ */}
@@ -1034,6 +1064,12 @@ export function CompanyManagementPortal({ token, company }: CompanyManagementPor
               </button>
             </div>
 
+            {activeBatch.approval_status === 'APPROVED' && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-xs text-emerald-800">
+                Đợt đã được bệnh viện duyệt. Không thể chỉnh sửa, thay đổi nhân sự hoặc hủy đợt.
+              </div>
+            )}
+
             {loadingBatchPatients ? (
               <div className="py-8 text-center text-xs text-slate-400">Đang tải danh sách...</div>
             ) : batchPatients.length === 0 ? (
@@ -1083,7 +1119,7 @@ export function CompanyManagementPortal({ token, company }: CompanyManagementPor
                             : 'Chưa khám'}
                         </span>
 
-                        {!isCompleted && !isCheckedIn && (
+                        {!activeBatch.is_locked && activeBatch.approval_status !== 'APPROVED' && !isCompleted && !isCheckedIn && (
                           <button
                             type="button"
                             onClick={() => handleRemovePatientFromBatch(p.patient_id, p.full_name)}

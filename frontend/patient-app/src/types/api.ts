@@ -25,6 +25,7 @@ export interface PatientProfile {
   company_name?: string | null;
   company_join_status?: 'CHO_DUYET' | 'DA_THAM_GIA' | 'TU_CHOI' | 'DA_ROI' | null;
   company_joined_at?: string | null;
+  rejection_reason?: string | null;
   is_health_share_consented?: boolean;
   creator_type?: 'PATIENT' | 'COMPANY';
 }
@@ -39,6 +40,11 @@ export interface CompanySummary {
   email?: string | null;
   address?: string | null;
   status: string;
+}
+
+export interface CompanyJoinCode {
+  code: string;
+  expires_at: string;
 }
 
 export interface CompanyProfileUpdateRequest {
@@ -63,6 +69,20 @@ export interface HealthSummaryItem {
   general_notes?: string | null;
   publish_status: string;
   published_at: string;
+}
+
+export interface CompanyProfileChangeRequest {
+  id: string;
+  company_id: string;
+  company_name: string;
+  contact_person?: string | null;
+  phone_number?: string | null;
+  email?: string | null;
+  address?: string | null;
+  status: 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
+  submitted_at: string;
+  reviewed_at?: string | null;
+  rejection_reason?: string | null;
 }
 
 export interface CompanyMemberItem {
@@ -101,6 +121,24 @@ export interface CompanyPackageOrderRequest {
   target_group?: string;
 }
 
+export interface CompanyPackageInvoice {
+  id: string;
+  invoice_code: string;
+  company_id: string;
+  company_name_snapshot: string;
+  company_tax_code_snapshot: string;
+  company_package_registration_id: string;
+  package_name_snapshot: string;
+  target_group: string;
+  quantity: number;
+  unit_price: string | number;
+  total_amount: string | number;
+  registered_at: string;
+  valid_from: string;
+  valid_to: string;
+  price_is_estimated: boolean;
+}
+
 export interface CompanyExamBatchItem {
   id: string;
   company_id: string;
@@ -113,6 +151,9 @@ export interface CompanyExamBatchItem {
   general_notes?: string | null;
   status: 'DRAFT' | 'CONFIRMED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
   is_locked: boolean;
+  approval_status: 'NOT_SUBMITTED' | 'PENDING_APPROVAL' | 'APPROVED';
+  approved_at?: string | null;
+  approved_by_id?: string | null;
   locked_at?: string | null;
   unlocked_at?: string | null;
   unlock_reason?: string | null;
@@ -173,9 +214,10 @@ export interface PatientCompanyBatchSummary {
   start_date: string;
   end_date: string;
   status: string;
+  approval_status: 'NOT_SUBMITTED' | 'PENDING_APPROVAL' | 'APPROVED';
   assigned_at: string;
   assignment_status: string;
-  qr_payload: string;
+  qr_payload?: string | null;
 }
 
 

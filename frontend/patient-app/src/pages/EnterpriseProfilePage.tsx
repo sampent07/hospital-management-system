@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Building2,
   Save,
@@ -6,9 +6,14 @@ import {
   AlertTriangle,
   FileCheck,
   Shield,
+  Clock3,
 } from 'lucide-react';
 import { patientApi } from '../services/api';
-import type { CompanySummary, CompanyPackageOption } from '../types/api';
+import type {
+  CompanySummary,
+  CompanyPackageOption,
+  CompanyProfileChangeRequest,
+} from '../types/api';
 
 interface EnterpriseProfilePageProps {
   token: string;
@@ -30,6 +35,36 @@ export function EnterpriseProfilePage({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [profileChangeRequest, setProfileChangeRequest] =
+    useState<CompanyProfileChangeRequest | null>(null);
+  const [loadingRequest, setLoadingRequest] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    patientApi
+      .companyProfileChangeRequest(token, company.id)
+      .then((request) => {
+        if (!active) return;
+        setProfileChangeRequest(request);
+        if (request) {
+          setContactPerson(request.contact_person ?? '');
+          setPhoneNumber(request.phone_number ?? '');
+          setEmail(request.email ?? '');
+          setAddress(request.address ?? '');
+        }
+      })
+      .catch((err: unknown) => {
+        if (active) {
+          setError(err instanceof Error ? err.message : 'Không thể tải trạng thái yêu cầu duyệt.');
+        }
+      })
+      .finally(() => {
+        if (active) setLoadingRequest(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [company.id, token]);
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
@@ -37,16 +72,36 @@ export function EnterpriseProfilePage({
     setError(null);
     setNotice(null);
     try {
-      const updated = await patientApi.updateCompanyProfile(token, company.id, {
+      const request = await patientApi.updateCompanyProfile(token, company.id, {
         contact_person: contactPerson,
         phone_number: phoneNumber,
         email,
         address,
       });
-      onCompanyUpdated(updated);
-      setNotice('Đã cập nhật thông tin hồ sơ doanh nghiệp thành công!');
+      setProfileChangeRequest(request);
+      setNotice('Đã gửi yêu cầu thay đổi hồ sơ. Thông tin chỉ được cập nhật sau khi bệnh viện duyệt.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Lỗi khi cập nhật hồ sơ');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDemoApproval() {
+    if (!profileChangeRequest || profileChangeRequest.status !== 'PENDING_APPROVAL') return;
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const updatedCompany = await patientApi.demoApproveCompanyProfileChangeRequest(
+        profileChangeRequest.id,
+      );
+      const updatedRequest = await patientApi.companyProfileChangeRequest(token, company.id);
+      setProfileChangeRequest(updatedRequest);
+      onCompanyUpdated(updatedCompany);
+      setNotice('Yêu cầu đã được duyệt giả lập cho buổi demo.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể mô phỏng duyệt yêu cầu.');
     } finally {
       setSaving(false);
     }
@@ -72,6 +127,41 @@ export function EnterpriseProfilePage({
         <div className="flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-xs text-emerald-800">
           <CheckCircle2 size={15} className="shrink-0" />
           <span>{notice}</span>
+        </div>
+      )}
+      {profileChangeRequest?.status === 'PENDING_APPROVAL' && (
+        <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+          <Clock3 size={15} className="mt-0.5 shrink-0" />
+          <span>
+            Yêu cầu thay đổi thông tin đang chờ bệnh viện duyệt. Thông tin hiện tại của doanh nghiệp sẽ được giữ nguyên cho đến khi được duyệt.
+          </span>
+        </div>
+      )}
+      {import.meta.env.DEV && profileChangeRequest?.status === 'PENDING_APPROVAL' && (
+        <div className="rounded-xl border border-violet-200 bg-violet-50 p-3">
+          <p className="text-[11px] text-violet-800">
+            Công cụ demo: thao tác này sẽ duyệt yêu cầu trên backend bằng tài khoản admin giả lập.
+          </p>
+          <button
+            type="button"
+            onClick={handleDemoApproval}
+            disabled={saving}
+            className="mt-2 rounded-lg bg-violet-700 px-3 py-2 text-xs font-bold text-white hover:bg-violet-800 disabled:opacity-50"
+          >
+            {saving ? 'Đang duyệt demo...' : 'Duyệt giả lập'}
+          </button>
+        </div>
+      )}
+      {profileChangeRequest?.status === 'REJECTED' && (
+        <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
+          <AlertTriangle size={15} className="mt-0.5 shrink-0" />
+          <span>
+            Yêu cầu thay đổi gần nhất đã bị từ chối
+            {profileChangeRequest.rejection_reason
+              ? `: ${profileChangeRequest.rejection_reason}`
+              : '.'}
+            {' '}Bạn có thể chỉnh sửa thông tin và gửi yêu cầu mới.
+          </span>
         </div>
       )}
 
@@ -122,6 +212,7 @@ export function EnterpriseProfilePage({
             required
             value={contactPerson}
             onChange={(e) => setContactPerson(e.target.value)}
+            disabled={loadingRequest || saving || profileChangeRequest?.status === 'PENDING_APPROVAL'}
             className="w-full rounded-xl border border-slate-200 p-2.5 outline-none focus:border-blue-500 font-medium"
             placeholder="Họ và tên người đại diện"
           />
@@ -135,6 +226,7 @@ export function EnterpriseProfilePage({
               required
               value={phoneNumber}
               onChange={(e) => setPhoneNumber(e.target.value)}
+              disabled={loadingRequest || saving || profileChangeRequest?.status === 'PENDING_APPROVAL'}
               className="w-full rounded-xl border border-slate-200 p-2.5 outline-none focus:border-blue-500"
               placeholder="0912xxxxxx"
             />
@@ -145,6 +237,7 @@ export function EnterpriseProfilePage({
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              disabled={loadingRequest || saving || profileChangeRequest?.status === 'PENDING_APPROVAL'}
               className="w-full rounded-xl border border-slate-200 p-2.5 outline-none focus:border-blue-500"
               placeholder="contact@company.com"
             />
@@ -157,6 +250,7 @@ export function EnterpriseProfilePage({
             type="text"
             value={address}
             onChange={(e) => setAddress(e.target.value)}
+            disabled={loadingRequest || saving || profileChangeRequest?.status === 'PENDING_APPROVAL'}
             className="w-full rounded-xl border border-slate-200 p-2.5 outline-none focus:border-blue-500"
             placeholder="Địa chỉ trụ sở doanh nghiệp"
           />
@@ -165,11 +259,21 @@ export function EnterpriseProfilePage({
         <div className="flex justify-end pt-2 border-t border-slate-100">
           <button
             type="submit"
-            disabled={saving}
+            disabled={
+              loadingRequest ||
+              saving ||
+              profileChangeRequest?.status === 'PENDING_APPROVAL'
+            }
             className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 font-bold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50"
           >
             <Save size={15} />
-            {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
+            {loadingRequest
+              ? 'Đang tải...'
+              : saving
+                ? 'Đang gửi yêu cầu...'
+                : profileChangeRequest?.status === 'PENDING_APPROVAL'
+                  ? 'Đang chờ bệnh viện duyệt'
+                  : 'Gửi yêu cầu duyệt'}
           </button>
         </div>
       </form>

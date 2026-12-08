@@ -118,19 +118,34 @@ export function AppointmentsPage({ token, facilityTimezone, onCheckIn, onNavigat
                     <h4 className="mt-1 text-base font-black text-slate-900">{batch.batch_name}</h4>
                     <p className="mt-0.5 text-xs font-semibold text-blue-700">{batch.package_name}</p>
                   </div>
-                  <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
-                    {batch.assignment_status === 'COMPLETED' ? 'Đã hoàn thành' : batch.assignment_status === 'CHECKED_IN' ? 'Đang khám' : 'Đã phân bổ'}
+                  <span className={`rounded-full px-3 py-1 text-xs font-bold ${
+                    batch.approval_status === 'APPROVED'
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : 'bg-amber-100 text-amber-800'
+                  }`}>
+                    {batch.approval_status !== 'APPROVED'
+                      ? vi.batchApprovalPending
+                      : batch.assignment_status === 'COMPLETED'
+                      ? 'Đã hoàn thành'
+                      : batch.assignment_status === 'CHECKED_IN'
+                      ? 'Đang khám'
+                      : vi.batchApprovalApproved}
                   </span>
                 </div>
-                {/* QR code để quét khi đến khám — tương tự lịch hẹn cá nhân */}
-                <div className="mt-4 flex flex-col items-center gap-3 rounded-2xl bg-white p-4 border border-blue-100 sm:flex-row">
-                  <AppointmentQr value={batch.qr_payload} />
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Mã đợt khám</p>
-                    <p className="mt-1 break-all font-mono text-lg font-black tracking-wider text-slate-900">{batch.batch_code}</p>
-                    <p className="mt-2 text-xs leading-relaxed text-slate-600">Xuất trình mã QR này tại quầy tiếp nhận để vào luồng khám đoàn.</p>
+                {batch.approval_status === 'APPROVED' && batch.qr_payload ? (
+                  <div className="mt-4 flex flex-col items-center gap-3 rounded-2xl bg-white p-4 border border-blue-100 sm:flex-row">
+                    <AppointmentQr value={batch.qr_payload} />
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Mã đợt khám</p>
+                      <p className="mt-1 break-all font-mono text-lg font-black tracking-wider text-slate-900">{batch.batch_code}</p>
+                      <p className="mt-2 text-xs leading-relaxed text-slate-600">Xuất trình mã QR này tại quầy tiếp nhận để vào luồng khám đoàn.</p>
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                    {vi.batchApprovalPatientPendingNotice}
+                  </div>
+                )}
                 <div className="mt-3 grid grid-cols-2 gap-2 rounded-2xl bg-white p-3 text-xs border border-blue-100">
                   <div>
                     <span className="text-slate-400 font-medium">Khoảng thời gian:</span>

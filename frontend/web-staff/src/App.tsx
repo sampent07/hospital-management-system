@@ -5,20 +5,32 @@ import { MyServicePoint } from './pages/MyServicePoint';
 import { DoctorConsultation } from './pages/DoctorConsultation';
 import { Reception } from './pages/Reception';
 import { AdminOverview } from './pages/AdminOverview';
+import { CompanyBatchApprovals } from './pages/CompanyBatchApprovals';
 import { Account, ServicePoint, ServicePointQueueSummary, ExamService, Package } from './types';
 import { useWebSocket } from './hooks/useWebSocket';
 
 export const App: React.FC = () => {
-  const [currentAccount, setCurrentAccount] = useState<Account>({
-    id: 'acc-03-doctor',
-    username: 'doctor',
-    fullName: 'BS. CK1 Nguyễn Văn An',
-    role: 'DOCTOR',
-    employeeCode: 'NV-DOC-01',
-    assignedServicePointId: 'sp-02-internal'
-  });
+  const [currentAccount, setCurrentAccount] = useState<Account>(() =>
+    import.meta.env.DEV
+      ? {
+          id: 'acc-demo-admin',
+          username: 'admin-demo',
+          fullName: 'Quản trị viên demo',
+          role: 'ADMIN'
+        }
+      : {
+          id: 'acc-03-doctor',
+          username: 'doctor',
+          fullName: 'BS. CK1 Nguyễn Văn An',
+          role: 'DOCTOR',
+          employeeCode: 'NV-DOC-01',
+          assignedServicePointId: 'sp-02-internal'
+        }
+  );
 
-  const [currentTab, setCurrentTab] = useState<string>('my-service-point');
+  const [currentTab, setCurrentTab] = useState<string>(
+    import.meta.env.DEV ? 'company-batch-approvals' : 'my-service-point'
+  );
   const [servicePoints, setServicePoints] = useState<ServicePoint[]>([]);
   const [selectedServicePointId, setSelectedServicePointId] = useState<string>('sp-02-internal');
   const [allQueues, setAllQueues] = useState<ServicePointQueueSummary[]>([]);
@@ -226,6 +238,10 @@ export const App: React.FC = () => {
 
           {currentTab === 'admin-overview' && (
             <AdminOverview allQueues={allQueues} />
+          )}
+
+          {currentTab === 'company-batch-approvals' && currentAccount.role === 'ADMIN' && (
+            <CompanyBatchApprovals token="mock-token" />
           )}
         </main>
       </div>

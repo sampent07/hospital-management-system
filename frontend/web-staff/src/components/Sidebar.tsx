@@ -1,6 +1,7 @@
 import React from 'react';
-import { LayoutDashboard, Stethoscope, UserCheck, ShieldCheck, HeartPulse } from 'lucide-react';
+import { ClipboardCheck, LayoutDashboard, Stethoscope, UserCheck, ShieldCheck, HeartPulse } from 'lucide-react';
 import { Role } from '../types';
+import { vi } from '../i18n/vi';
 
 interface SidebarProps {
   currentTab: string;
@@ -60,6 +61,20 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onSelectTab, userR
             <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded font-mono">
               BS
             </span>
+          </button>
+        )}
+
+        {isAdmin && (
+          <button
+            onClick={() => onSelectTab('company-batch-approvals')}
+            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
+              currentTab === 'company-batch-approvals'
+                ? 'bg-primary-600 text-white shadow-md'
+                : 'hover:bg-slate-800 text-slate-300 hover:text-white'
+            }`}
+          >
+            <ClipboardCheck className="w-4 h-4" />
+            <span>{vi.companyBatchApprovals.nav}</span>
           </button>
         )}
 

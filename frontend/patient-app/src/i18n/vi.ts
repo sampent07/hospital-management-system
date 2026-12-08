@@ -291,4 +291,36 @@ export const vi = {
   btnViewAppointments: 'Xem danh sách lịch hẹn',
   nextStep: 'Tiếp tục',
   backStep: 'Quay lại',
+  batchApprovalPending: 'Chờ bệnh viện duyệt',
+  batchApprovalApproved: 'Bệnh viện đã duyệt',
+  batchApprovalPatientPendingNotice:
+    'Đợt khám đang chờ bệnh viện duyệt. Mã check-in sẽ hiển thị sau khi đợt được duyệt.',
+  batchLockSuccess: (batch: string) =>
+    `Đã khóa đợt khám "${batch}" và gửi bệnh viện chờ duyệt. Nhân viên có tài khoản ứng dụng sẽ nhận thông báo trong Smart OPD.`,
+  batchLockedPendingNotice:
+    'Đợt khám đã khóa và đang chờ bệnh viện duyệt. Nếu mở lại để chỉnh sửa, yêu cầu duyệt hiện tại sẽ bị hủy.',
+  batchLockedApprovedNotice: 'Bệnh viện đã duyệt đợt này. Không thể chỉnh sửa, thay đổi nhân sự, mở lại hoặc hủy đợt.',
+  batchLockDialog:
+    'Khóa đợt "{batch}" sẽ chốt danh sách nhân viên và tự động gửi bệnh viện chờ duyệt. Nếu cần chỉnh sửa trước khi được duyệt, bạn phải mở lại đợt; yêu cầu hiện tại sẽ bị hủy và cần gửi lại sau khi khóa lần nữa.',
+  batchUnlockDialog:
+    'Mở lại đợt "{batch}" sẽ hủy yêu cầu duyệt hiện tại. Sau khi chỉnh sửa, bạn cần khóa lại để gửi bệnh viện duyệt lần nữa.',
+  companyInvoicesTitle: 'Hóa đơn gói khám',
+  companyInvoicesDescription: 'Lịch sử đăng ký gói khám của doanh nghiệp.',
+  companyInvoicesDisclaimer:
+    'Bản ghi nội bộ phục vụ tra cứu, không phải hóa đơn VAT và không xác nhận đã thanh toán.',
+  companyInvoicesNumber: 'Mã hóa đơn',
+  companyInvoicesRegisteredAt: 'Thời gian đăng ký',
+  companyInvoicesCompany: 'Doanh nghiệp',
+  companyInvoicesTaxCode: 'Mã số thuế',
+  companyInvoicesPackage: 'Gói khám',
+  companyInvoicesTargetGroup: 'Nhóm đối tượng',
+  companyInvoicesQuantity: 'Số lượng nhân viên',
+  companyInvoicesUnitPrice: 'Đơn giá / người',
+  companyInvoicesTotal: 'Tổng tiền ghi nhận',
+  companyInvoicesValidity: 'Thời hạn gói',
+  companyInvoicesEstimate:
+    'Giá được ước tính theo giá gói hiện tại vì đăng ký này được tạo trước khi hệ thống lưu giá tại thời điểm đặt.',
+  companyInvoicesEmpty: 'Chưa có gói khám nào được đăng ký.',
+  companyInvoicesOrder: 'Đặt gói khám',
+  companyInvoicesLoadError: 'Không thể tải lịch sử hóa đơn.',
 } as const;

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Bell, BellRing, Building2, Check, RefreshCw, Sparkles } from 'lucide-react';
 import { vi } from '../i18n/vi';
 import { patientApi } from '../services/api';
@@ -13,9 +13,10 @@ export function NotificationsPage({
 }) {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(false);
+  const [markingAllRead, setMarkingAllRead] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function fetchNotifications() {
+  const fetchNotifications = useCallback(async () => {
     if (!token) return;
     setLoading(true);
     setError(null);
@@ -28,11 +29,27 @@ export function NotificationsPage({
     } finally {
       setLoading(false);
     }
-  }
+  }, [token, onNotificationsRead]);
 
   useEffect(() => {
-    fetchNotifications();
-  }, [token]);
+    void fetchNotifications();
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void fetchNotifications();
+      }
+    };
+    const intervalId = window.setInterval(refreshWhenVisible, 15000);
+    window.addEventListener('focus', refreshWhenVisible);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', refreshWhenVisible);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
+  }, [fetchNotifications]);
+
+  const unreadCount = notifications.filter((n) => !n.is_read).length;
 
   async function handleMarkRead(notificationId: string) {
     if (!token) return;
@@ -43,11 +60,24 @@ export function NotificationsPage({
       );
       onNotificationsRead?.();
     } catch (err) {
-      console.error('Lỗi khi đánh dấu đã đọc:', err);
+      setError(err instanceof Error ? err.message : 'Không thể đánh dấu thông báo đã đọc');
     }
   }
 
-  const unreadCount = notifications.filter((n) => !n.is_read).length;
+  async function handleMarkAllRead() {
+    if (!token || unreadCount === 0) return;
+    setMarkingAllRead(true);
+    setError(null);
+    try {
+      await patientApi.markAllNotificationsRead(token);
+      setNotifications((current) => current.map((notification) => ({ ...notification, is_read: true })));
+      onNotificationsRead?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể đánh dấu tất cả thông báo đã đọc');
+    } finally {
+      setMarkingAllRead(false);
+    }
+  }
 
   return (
     <section className="space-y-4">
@@ -64,15 +94,27 @@ export function NotificationsPage({
           </h1>
           <p className="page-subtitle mt-0.5">{vi.notificationsDescription}</p>
         </div>
-        <button
-          type="button"
-          onClick={fetchNotifications}
-          disabled={loading}
-          className="rounded-xl border border-slate-200 p-2 text-slate-500 hover:bg-slate-50 transition"
-          title="Làm mới thông báo"
-        >
-          <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
-        </button>
+        <div className="flex items-center gap-2">
+          {unreadCount > 0 && (
+            <button
+              type="button"
+              onClick={() => void handleMarkAllRead()}
+              disabled={markingAllRead}
+              className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-[11px] font-bold text-blue-700 hover:bg-blue-100 disabled:opacity-50"
+            >
+              {markingAllRead ? 'Đang cập nhật...' : 'Đánh dấu tất cả đã đọc'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={fetchNotifications}
+            disabled={loading}
+            className="rounded-xl border border-slate-200 p-2 text-slate-500 hover:bg-slate-50 transition"
+            title="Làm mới thông báo"
+          >
+            <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
+          </button>
+        </div>
       </header>
 
       {error && (
@@ -97,7 +139,8 @@ export function NotificationsPage({
       ) : (
         <div className="space-y-3">
           {notifications.map((n) => {
-            const isCompanyBatch = n.notification_type === 'COMPANY_BATCH_ASSIGNED';
+            const isCompanyBatch = n.notification_type.startsWith('COMPANY_BATCH_');
+            const isCompanyMembershipDecision = n.notification_type.startsWith('COMPANY_MEMBER_');
             const createdDateStr = new Date(n.created_at).toLocaleString('vi-VN', {
               hour: '2-digit',
               minute: '2-digit',
@@ -118,18 +161,22 @@ export function NotificationsPage({
                 <div className="flex items-start gap-3">
                   <span
                     className={`grid h-10 w-10 shrink-0 place-items-center rounded-2xl ${
-                      isCompanyBatch
+                      isCompanyBatch || isCompanyMembershipDecision
                         ? 'bg-blue-100 text-blue-700'
                         : 'bg-emerald-100 text-emerald-700'
                     }`}
                   >
-                    {isCompanyBatch ? <Building2 size={20} /> : <Sparkles size={20} />}
+                    {isCompanyBatch || isCompanyMembershipDecision ? <Building2 size={20} /> : <Sparkles size={20} />}
                   </span>
 
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        {isCompanyBatch ? (
+                        {isCompanyMembershipDecision ? (
+                          <span className="rounded-md bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-800">
+                            Liên kết doanh nghiệp
+                          </span>
+                        ) : isCompanyBatch ? (
                           <span className="rounded-md bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-800">
                             Khám sức khỏe đoàn
                           </span>

@@ -50,6 +50,8 @@
 
 - Gói khám là tập dịch vụ, có **cấp độ**; đối tượng là cá nhân hoặc doanh nghiệp.
 - Doanh nghiệp đăng ký gói theo nhóm nhân viên: mỗi dòng nêu gói, nhóm đối tượng, số người. Số đã dùng không vượt số đăng ký.
+- Mỗi đăng ký gói doanh nghiệp tạo một bản ghi hóa đơn nội bộ cùng giao dịch, lưu ảnh chụp thông tin doanh nghiệp, gói, số lượng, đơn giá, tổng tiền và thời gian đăng ký. Giá của đăng ký mới được chốt theo giá tại thời điểm đặt; đăng ký cũ được điền theo giá gói hiện tại và phải đánh dấu là ước tính. Bản ghi này không xác nhận thanh toán và không thay thế hóa đơn VAT.
+- **Đợt khám doanh nghiệp:** doanh nghiệp khóa danh sách để gửi đợt sang bệnh viện (`approval_status = PENDING_APPROVAL`). Chỉ `ADMIN` mới được duyệt và chỉ khi đợt còn khóa, đang chờ duyệt, chưa hoàn tất/hủy. Mở lại đợt chưa duyệt bắt buộc có lý do, hủy trạng thái chờ duyệt; đợt mở không thể được duyệt, phải khóa lại để gửi lại. Khi duyệt, hệ thống lưu `APPROVED`, người duyệt/thời điểm duyệt và tạo thông báo in-app cho doanh nghiệp. Đợt đã `APPROVED` không được mở lại, chỉnh sửa, thay đổi nhân sự hoặc hủy. Đợt `CANCELLED` cùng các phân công nhân sự của đợt được tự động xóa sau 24 giờ; hồ sơ nhân sự và nhật ký hệ thống bất biến, bao gồm nhật ký tự động xóa, vẫn được giữ lại. Bệnh nhân chỉ nhận mã QR/check-in sau khi đợt được duyệt.
 - Bảng ràng buộc có 4 loại: giữa các gói khám; giữa gói và cấp độ; giữa các bước khám (thứ tự, phụ thuộc, loại trừ); giữa bước khám với gói và cấp độ.
 - **Kiểm tra nhất quán khi tạo hoặc sửa gói.** Gói vi phạm không được lưu.
 - Mọi lộ trình và mọi chỉ định của bác sĩ **phải qua kiểm tra ràng buộc**. Hoạt động hợp lệ do hàm kiểm tra ràng buộc quyết định, **không do AI**.
@@ -100,6 +102,7 @@
 | Nhóm quyền | `ADMIN` | `COORDINATOR` và `DOCTOR` | `PATIENT` |
 |---|---|---|---|
 | Quản lý tài khoản, gói, dịch vụ, ràng buộc, doanh nghiệp, cấu hình | ✅ | ❌ | ❌ |
+| Duyệt đợt khám doanh nghiệp | ✅ | ❌ | ❌ |
 | Dashboard thống kê, kiểm soát nhân viên | ✅ | ❌ | ❌ |
 | Tiếp nhận bệnh nhân, cập nhật trạng thái dịch vụ | ❌ | ✅ | ❌ |
 | Xem danh sách, tiến độ, hàng đợi, lịch sử hành trình | ✅ chỉ xem | ✅ | Chỉ của mình |
@@ -124,7 +127,7 @@
 | Tiến độ dịch vụ của lượt khám | `VisitProgress` |
 | Gói khám, cấp độ gói | `Package`, `PackageTier` |
 | Ràng buộc | `Constraint` |
-| Doanh nghiệp, đăng ký gói của doanh nghiệp | `Company`, `CompanyPackageRegistration` |
+| Doanh nghiệp, đăng ký gói, hóa đơn gói doanh nghiệp | `Company`, `CompanyPackageRegistration`, `CompanyPackageInvoice` |
 | Hàng đợi | `Queue` (dẫn xuất, không có bảng) |
 | Lộ trình, bước lộ trình, quyết định lộ trình | `Route`, `RouteStep`, `RouteDecision` |
 | Chỉ định của bác sĩ | `ServiceOrder` |

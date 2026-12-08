@@ -40,7 +40,7 @@ class CompanyRegistrationRequest(BaseModel):
     email: Optional[str] = Field(default=None, max_length=100)
     company_name: str = Field(min_length=1, max_length=200, description="Tên doanh nghiệp")
     tax_code: str = Field(min_length=5, max_length=50, description="Mã số thuế")
-    company_address: Optional[str] = Field(default=None, description="Địa chỉ doanh nghiệp")
+    company_address: str = Field(min_length=1, max_length=255, description="Địa chỉ doanh nghiệp")
 
 
 class CompanyRegistrationResponse(BaseModel):
@@ -77,6 +77,7 @@ class PatientProfileResponse(BaseModel):
     company_name: Optional[str] = None
     company_join_status: Optional[str] = None  # CHO_DUYET, DA_THAM_GIA, TU_CHOI, DA_ROI
     company_joined_at: Optional[datetime] = None
+    rejection_reason: Optional[str] = None
     is_health_share_consented: bool = False
     creator_type: str = "PATIENT"
 
@@ -406,12 +407,45 @@ class CompanyProfileUpdateRequest(BaseModel):
     address: Optional[str] = Field(default=None, max_length=255)
 
 
+class CompanyProfileChangeRequestResponse(BaseModel):
+    id: str
+    company_id: str
+    company_name: str
+    contact_person: Optional[str] = None
+    phone_number: Optional[str] = None
+    email: Optional[str] = None
+    address: Optional[str] = None
+    status: str
+    submitted_at: datetime
+    reviewed_at: Optional[datetime] = None
+    rejection_reason: Optional[str] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CompanyProfileChangeRejectRequest(BaseModel):
+    rejection_reason: str = Field(min_length=1, max_length=500)
+
+
+class CompanyJoinCodeResponse(BaseModel):
+    code: str
+    expires_at: datetime
+
+
 class CompanyJoinRequest(BaseModel):
     """Bệnh nhân gửi yêu cầu gia nhập Doanh nghiệp."""
     company_id: str
+    invite_code: str = Field(min_length=16, max_length=16, pattern="^[A-Fa-f0-9]{16}$")
     employee_code: Optional[str] = Field(default=None, max_length=50, description="Mã nhân viên nội bộ")
     department: Optional[str] = Field(default=None, max_length=100, description="Phòng ban")
     consent_share_health: bool = Field(default=True, description="Đồng ý chia sẻ tóm tắt sức khỏe")
+
+    @field_validator("invite_code", mode="before")
+    @classmethod
+    def normalize_invite_code(cls, value: str) -> str:
+        if isinstance(value, str):
+            return value.strip().upper()
+        return value
 
 
 class CompanyConsentUpdateRequest(BaseModel):
@@ -521,6 +555,7 @@ class CompanyExamBatchResponse(BaseModel):
     """Chi tiết đợt khám doanh nghiệp (DOTKHAMDOANHNGHIEP) kèm các thuộc tính dẫn xuất."""
     id: str
     company_id: str
+    company_name: Optional[str] = None
     company_package_registration_id: str
     package_name: Optional[str] = None
     batch_code: str
@@ -530,6 +565,9 @@ class CompanyExamBatchResponse(BaseModel):
     general_notes: Optional[str] = None
     status: str
     is_locked: bool = False
+    approval_status: str = "NOT_SUBMITTED"
+    approved_at: Optional[datetime] = None
+    approved_by_id: Optional[str] = None
     locked_at: Optional[datetime] = None
     unlocked_at: Optional[datetime] = None
     unlock_reason: Optional[str] = None
@@ -557,6 +595,27 @@ class CompanyPackageOption(BaseModel):
     valid_from: datetime
     valid_to: datetime
     status: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CompanyPackageInvoiceResponse(BaseModel):
+    """Hóa đơn nội bộ ghi nhận thông tin đăng ký gói của doanh nghiệp."""
+    id: str
+    invoice_code: str
+    company_id: str
+    company_name_snapshot: str
+    company_tax_code_snapshot: str
+    company_package_registration_id: str
+    package_name_snapshot: str
+    target_group: str
+    quantity: int
+    unit_price: Decimal
+    total_amount: Decimal
+    registered_at: datetime
+    valid_from: datetime
+    valid_to: datetime
+    price_is_estimated: bool
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -627,9 +686,10 @@ class PatientCompanyBatchSummary(BaseModel):
     start_date: date
     end_date: date
     status: str
+    approval_status: str
     assigned_at: datetime
     assignment_status: str
-    qr_payload: str  # Mã QR để quét khi khám (dùng batch_code)
+    qr_payload: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 

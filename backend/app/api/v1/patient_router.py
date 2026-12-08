@@ -22,6 +22,8 @@ from app.schemas.patient import (
     PatientProfileUpdate,
     CompanySummaryResponse,
     CompanyProfileUpdateRequest,
+    CompanyProfileChangeRequestResponse,
+    CompanyJoinCodeResponse,
     CompanyJoinRequest,
     CompanyConsentUpdateRequest,
     CompanyMemberListItem,
@@ -33,6 +35,7 @@ from app.schemas.patient import (
     CompanyExamBatchResponse,
     CompanyBatchPatientItem,
     CompanyPackageOption,
+    CompanyPackageInvoiceResponse,
     CompanyPackageOrderRequest,
     BatchAssignPatientsRequest,
     CompanyMemberRejectRequest,
@@ -383,14 +386,52 @@ def get_my_managed_company(
     return PatientService(db).get_managed_company(payload["sub"])
 
 
-@router.patch("/companies/{company_id}", response_model=CompanySummaryResponse, summary="Cập nhật hồ sơ doanh nghiệp")
+@router.post(
+    "/companies/{company_id}/join-codes",
+    response_model=CompanyJoinCodeResponse,
+    summary="Tạo mã tham gia doanh nghiệp dùng một lần",
+)
+def create_company_join_code(
+    company_id: str,
+    payload: dict = Depends(require_permission("account:self_view")),
+    db: Session = Depends(get_db),
+):
+    """Tạo mã chỉ hiển thị ngay lúc tạo, có hiệu lực 10 phút và chỉ dùng một lần."""
+    _check_company_access(company_id, payload, db)
+    return PatientService(db).create_company_join_code(actor_id=payload["sub"], company_id=company_id)
+
+
+@router.get(
+    "/companies/{company_id}/profile-change-request",
+    response_model=Optional[CompanyProfileChangeRequestResponse],
+    summary="Lấy trạng thái yêu cầu thay đổi hồ sơ doanh nghiệp",
+)
+def get_company_profile_change_request(
+    company_id: str,
+    payload: dict = Depends(require_permission("account:self_view")),
+    db: Session = Depends(get_db),
+):
+    _check_company_access(company_id, payload, db)
+    return PatientService(db).get_latest_company_profile_change_request(company_id)
+
+
+@router.post(
+    "/companies/{company_id}/profile-change-request",
+    response_model=CompanyProfileChangeRequestResponse,
+    summary="Gửi yêu cầu thay đổi hồ sơ doanh nghiệp",
+)
+@router.patch(
+    "/companies/{company_id}",
+    response_model=CompanyProfileChangeRequestResponse,
+    summary="Gửi yêu cầu thay đổi hồ sơ doanh nghiệp",
+)
 def update_company_profile(
     company_id: str,
     req: CompanyProfileUpdateRequest,
     payload: dict = Depends(require_permission("account:self_view")),
     db: Session = Depends(get_db),
 ):
-    """Cập nhật thông tin pháp nhân và người đại diện (D02)."""
+    """Gửi thông tin người đại diện và liên hệ để bệnh viện xét duyệt."""
     _check_company_access(company_id, payload, db)
     return PatientService(db).update_company_profile(actor_id=payload["sub"], company_id=company_id, req=req)
 
@@ -482,6 +523,21 @@ def order_company_package(
     """Doanh nghiệp đặt mua gói khám đoàn mới."""
     _check_company_access(company_id, payload, db)
     return PatientService(db).order_company_package(actor_id=payload["sub"], company_id=company_id, req=req)
+
+
+@router.get(
+    "/companies/{company_id}/invoices",
+    response_model=List[CompanyPackageInvoiceResponse],
+    summary="Lịch sử hóa đơn gói khám doanh nghiệp",
+)
+def get_company_package_invoices(
+    company_id: str,
+    payload: dict = Depends(require_permission("account:self_view")),
+    db: Session = Depends(get_db),
+):
+    """Chỉ trả hóa đơn thuộc doanh nghiệp mà tài khoản hiện tại được phép truy cập."""
+    _check_company_access(company_id, payload, db)
+    return PatientService(db).list_company_package_invoices(company_id=company_id)
 
 
 @router.post("/companies/{company_id}/batches", response_model=CompanyExamBatchResponse, summary="Tạo đợt khám mới")
@@ -652,6 +708,17 @@ def mark_notification_read(
     """Bệnh nhân đánh dấu đã đọc thông báo."""
     PatientService(db).mark_notification_as_read(account_id=payload["sub"], notification_id=notification_id)
     return {"message": "Đã đánh dấu thông báo đã đọc"}
+
+
+@router.post("/patients/me/notifications/read-all", summary="Đánh dấu tất cả thông báo đã đọc")
+@router.post("/patient/notifications/read-all", summary="Đánh dấu tất cả thông báo đã đọc (alias)")
+def mark_all_notifications_read(
+    payload: dict = Depends(require_permission("account:self_view")),
+    db: Session = Depends(get_db),
+):
+    """Đánh dấu toàn bộ thông báo chưa đọc của tài khoản hiện tại là đã đọc."""
+    updated_count = PatientService(db).mark_all_notifications_as_read(account_id=payload["sub"])
+    return {"message": "Đã đánh dấu tất cả thông báo đã đọc", "updated_count": updated_count}
 
 
 @router.get("/patients/me/company-batches", response_model=List[PatientCompanyBatchSummary], summary="Các đợt khám doanh nghiệp tôi tham gia")

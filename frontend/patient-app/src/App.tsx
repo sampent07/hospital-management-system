@@ -39,6 +39,7 @@ import type {
   HealthSummaryItem,
   CompanyPackageOption,
   PatientVisit,
+  NotificationItem,
 } from './types/api';
 import type { PatientPage, PreviewFeature } from './types/navigation';
 import { vi } from './i18n/vi';
@@ -62,7 +63,10 @@ export function App() {
   const [members, setMembers] = useState<CompanyMemberItem[]>([]);
   const [summaries, setSummaries] = useState<HealthSummaryItem[]>([]);
   const [packages, setPackages] = useState<CompanyPackageOption[]>([]);
+  const [enterpriseNotifications, setEnterpriseNotifications] = useState<NotificationItem[]>([]);
+  const [enterpriseNotificationsError, setEnterpriseNotificationsError] = useState<string | null>(null);
   const [loadingCompany, setLoadingCompany] = useState(false);
+  const seenEnterpriseNotificationIdsRef = useRef<Set<string>>(new Set());
 
   // Số lượng thông báo chưa đọc của bệnh nhân cá nhân
   const [patientUnreadNotifsCount, setPatientUnreadNotifsCount] = useState<number>(0);
@@ -203,6 +207,21 @@ export function App() {
 
   useEffect(() => {
     void loadPatientNotificationsCount();
+
+    const refreshVisibleNotifications = () => {
+      if (document.visibilityState === 'visible') {
+        void loadPatientNotificationsCount();
+      }
+    };
+    const intervalId = window.setInterval(refreshVisibleNotifications, 15000);
+    window.addEventListener('focus', refreshVisibleNotifications);
+    document.addEventListener('visibilitychange', refreshVisibleNotifications);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', refreshVisibleNotifications);
+      document.removeEventListener('visibilitychange', refreshVisibleNotifications);
+    };
   }, [loadPatientNotificationsCount, page]);
 
   // Tải dữ liệu Doanh nghiệp nếu tài khoản có đại diện công ty
@@ -232,11 +251,91 @@ export function App() {
     }
   }, [session]);
 
+  const loadEnterpriseNotifications = useCallback(async () => {
+    if (!session) return;
+    try {
+      const notifications = await patientApi.myNotifications(session.access_token);
+      const hasNewApproval = notifications.some(
+        (notification) =>
+          notification.notification_type === 'COMPANY_BATCH_APPROVED' &&
+          !seenEnterpriseNotificationIdsRef.current.has(notification.id),
+      );
+      seenEnterpriseNotificationIdsRef.current = new Set(notifications.map((notification) => notification.id));
+      setEnterpriseNotifications(notifications);
+      setEnterpriseNotificationsError(null);
+
+      if (hasNewApproval && company) {
+        try {
+          setBatches(await patientApi.companyBatches(session.access_token, company.id));
+        } catch (err) {
+          console.error('Không thể làm mới danh sách đợt khám sau khi được duyệt:', err);
+        }
+      }
+    } catch (err) {
+      setEnterpriseNotificationsError(
+        err instanceof Error ? err.message : 'Không thể tải thông báo doanh nghiệp.',
+      );
+    }
+  }, [company, session]);
+
+  const markEnterpriseNotificationRead = useCallback(async (notificationId: string) => {
+    if (!session) return;
+    try {
+      await patientApi.markNotificationRead(session.access_token, notificationId);
+      setEnterpriseNotifications((current) =>
+        current.map((notification) =>
+          notification.id === notificationId ? { ...notification, is_read: true } : notification,
+        ),
+      );
+      setEnterpriseNotificationsError(null);
+    } catch (err) {
+      setEnterpriseNotificationsError(
+        err instanceof Error ? err.message : 'Không thể đánh dấu thông báo đã đọc.',
+      );
+    }
+  }, [session]);
+
+  const markAllEnterpriseNotificationsRead = useCallback(async () => {
+    if (!session) return;
+    try {
+      await patientApi.markAllNotificationsRead(session.access_token);
+      setEnterpriseNotifications((current) =>
+        current.map((notification) => ({ ...notification, is_read: true })),
+      );
+      setEnterpriseNotificationsError(null);
+    } catch (err) {
+      setEnterpriseNotificationsError(
+        err instanceof Error ? err.message : 'Không thể đánh dấu tất cả thông báo đã đọc.',
+      );
+    }
+  }, [session]);
+
   useEffect(() => {
     if (session) {
       void loadEnterpriseData();
     }
   }, [session, loadEnterpriseData]);
+
+  useEffect(() => {
+    if (!session || !isEnterpriseUser) {
+      setEnterpriseNotifications([]);
+      setEnterpriseNotificationsError(null);
+      seenEnterpriseNotificationIdsRef.current.clear();
+      return;
+    }
+
+    void loadEnterpriseNotifications();
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void loadEnterpriseNotifications();
+    }, 15000);
+    window.addEventListener('focus', loadEnterpriseNotifications);
+    document.addEventListener('visibilitychange', loadEnterpriseNotifications);
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', loadEnterpriseNotifications);
+      document.removeEventListener('visibilitychange', loadEnterpriseNotifications);
+    };
+  }, [session, isEnterpriseUser, loadEnterpriseNotifications]);
 
   const authenticate = useCallback((nextSession: AuthSession) => {
     saveSession(nextSession);
@@ -274,6 +373,7 @@ export function App() {
   // =========================================================================
   if (isEnterpriseUser) {
     const pendingCount = members.filter((m) => m.company_join_status === 'CHO_DUYET').length;
+    const unreadNotificationCount = enterpriseNotifications.filter((notification) => !notification.is_read).length;
 
     return (
       <div className="app-backdrop min-h-screen text-slate-900">
@@ -313,6 +413,7 @@ export function App() {
                 packages={packages}
                 members={members}
                 summaries={summaries}
+                facilityTimezone={facilityTimezone}
                 initialView={homeSubView}
                 onViewChange={(v) => setHomeSubView(v)}
                 onRefresh={loadEnterpriseData}
@@ -324,7 +425,11 @@ export function App() {
                 batches={batches}
                 members={members}
                 summaries={summaries}
+                notifications={enterpriseNotifications}
+                notificationsError={enterpriseNotificationsError}
                 onNavigate={navigateTo}
+                onMarkRead={markEnterpriseNotificationRead}
+                onMarkAllRead={markAllEnterpriseNotificationsRead}
               />
             )}
 
@@ -366,7 +471,7 @@ export function App() {
               onClick={navigateTo}
               icon={<Bell size={20} />}
               label="Thông báo"
-              badge={pendingCount > 0 ? pendingCount : undefined}
+              badge={unreadNotificationCount > 0 ? unreadNotificationCount : undefined}
             />
             <NavItem
               page="members"

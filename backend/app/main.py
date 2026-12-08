@@ -1,5 +1,9 @@
+import asyncio
+import logging
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.exc import SQLAlchemyError
 from app.core.config import settings
 from app.core.database import engine, Base
 from app.core.exceptions import AppException, app_exception_handler
@@ -11,6 +15,45 @@ import app.models  # Đảm bảo toàn bộ models được nạp vào Base.met
 from app.models.account import Account
 from app.models.customer import Patient
 from app.models.visit import Visit
+from app.services.patient_service import PatientService
+
+logger = logging.getLogger(__name__)
+CANCELLED_BATCH_CLEANUP_INTERVAL_SECONDS = 60 * 60
+
+
+def _delete_expired_cancelled_exam_batches() -> int:
+    db = SessionLocal()
+    try:
+        return PatientService(db).delete_expired_cancelled_exam_batches()
+    finally:
+        db.close()
+
+
+async def _run_cancelled_batch_cleanup() -> None:
+    while True:
+        try:
+            deleted_count = await asyncio.to_thread(_delete_expired_cancelled_exam_batches)
+            if deleted_count:
+                logger.info("Deleted %s expired cancelled company exam batches.", deleted_count)
+        except SQLAlchemyError:
+            logger.exception("Failed to delete expired cancelled company exam batches.")
+        await asyncio.sleep(CANCELLED_BATCH_CLEANUP_INTERVAL_SECONDS)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    cleanup_task = asyncio.create_task(
+        _run_cancelled_batch_cleanup(),
+        name="cancelled-company-exam-batch-cleanup",
+    )
+    try:
+        yield
+    finally:
+        cleanup_task.cancel()
+        try:
+            await cleanup_task
+        except asyncio.CancelledError:
+            pass
 
 # Tự động tạo bảng nếu đang chạy thử nghiệm
 Base.metadata.create_all(bind=engine)
@@ -20,6 +63,7 @@ app = FastAPI(
     openapi_url=f"{settings.API_V1_STR}/openapi.json",
     docs_url=f"{settings.API_V1_STR}/docs",
     redoc_url=f"{settings.API_V1_STR}/redoc",
+    lifespan=lifespan,
     description="Hệ thống điều phối khám chữa bệnh thông minh (Smart OPD Orchestration Platform)",
     version="1.0.0"
 )

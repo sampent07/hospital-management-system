@@ -86,6 +86,40 @@ class Company(Base):
     exam_batches = relationship("CompanyExamBatch", back_populates="company")
 
 
+class CompanyProfileChangeRequest(Base):
+    """Yêu cầu doanh nghiệp thay đổi thông tin liên hệ, cần bệnh viện duyệt."""
+    __tablename__ = "company_profile_change_requests"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    company_id = Column(String(36), ForeignKey("companies.id"), nullable=False, index=True)
+    contact_person = Column(String(100), nullable=True)
+    phone_number = Column(String(20), nullable=True)
+    email = Column(String(100), nullable=True)
+    address = Column(Text, nullable=True)
+    status = Column(String(30), nullable=False, default="PENDING_APPROVAL", index=True)
+    submitted_at = Column(DateTime(timezone=True), default=get_utc_now, nullable=False)
+    reviewed_at = Column(DateTime(timezone=True), nullable=True)
+    reviewed_by_id = Column(String(36), ForeignKey("accounts.id"), nullable=True)
+    rejection_reason = Column(Text, nullable=True)
+
+    company = relationship("Company")
+    reviewed_by = relationship("Account")
+
+
+class CompanyJoinCode(Base):
+    """Mã một lần để xác thực yêu cầu bệnh nhân gia nhập doanh nghiệp."""
+    __tablename__ = "company_join_codes"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    company_id = Column(String(36), ForeignKey("companies.id"), nullable=False, index=True)
+    code_hash = Column(String(64), nullable=False, unique=True, index=True)
+    expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
+    used_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=get_utc_now, nullable=False)
+
+    company = relationship("Company")
+
+
 class CompanyPackageRegistration(Base):
     """Doanh nghiệp đăng ký gói khám cho nhân viên."""
     __tablename__ = "company_package_registrations"
@@ -103,6 +137,32 @@ class CompanyPackageRegistration(Base):
     company = relationship("Company", back_populates="package_registrations")
     package = relationship("Package")
     exam_batches = relationship("CompanyExamBatch", back_populates="package_registration")
+
+
+class CompanyPackageInvoice(Base):
+    """Bản ghi hóa đơn nội bộ cho một lần đăng ký gói khám doanh nghiệp."""
+    __tablename__ = "company_package_invoices"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    invoice_code = Column(String(50), unique=True, nullable=False)
+    company_id = Column(String(36), ForeignKey("companies.id"), nullable=False, index=True)
+    company_package_registration_id = Column(
+        String(36),
+        ForeignKey("company_package_registrations.id"),
+        nullable=False,
+        unique=True,
+    )
+    company_name_snapshot = Column(String(200), nullable=False)
+    company_tax_code_snapshot = Column(String(50), nullable=False)
+    package_name_snapshot = Column(String(150), nullable=False)
+    target_group = Column(String(100), nullable=False)
+    quantity = Column(Integer, nullable=False)
+    unit_price = Column(Numeric(12, 2), nullable=False)
+    total_amount = Column(Numeric(14, 2), nullable=False)
+    registered_at = Column(DateTime(timezone=True), nullable=False)
+    valid_from = Column(DateTime(timezone=True), nullable=False)
+    valid_to = Column(DateTime(timezone=True), nullable=False)
+    price_is_estimated = Column(Boolean, nullable=False, default=False)
 
 
 def generate_batch_code():
@@ -123,6 +183,9 @@ class CompanyExamBatch(Base):
     general_notes = Column(Text, nullable=True)  # GhiChuChung
     status = Column(String(20), nullable=False, default="DRAFT")  # DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, CANCELLED
     is_locked = Column(Boolean, nullable=False, default=False)  # Đã khóa chốt danh sách khám
+    approval_status = Column(String(30), nullable=False, default="NOT_SUBMITTED")
+    approved_at = Column(DateTime(timezone=True), nullable=True)
+    approved_by_id = Column(String(36), ForeignKey("accounts.id"), nullable=True)
     locked_at = Column(DateTime(timezone=True), nullable=True)  # Thời điểm khóa đợt
     unlocked_at = Column(DateTime(timezone=True), nullable=True)  # Thời điểm mở lại đợt
     unlock_reason = Column(Text, nullable=True)  # Lý do mở lại đợt bắt buộc
@@ -132,6 +195,7 @@ class CompanyExamBatch(Base):
     company = relationship("Company", back_populates="exam_batches")
     package_registration = relationship("CompanyPackageRegistration", back_populates="exam_batches")
     batch_patients = relationship("CompanyBatchPatient", back_populates="batch", cascade="all, delete-orphan")
+    approved_by = relationship("Account", foreign_keys=[approved_by_id])
 
 
 class CompanyBatchPatient(Base):

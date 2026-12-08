@@ -1,15 +1,121 @@
 from typing import List, Dict, Any
 from fastapi import APIRouter, Depends
-from sqlalchemy.orm import Session
 from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
 from app.core.database import get_db
+from app.core.exceptions import PermissionDenied
 from app.core.permissions import require_permission
 from app.models.account import Account, SystemLog
 from app.models.service import ServicePoint
 from app.models.visit import Visit, VisitProgress
 from app.schemas.auth import AccountResponse
+from app.schemas.patient import (
+    CompanyBatchPatientItem,
+    CompanyExamBatchResponse,
+    CompanyProfileChangeRejectRequest,
+    CompanyProfileChangeRequestResponse,
+    CompanySummaryResponse,
+)
+from app.services.patient_service import PatientService
 
 router = APIRouter(prefix="/admin", tags=["Quản trị viên (Admin)"])
+
+
+@router.get(
+    "/company-exam-batches/pending",
+    response_model=List[CompanyExamBatchResponse],
+    summary="Danh sách đợt khám doanh nghiệp chờ duyệt",
+)
+def list_pending_company_exam_batches(
+    payload: dict = Depends(require_permission("company:manage")),
+    db: Session = Depends(get_db),
+):
+    """Trả về các đợt khám doanh nghiệp đang khóa và chờ duyệt."""
+    return PatientService(db).list_pending_company_exam_batches()
+
+
+@router.get(
+    "/company-exam-batches/pending/{batch_id}/patients",
+    response_model=List[CompanyBatchPatientItem],
+    summary="Danh sách nhân viên của đợt khám chờ duyệt",
+)
+def list_pending_company_exam_batch_patients(
+    batch_id: str,
+    payload: dict = Depends(require_permission("company:manage")),
+    db: Session = Depends(get_db),
+):
+    """Trả về danh sách nhân viên để admin kiểm tra trước khi duyệt đợt."""
+    return PatientService(db).list_company_batch_patients_for_approval(batch_id)
+
+
+@router.post(
+    "/company-exam-batches/{batch_id}/approve",
+    response_model=CompanyExamBatchResponse,
+    summary="Duyệt đợt khám doanh nghiệp",
+)
+def approve_company_exam_batch(
+    batch_id: str,
+    payload: dict = Depends(require_permission("company:manage")),
+    db: Session = Depends(get_db),
+):
+    """Duyệt đợt khám đang khóa và chờ duyệt."""
+    return PatientService(db).approve_company_exam_batch(payload["sub"], batch_id)
+
+
+@router.get(
+    "/company-profile-change-requests/pending",
+    response_model=List[CompanyProfileChangeRequestResponse],
+    summary="Danh sách yêu cầu thay đổi hồ sơ doanh nghiệp chờ duyệt",
+)
+def list_pending_company_profile_change_requests(
+    payload: dict = Depends(require_permission("company:manage")),
+    db: Session = Depends(get_db),
+):
+    return PatientService(db).list_pending_company_profile_change_requests()
+
+
+@router.post(
+    "/company-profile-change-requests/{request_id}/approve",
+    response_model=CompanySummaryResponse,
+    summary="Duyệt yêu cầu thay đổi hồ sơ doanh nghiệp",
+)
+def approve_company_profile_change_request(
+    request_id: str,
+    payload: dict = Depends(require_permission("company:manage")),
+    db: Session = Depends(get_db),
+):
+    return PatientService(db).approve_company_profile_change_request(payload["sub"], request_id)
+
+
+@router.post(
+    "/company-profile-change-requests/{request_id}/demo-approve",
+    response_model=CompanySummaryResponse,
+    summary="Duyệt giả lập yêu cầu thay đổi hồ sơ doanh nghiệp (chỉ chế độ demo)",
+)
+def demo_approve_company_profile_change_request(
+    request_id: str,
+    payload: dict = Depends(require_permission("company:manage")),
+    db: Session = Depends(get_db),
+):
+    if not settings.DEMO_MODE:
+        raise PermissionDenied("Chức năng duyệt giả lập chỉ khả dụng trong chế độ demo.")
+    return PatientService(db).approve_company_profile_change_request(payload["sub"], request_id)
+
+
+@router.post(
+    "/company-profile-change-requests/{request_id}/reject",
+    response_model=CompanyProfileChangeRequestResponse,
+    summary="Từ chối yêu cầu thay đổi hồ sơ doanh nghiệp",
+)
+def reject_company_profile_change_request(
+    request_id: str,
+    req: CompanyProfileChangeRejectRequest,
+    payload: dict = Depends(require_permission("company:manage")),
+    db: Session = Depends(get_db),
+):
+    return PatientService(db).reject_company_profile_change_request(payload["sub"], request_id, req)
 
 
 @router.get("/accounts", response_model=List[AccountResponse], summary="Quản lý danh sách tài khoản")

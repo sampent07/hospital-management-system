@@ -87,3 +87,24 @@ export interface Route {
   estimatedTotalDurationSeconds: number;
   steps: RouteStep[];
 }
+
+export interface PendingCompanyExamBatch {
+  id: string;
+  company_name?: string | null;
+  batch_code: string;
+  name: string;
+  package_name?: string | null;
+  start_date: string;
+  end_date: string;
+  general_notes?: string | null;
+  total_patients: number;
+  locked_at?: string | null;
+}
+
+export interface CompanyBatchApprovalPatient {
+  patient_id: string;
+  patient_code: string;
+  employee_code?: string | null;
+  department?: string | null;
+  full_name: string;
+}

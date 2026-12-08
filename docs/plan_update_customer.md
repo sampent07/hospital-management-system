@@ -17,8 +17,8 @@ Hệ thống mở rộng hỗ trợ toàn diện phân hệ Doanh nghiệp (B2B 
 ### 1.2. Danh mục 19 Use Cases của Doanh nghiệp (9 chính, 10 con)
 | Mã | Tên Use Case | Quan hệ | Ghi chú / Ánh xạ kỹ thuật |
 | :--- | :--- | :--- | :--- |
-| **D01** | Đăng nhập (dùng chung) | `<<extend>>` D01.1, D01.2 | Đăng nhập trực tiếp trên App / Web |
-| **D01.1** | Đăng ký tài khoản doanh nghiệp | extend D01 | Doanh nghiệp gửi thông tin, chờ Admin duyệt (`PENDING_APPROVAL`) |
+| **D01** | Đăng nhập (dùng chung) | `<<extend>>` D01.1, D01.2 | Đăng nhập trực tiếp trên App / Web; màn hình đăng ký tách tab cá nhân và doanh nghiệp |
+| **D01.1** | Đăng ký tài khoản doanh nghiệp | extend D01 | Gửi thông tin pháp nhân (tên, MST, địa chỉ), người đại diện và tài khoản đăng nhập; doanh nghiệp ở trạng thái chờ bệnh viện xét duyệt, tài khoản chỉ kích hoạt sau khi duyệt |
 | **D01.2** | Quên mật khẩu | extend D01 | Khôi phục mật khẩu qua email người liên hệ |
 | **D02** | Quản lý hồ sơ doanh nghiệp | — | Xem/sửa thông tin pháp nhân (MST, địa chỉ, người liên hệ). Không có dữ liệu cá nhân |
 | **D03** | Duyệt yêu cầu tham gia | — | Xem yêu cầu chờ, đối chiếu mã nhân viên (`employee_code`), bộ phận (`department`), duyệt hoặc từ chối kèm lý do (`rejection_reason`) |
@@ -28,8 +28,8 @@ Hệ thống mở rộng hỗ trợ toàn diện phân hệ Doanh nghiệp (B2B 
 | **D04.3** | Xóa nhân viên khỏi doanh nghiệp | extend D04 | Hủy liên kết nhân viên (`company_join_status = 'DA_ROI'`), thu hồi ngay quyền xem |
 | **D05** | Tạo đợt khám cho nhân viên | `<<include>>` D05.1 | Tạo bản ghi `DOTKHAMDOANHNGHIEP`, gán nhân viên vào đợt khám |
 | **D05.1** | Kiểm tra ràng buộc gói | include D05 | Kiểm tra điều kiện gói (đối tượng, độ tuổi, giới tính, không trùng đợt) |
-| **D06** | Quản lý đợt khám | `<<extend>>` D06.1, D06.2 | Quản lý vòng đời đợt khám (Draft -> Confirmed -> In Progress -> Completed) |
-| **D06.1** | Chỉnh sửa đợt khám | extend D06 | Thêm/bớt nhân viên, đổi thời gian trước hạn chót |
+| **D06** | Quản lý đợt khám | `<<extend>>` D06.1, D06.2 | Quản lý vòng đời khám và duyệt bệnh viện; doanh nghiệp khóa để gửi duyệt danh sách nhân sự |
+| **D06.1** | Chỉnh sửa đợt khám | extend D06 | Mở lại đợt chưa được duyệt (bắt buộc lý do); yêu cầu duyệt bị hủy và phải khóa lại để gửi lại |
 | **D06.2** | Hủy đợt khám | extend D06 | Hủy đợt khám trước khi bắt đầu |
 | **D07** | Theo dõi tiến độ đợt khám | — | Bảng đếm số lượng: `[TongSoNhanVien]`, `[SoDaKham]`, `Chưa khám`, `[SoVang]` |
 | **D08** | Xem sức khỏe tổng quát nhân viên | `<<extend>>` D08.1, D08.2 | Xem `TOMTATSUCKHOE` (chỉ nhân viên có `DongYChiaSeSucKhoe = True`) |
@@ -107,6 +107,11 @@ erDiagram
         date DenNgay
         text GhiChuChung
         string TrangThai "DRAFT | CONFIRMED | IN_PROGRESS | COMPLETED | CANCELLED"
+        bool DaKhoaDanhSach
+        string TrangThaiDuyet "NOT_SUBMITTED | PENDING_APPROVAL | APPROVED"
+        datetime ThoiDiemKhoa
+        datetime ThoiDiemDuyet
+        string MaAdminDuyet FK
         datetime ThoiDiemTao
         datetime ThoiDiemXacNhan
         int TongSoNhanVien "Thuoc tinh dan xuat"
@@ -148,7 +153,10 @@ erDiagram
 1. **Điều kiện gán vào đợt khám:** Bệnh nhân phải có `TrangThaiThamGiaDN == 'DA_THAM_GIA'` và khớp với nhóm đối tượng của gói (D05.1).
 2. **Giới hạn số lượng:** Tổng số nhân viên gán vào các đợt khám của một hợp đồng gói không vượt quá `SoLuong` của `GOIDOANHNGHIEP`.
 3. **Chỉnh sửa / Hủy đợt:** Chỉ được phép chỉnh sửa danh sách hoặc hủy đợt khi đợt khám ở trạng thái `DRAFT` hoặc trước ngày `TuNgay` (D06.1, D06.2).
-4. **Công thức tính tiến độ thời gian thực (D07):**
+4. **Gửi bệnh viện duyệt:** Khi doanh nghiệp khóa đợt, hệ thống chốt danh sách và đặt `TrangThaiDuyet = 'PENDING_APPROVAL'`; admin bệnh viện thấy đợt trong danh sách chờ duyệt.
+5. **Điều kiện duyệt:** Admin chỉ duyệt đợt đang khóa và đang `PENDING_APPROVAL`. Khi duyệt, lưu người duyệt/thời điểm duyệt và chuyển sang `APPROVED`.
+6. **Mở lại / gửi lại:** Đợt chưa được duyệt có thể mở lại với lý do bắt buộc; trạng thái chờ duyệt bị hủy, đợt đang mở không thể được duyệt. Doanh nghiệp phải khóa lại để gửi yêu cầu mới. Đợt `APPROVED` không được mở lại.
+7. **Công thức tính tiến độ thời gian thực (D07):**
    - `TongSoNhanVien` = `COUNT(PHANBODOTKHAM WHERE MaDotKham = X)`
    - `SoDaKham` = `COUNT(PHANBODOTKHAM WHERE MaDotKham = X AND TrangThai = 'COMPLETED')`
    - `ChuaKham` = `COUNT(PHANBODOTKHAM WHERE MaDotKham = X AND TrangThai IN ('ASSIGNED', 'CHECKED_IN'))`
