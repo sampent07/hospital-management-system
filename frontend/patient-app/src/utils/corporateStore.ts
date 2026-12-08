@@ -232,6 +232,9 @@ export const defaultCorporateBookings: BookingAppointment[] = [
     bookingCode: 'DK-CORP-202612-01',
     status: 'CONFIRMED',
     adminConfirmationStatus: 'UNCONFIRMED',
+    validFrom: '2026-12-01',
+    validTo: '2026-12-20',
+    boardApprovalStatus: 'APPROVED',
     paymentStatus: 'PAID_QR',
     paymentMethod: 'VIETQR',
     paidAt: '2026-11-28T08:00:00Z',
@@ -261,6 +264,9 @@ export const defaultCorporateBookings: BookingAppointment[] = [
     bookingCode: 'DK-CORP-202612-02',
     status: 'CONFIRMED',
     adminConfirmationStatus: 'CONFIRMED',
+    validFrom: '2026-12-01',
+    validTo: '2026-12-28',
+    boardApprovalStatus: 'APPROVED',
     paymentStatus: 'PAID_QR',
     paymentMethod: 'VIETQR',
     paidAt: '2026-11-29T09:30:00Z',
@@ -290,6 +296,9 @@ export const defaultCorporateBookings: BookingAppointment[] = [
     bookingCode: 'DK-CORP-202609-01',
     status: 'COMPLETED',
     adminConfirmationStatus: 'CONFIRMED',
+    validFrom: '2026-09-01',
+    validTo: '2026-09-18',
+    boardApprovalStatus: 'APPROVED',
     paymentStatus: 'PAID_QR',
     paymentMethod: 'VIETQR',
     paidAt: '2026-09-15T08:00:00Z',
@@ -319,6 +328,9 @@ export const defaultCorporateBookings: BookingAppointment[] = [
     bookingCode: 'DK-CORP-202611-EXP',
     status: 'CONFIRMED',
     adminConfirmationStatus: 'CONFIRMED',
+    validFrom: '2026-11-01',
+    validTo: '2026-11-25',
+    boardApprovalStatus: 'APPROVED',
     paymentStatus: 'PAID_QR',
     paymentMethod: 'VIETQR',
     paidAt: '2026-11-18T08:00:00Z',
@@ -1707,6 +1719,182 @@ export function getUserExamResultSharePreference(identity: {
     return map[identity.patientCode];
   }
   return false;
+}
+
+export interface CsvImportEmployeeRow {
+  fullName: string;
+  phoneNumber: string;
+  idCardNumber: string;
+  dateOfBirth: string;
+  gender: 'Nam' | 'Nữ';
+  employeeCode: string;
+  department: string;
+}
+
+/** Gán toàn bộ nhân viên đang hoạt động (APPROVED) của công ty vào một đợt khám chưa khóa */
+export function assignAllApprovedMembersToBatch(
+  batchCode: string,
+  companyId: string,
+  maxLimit: number
+): { participants: CorporateExamParticipant[]; addedCount: number; error?: string } {
+  const current = getCorporateParticipants();
+  if (isSplitBatchLocked(batchCode)) {
+    return {
+      participants: current,
+      addedCount: 0,
+      error: 'Đợt khám đang ở trạng thái Đã Khóa nên không thể gán thêm nhân viên!'
+    };
+  }
+
+  const approvedMembers = getCompanyMemberships().filter(
+    (m) => m.companyId === companyId && m.status === 'APPROVED'
+  );
+  const inBatch = current.filter((p) => p.bookingCode === batchCode);
+  const existingKeys = new Set(inBatch.map((p) => p.userId));
+  const candidates = approvedMembers.filter((m) => !existingKeys.has(m.userId));
+  const remaining = Math.max(0, maxLimit - inBatch.length);
+
+  if (remaining <= 0) {
+    return {
+      participants: current,
+      addedCount: 0,
+      error: `Đợt khám đã đủ tối đa (${maxLimit}/${maxLimit}) nhân viên.`
+    };
+  }
+
+  if (candidates.length === 0) {
+    return {
+      participants: current,
+      addedCount: 0,
+      error: 'Tất cả nhân viên đang hoạt động của công ty đã được gán vào đợt này.'
+    };
+  }
+
+  const toAssign = candidates.slice(0, remaining);
+  const updated = addMembersToCorporateBooking(batchCode, toAssign, maxLimit);
+  return { participants: updated, addedCount: toAssign.length };
+}
+
+/** Import danh sách nhân viên hợp lệ từ file CSV vào đợt khám */
+export function importCsvParticipantsToBatch(
+  batchCode: string,
+  rows: CsvImportEmployeeRow[],
+  maxLimit: number
+): { participants: CorporateExamParticipant[]; addedCount: number; error?: string } {
+  const current = getCorporateParticipants();
+  if (isSplitBatchLocked(batchCode)) {
+    return {
+      participants: current,
+      addedCount: 0,
+      error: 'Đợt khám đang ở trạng thái Đã Khóa nên không thể import nhân viên!'
+    };
+  }
+
+  const inBatch = current.filter((p) => p.bookingCode === batchCode);
+  const remaining = Math.max(0, maxLimit - inBatch.length);
+  if (remaining <= 0) {
+    return {
+      participants: current,
+      addedCount: 0,
+      error: `Đợt khám đã đủ tối đa ${maxLimit} nhân viên.`
+    };
+  }
+
+  const nowYear = new Date().getFullYear();
+  const batchSlice = rows.slice(0, remaining);
+  const tsBase = Date.now();
+  const additions: CorporateExamParticipant[] = batchSlice.map((row, idx) => {
+    const birthYear = parseInt(row.dateOfBirth.slice(0, 4), 10);
+    const computedAge =
+      !Number.isNaN(birthYear) && birthYear > 1920 && birthYear <= nowYear
+        ? nowYear - birthYear
+        : 28;
+    return {
+      id: `part-csv-${batchCode}-${tsBase}-${idx}`,
+      bookingCode: batchCode,
+      userId: `csv-${row.employeeCode || tsBase}-${idx}`,
+      patientCode: row.employeeCode || `NV-${String(tsBase + idx).slice(-6)}`,
+      fullName: row.fullName,
+      phone: row.phoneNumber,
+      gender: row.gender,
+      age: computedAge,
+      department: row.department || 'Nhân viên công ty',
+      idCardNumber: row.idCardNumber,
+      dateOfBirth: row.dateOfBirth,
+      employeeCode: row.employeeCode,
+      progressStatus: 'NOT_SCHEDULED',
+      examStatus: 'NOT_EXAMINED'
+    };
+  });
+
+  const updated = [...current, ...additions];
+  saveCorporateParticipants(updated);
+  return { participants: updated, addedCount: additions.length };
+}
+
+/** Xác định trạng thái tiến độ 4 mức của nhân viên trong đợt khám: Chưa đặt lịch / Đã đặt lịch / Đã khám / Hết hạn */
+export function getParticipantProgressStatus(
+  part: CorporateExamParticipant,
+  batchEndDate: string,
+  todayStr: string
+): 'NOT_SCHEDULED' | 'SCHEDULED' | 'EXAMINED' | 'EXPIRED' {
+  if (part.examStatus === 'EXAMINED' || part.progressStatus === 'EXAMINED') {
+    return 'EXAMINED';
+  }
+  if (batchEndDate && batchEndDate < todayStr) {
+    return 'EXPIRED';
+  }
+  if (part.progressStatus === 'SCHEDULED' || Boolean(part.scheduledDate)) {
+    return 'SCHEDULED';
+  }
+  return 'NOT_SCHEDULED';
+}
+
+/** Bệnh nhân cá nhân đặt lịch hoặc đổi lịch khám trong khoảng hiệu lực của suất gói doanh nghiệp */
+export function scheduleParticipantBatchSlot(
+  participantId: string,
+  scheduledDate: string
+): CorporateExamParticipant[] {
+  const list = getCorporateParticipants();
+  const updated = list.map((p) =>
+    p.id === participantId
+      ? {
+          ...p,
+          scheduledDate,
+          progressStatus: 'SCHEDULED' as const
+        }
+      : p
+  );
+  saveCorporateParticipants(updated);
+  try {
+    window.dispatchEvent(new CustomEvent('smart-opd-notifications-updated'));
+  } catch {
+    // ignore
+  }
+  return updated;
+}
+
+/** Bệnh nhân cá nhân thu hồi lịch đã đặt (chưa check-in & chưa hết hạn) -> quay về Khả dụng */
+export function cancelParticipantBatchSchedule(
+  participantId: string
+): CorporateExamParticipant[] {
+  const list = getCorporateParticipants();
+  const updated = list.map((p) =>
+    p.id === participantId
+      ? {
+          ...p,
+          scheduledDate: undefined,
+          progressStatus: 'NOT_SCHEDULED' as const
+        }
+      : p
+  );
+  saveCorporateParticipants(updated);
+  try {
+    window.dispatchEvent(new CustomEvent('smart-opd-notifications-updated'));
+  } catch {
+    // ignore
+  }
+  return updated;
 }
 
 /** Cập nhật quyền chia sẻ chi tiết kết quả khám cho doanh nghiệp và đồng bộ giữa các tab */

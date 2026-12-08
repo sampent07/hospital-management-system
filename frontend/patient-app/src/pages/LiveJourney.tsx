@@ -1,6 +1,6 @@
-import React from 'react';
-import { CheckCircle2, Clock, MapPin, Navigation, Info, ShieldAlert, FileText, Award } from 'lucide-react';
-import { Route } from '../types';
+import React, { useState } from 'react';
+import { CheckCircle2, Clock, MapPin, Navigation, Info, ShieldAlert, FileText, Award, Lock, KeyRound, X } from 'lucide-react';
+import { Route, RouteStep } from '../types';
 import { formatDurationMinutes } from '../utils/formatTime';
 
 interface LiveJourneyProps {
@@ -14,6 +14,20 @@ export const LiveJourney: React.FC<LiveJourneyProps> = ({
   queueNumber,
   onGoToResults
 }) => {
+  const [locallyConfirmedIds, setLocallyConfirmedIds] = useState<string[]>([]);
+  const [confirmModalStep, setConfirmModalStep] = useState<RouteStep | null>(null);
+  const [confirmStage, setConfirmStage] = useState<1 | 2>(1);
+  const [roomCodeInput, setRoomCodeInput] = useState<string>('');
+  const [confirmError, setConfirmError] = useState<string | null>(null);
+  const [sentNotice, setSentNotice] = useState<string | null>(null);
+
+  /** Tạo mã xác nhận 4 ký tự theo phòng khám để chống bấm nhầm */
+  const getExpectedRoomCode = (step: RouteStep): string => {
+    const digits = (step.roomNumber || '').replace(/\D/g, '');
+    if (digits.length >= 3) return `P${digits.slice(-3)}`.toUpperCase();
+    return `PK0${step.stepOrder}`.slice(0, 4).toUpperCase();
+  };
+
   if (!currentRoute || currentRoute.steps.length === 0) {
     return (
       <div className="bg-white rounded-3xl p-12 text-center space-y-4 border border-slate-200 shadow-sm">
@@ -141,8 +155,10 @@ export const LiveJourney: React.FC<LiveJourneyProps> = ({
 
           <div className="space-y-4 relative before:absolute before:left-3.5 before:top-4 before:bottom-4 before:w-0.5 before:bg-slate-200">
             {currentRoute.steps.map((st) => {
-              const isCompleted = st.status === 'COMPLETED';
-              const isCurrent = !isAllCompleted && st.id === activeStep.id;
+              const isCompleted =
+                st.status === 'COMPLETED' || locallyConfirmedIds.includes(st.id);
+              const isCurrent = !isAllCompleted && st.id === activeStep.id && !isCompleted;
+              const isNotStartedLocked = !isCompleted && !isCurrent;
 
               return (
                 <div key={st.id} className="relative flex items-start gap-4 pl-1">
@@ -191,7 +207,7 @@ export const LiveJourney: React.FC<LiveJourneyProps> = ({
                       )}
                     </div>
 
-                    <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                    <div className="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
                       <span className="flex items-center gap-1">
                         <Clock className="w-3.5 h-3.5 text-slate-400" />
                         {isCompleted ? (
@@ -204,9 +220,37 @@ export const LiveJourney: React.FC<LiveJourneyProps> = ({
                           </>
                         )}
                       </span>
-                      <span className="text-emerald-700 font-semibold">
-                        {isCompleted ? '✓ Đã có kết quả' : `Khám: ~${formatDurationMinutes(st.estimatedServiceSeconds)}`}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-emerald-700 font-semibold">
+                          {isCompleted ? '✓ Đã có kết quả' : `Khám: ~${formatDurationMinutes(st.estimatedServiceSeconds)}`}
+                        </span>
+                        {isCurrent && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setConfirmModalStep(st);
+                              setConfirmStage(1);
+                              setRoomCodeInput('');
+                              setConfirmError(null);
+                            }}
+                            className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer shadow-2xs"
+                          >
+                            <KeyRound className="w-3 h-3" />
+                            <span>Xác Nhận Bước</span>
+                          </button>
+                        )}
+                        {isNotStartedLocked && (
+                          <button
+                            type="button"
+                            disabled
+                            title="Khóa nút xác nhận ở bước NOT_STARTED để chống bấm nhầm"
+                            className="px-2.5 py-1 bg-slate-100 text-slate-400 border border-slate-200 rounded-lg text-[11px] font-semibold flex items-center gap-1 cursor-not-allowed"
+                          >
+                            <Lock className="w-3 h-3" />
+                            <span>Khóa (Chưa đến lượt)</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -372,6 +416,145 @@ export const LiveJourney: React.FC<LiveJourneyProps> = ({
           </div>
         </div>
       </div>
+
+      {/* HỘP THOẠI XÁC NHẬN BƯỚC AN TOÀN 2 BƯỚC (MÃ 4 KÝ TỰ + CẢNH BÁO CHỐNG BẤM NHẦM) */}
+      {confirmModalStep && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+          <div className="bg-white w-full max-w-md rounded-3xl shadow-2xl border-2 border-blue-200 overflow-hidden">
+            <div className="p-5 border-b border-slate-100 flex items-start justify-between gap-3 bg-blue-50/70">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider bg-blue-600 text-white px-2.5 py-0.5 rounded-full">
+                  Xác Nhận Bước #{confirmModalStep.stepOrder} (Bước {confirmStage}/2)
+                </span>
+                <h3 className="text-base font-black text-slate-900 mt-1.5">
+                  {confirmModalStep.serviceName}
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {confirmModalStep.servicePointName} • {confirmModalStep.roomNumber || 'Phòng khám'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfirmModalStep(null)}
+                className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {confirmStage === 1 ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const expected = getExpectedRoomCode(confirmModalStep);
+                  if (roomCodeInput.trim().toUpperCase() !== expected) {
+                    setConfirmError(`Mã xác nhận 4 ký tự tại phòng khám chưa đúng (gợi ý: ${expected}).`);
+                    return;
+                  }
+                  setConfirmError(null);
+                  setConfirmStage(2);
+                }}
+                className="p-5 space-y-4 text-xs"
+              >
+                <div className="p-3 bg-blue-50 border border-blue-200 rounded-2xl text-blue-900 leading-relaxed">
+                  Vui lòng nhập <strong>mã xác nhận 4 ký tự</strong> hiển thị tại cửa phòng khám (mã demo của phòng này:{' '}
+                  <strong className="font-mono bg-white px-1.5 py-0.5 rounded border border-blue-300">
+                    {getExpectedRoomCode(confirmModalStep)}
+                  </strong>
+                  ).
+                </div>
+
+                {confirmError && (
+                  <div className="p-3 bg-rose-50 border border-rose-200 rounded-2xl text-rose-700 font-semibold">
+                    {confirmError}
+                  </div>
+                )}
+
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1.5">
+                    Mã xác nhận 4 ký tự tại phòng khám <span className="text-rose-500">*</span>:
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={4}
+                    value={roomCodeInput}
+                    onChange={(e) => setRoomCodeInput(e.target.value.toUpperCase().slice(0, 4))}
+                    placeholder="Ví dụ: P101"
+                    className="w-full px-4 py-3 bg-slate-50 border-2 border-slate-300 rounded-2xl text-center text-lg font-mono font-black tracking-[0.3em] text-slate-900 outline-none focus:border-blue-500 focus:bg-white uppercase"
+                    required
+                  />
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmModalStep(null)}
+                    className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl cursor-pointer"
+                  >
+                    Hủy
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl cursor-pointer"
+                  >
+                    Tiếp Tục (Bước 2/2) →
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="p-5 space-y-4 text-xs">
+                <div className="p-4 bg-amber-50 border-2 border-amber-300 rounded-2xl space-y-1.5 text-amber-950">
+                  <div className="font-black flex items-center gap-1.5 text-sm">
+                    <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0" />
+                    <span>Cảnh Báo Chống Bấm Nhầm (Xác Nhận Lần 2)</span>
+                  </div>
+                  <p className="leading-relaxed">
+                    Bạn chắc chắn đã có mặt trực tiếp tại <strong>{confirmModalStep.servicePointName}</strong> ({confirmModalStep.roomNumber || 'Phòng khám'}) và muốn gửi tín hiệu nhắc xác nhận bước <strong>{confirmModalStep.serviceName}</strong> sang phòng khám?
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmStage(1)}
+                    className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl cursor-pointer"
+                  >
+                    ← Quay Lại
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLocallyConfirmedIds((prev) =>
+                        prev.includes(confirmModalStep.id) ? prev : [...prev, confirmModalStep.id]
+                      );
+                      setSentNotice(
+                        `Đã xác nhận mã ${getExpectedRoomCode(confirmModalStep)} và gửi tín hiệu bước "${confirmModalStep.serviceName}" sang phòng khám.`
+                      );
+                      setConfirmModalStep(null);
+                    }}
+                    className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl cursor-pointer shadow-sm"
+                  >
+                    ✓ Xác Nhận Gửi Tín Hiệu
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {sentNotice && (
+        <div className="fixed bottom-4 right-4 z-40 max-w-sm bg-emerald-700 text-white text-xs font-semibold px-4 py-3 rounded-2xl shadow-xl flex items-center justify-between gap-3">
+          <span>{sentNotice}</span>
+          <button
+            type="button"
+            onClick={() => setSentNotice(null)}
+            className="text-emerald-100 hover:text-white font-bold cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+      )}
     </div>
   );
 };

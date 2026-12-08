@@ -553,6 +553,7 @@ export const App: React.FC = () => {
       ...booking,
       companyId: booking.companyId || currentUser?.companyId || 'comp-smartopd',
       createdAt: booking.createdAt || booking.paidAt || nowIso,
+      boardApprovalStatus: booking.boardApprovalStatus || 'PENDING',
       adminConfirmationStatus: 'UNCONFIRMED'
     };
     addCorporateBooking(corpBooking);
@@ -560,8 +561,8 @@ export const App: React.FC = () => {
     setAutoOpenSplitForBookingCode(corpBooking.bookingCode);
     setActiveTab('corp-batches');
     showToast(
-      `Đã đăng ký gói "${corpBooking.packageName}" (#${corpBooking.bookingCode}, hạn khám ${corpBooking.appointmentDate}). Bạn có thể chia thành 1 hoặc nhiều đợt khám ngay bây giờ!`,
-      'Đăng Ký Gói Doanh Nghiệp Thành Công'
+      `Đã gửi đăng ký gói "${corpBooking.packageName}" (#${corpBooking.bookingCode}) tới Ban Điều Hành bệnh viện chờ duyệt.`,
+      'Đã Gửi Ban Điều Hành Duyệt'
     );
   };
 

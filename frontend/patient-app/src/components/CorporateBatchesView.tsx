@@ -21,7 +21,10 @@ import {
   CalendarRange,
   Lock,
   Unlock,
-  Clock
+  Clock,
+  Upload,
+  Download,
+  FileSpreadsheet
 } from 'lucide-react';
 import {
   BookingAppointment,
@@ -33,10 +36,13 @@ import {
 import {
   addManualParticipantToBooking,
   addMembersToCorporateBooking,
+  assignAllApprovedMembersToBatch,
+  CsvImportEmployeeRow,
   getCompanyMemberships,
   getCorporateParticipants,
   getPackageAllocationSummary,
   getTodayLocalDateStr,
+  importCsvParticipantsToBatch,
   removeParticipantFromBooking
 } from '../utils/corporateStore';
 
@@ -96,6 +102,152 @@ function sanitizeIntegerInput(raw: string): string {
   return digitsOnly.replace(/^0+(?=\d)/, '');
 }
 
+interface CsvPreviewRow {
+  rowNumber: number;
+  raw: CsvImportEmployeeRow;
+  isValid: boolean;
+  errors: string[];
+}
+
+/** Tách 1 dòng CSV có hỗ trợ dấu ngoặc kép */
+function splitCsvLine(line: string): string[] {
+  const result: string[] = [];
+  let current = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"';
+        i += 1;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === ',' && !inQuotes) {
+      result.push(current.trim());
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  result.push(current.trim());
+  return result;
+}
+
+/** Parse và kiểm tra từng dòng CSV nhân viên theo chuẩn seed/sample_employees.csv */
+function parseAndValidateEmployeeCsv(
+  csvText: string,
+  existingParticipants: CorporateExamParticipant[]
+): { rows: CsvPreviewRow[]; headerError?: string } {
+  const cleanText = csvText.replace(/^\uFEFF/, '').trim();
+  if (!cleanText) {
+    return { rows: [], headerError: 'File CSV trống, chưa có dữ liệu nhân viên.' };
+  }
+
+  const lines = cleanText.split(/\r?\n/).filter((l) => l.trim().length > 0);
+  if (lines.length < 2) {
+    return { rows: [], headerError: 'File CSV cần có dòng tiêu đề và ít nhất 1 dòng nhân viên.' };
+  }
+
+  const headers = splitCsvLine(lines[0]).map((h) => h.toLowerCase());
+  const requiredCols = [
+    'full_name',
+    'phone_number',
+    'id_card_number',
+    'date_of_birth',
+    'gender',
+    'employee_code',
+    'department'
+  ];
+  const missingCols = requiredCols.filter((c) => !headers.includes(c));
+  if (missingCols.length > 0) {
+    return {
+      rows: [],
+      headerError: `Thiếu cột bắt buộc theo chuẩn CSV mẫu: ${missingCols.join(', ')}`
+    };
+  }
+
+  const idx = {
+    fullName: headers.indexOf('full_name'),
+    phone: headers.indexOf('phone_number'),
+    idCard: headers.indexOf('id_card_number'),
+    dob: headers.indexOf('date_of_birth'),
+    gender: headers.indexOf('gender'),
+    empCode: headers.indexOf('employee_code'),
+    dept: headers.indexOf('department')
+  };
+
+  const existingIdCards = new Set(
+    existingParticipants
+      .map((p) => (p.idCardNumber || '').trim())
+      .filter(Boolean)
+  );
+  const seenIdCardsInCsv = new Set<string>();
+
+  const rows: CsvPreviewRow[] = lines.slice(1).map((line, i) => {
+    const cols = splitCsvLine(line);
+    const fullName = cols[idx.fullName] || '';
+    const phoneNumber = cols[idx.phone] || '';
+    const idCardNumber = cols[idx.idCard] || '';
+    const dateOfBirth = cols[idx.dob] || '';
+    const genderRaw = (cols[idx.gender] || '').trim();
+    const employeeCode = cols[idx.empCode] || '';
+    const department = cols[idx.dept] || '';
+
+    const errors: string[] = [];
+    if (!fullName) errors.push('Thiếu họ tên');
+
+    const normalizedPhone = phoneNumber.replace(/[\s.-]/g, '');
+    if (!/^0\d{8,10}$/.test(normalizedPhone)) {
+      errors.push('SĐT không hợp lệ');
+    }
+
+    if (!/^\d{9,12}$/.test(idCardNumber)) {
+      errors.push('CCCD phải gồm 9–12 chữ số');
+    } else if (existingIdCards.has(idCardNumber)) {
+      errors.push('CCCD đã có trong đợt');
+    } else if (seenIdCardsInCsv.has(idCardNumber)) {
+      errors.push('Trùng CCCD trong file CSV');
+    } else {
+      seenIdCardsInCsv.add(idCardNumber);
+    }
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth) || Number.isNaN(new Date(dateOfBirth).getTime())) {
+      errors.push('Sai định dạng ngày sinh (YYYY-MM-DD)');
+    }
+
+    const lowerGender = genderRaw.toLowerCase();
+    const normalizedGender: 'Nam' | 'Nữ' =
+      lowerGender === 'nữ' || lowerGender === 'nu' || lowerGender === 'female' ? 'Nữ' : 'Nam';
+    if (
+      lowerGender !== 'nam' &&
+      lowerGender !== 'nữ' &&
+      lowerGender !== 'nu' &&
+      lowerGender !== 'male' &&
+      lowerGender !== 'female'
+    ) {
+      errors.push('Giới tính phải là Nam/Nữ');
+    }
+
+    return {
+      rowNumber: i + 2,
+      raw: {
+        fullName,
+        phoneNumber,
+        idCardNumber,
+        dateOfBirth,
+        gender: normalizedGender,
+        employeeCode,
+        department
+      },
+      isValid: errors.length === 0,
+      errors
+    };
+  });
+
+  return { rows };
+}
+
 export const CorporateBatchesView: React.FC<CorporateBatchesViewProps> = ({
   currentUser,
   bookings,
@@ -125,9 +277,12 @@ export const CorporateBatchesView: React.FC<CorporateBatchesViewProps> = ({
       }));
   }, [bookings, batches]);
 
-  // Chỉ các gói còn thời hạn (chưa quá hạn khám)
+  // Chỉ các gói còn thời hạn và đã được Ban Điều Hành duyệt
   const validUnexpiredPackages = useMemo(
-    () => packageSummaries.filter((item) => !item.isExpired),
+    () =>
+      packageSummaries.filter(
+        (item) => !item.isExpired && (item.pkg.boardApprovalStatus || 'APPROVED') === 'APPROVED'
+      ),
     [packageSummaries]
   );
 
@@ -236,6 +391,13 @@ export const CorporateBatchesView: React.FC<CorporateBatchesViewProps> = ({
   const [unlockReasonBatch, setUnlockReasonBatch] = useState<CorporateExamBatch | null>(null);
   const [unlockReasonInput, setUnlockReasonInput] = useState<string>('');
   const [unlockReasonError, setUnlockReasonError] = useState<string | null>(null);
+
+  // Modal Import CSV danh sách nhân viên hàng loạt kèm bảng Preview
+  const [isCsvModalOpen, setIsCsvModalOpen] = useState<boolean>(false);
+  const [csvFileName, setCsvFileName] = useState<string>('');
+  const [csvPreviewRows, setCsvPreviewRows] = useState<CsvPreviewRow[]>([]);
+  const [csvHeaderError, setCsvHeaderError] = useState<string | null>(null);
+  const [isDraggingCsv, setIsDraggingCsv] = useState<boolean>(false);
 
   const openSplitModalWithPackage = (preferredCode?: string) => {
     setSplitError(null);
@@ -667,6 +829,94 @@ export const CorporateBatchesView: React.FC<CorporateBatchesViewProps> = ({
     );
   };
 
+  /** Gán nhanh toàn bộ nhân viên đang hoạt động (APPROVED) của công ty vào đợt */
+  const handleAssignAllMembers = () => {
+    if (!selectedBatch) return;
+    const res = assignAllApprovedMembersToBatch(
+      selectedBatch.batchCode,
+      companyId,
+      maxAllowedLimit
+    );
+    if (res.error) {
+      onNotify?.(res.error, 'Không Thể Gán Toàn Bộ');
+      return;
+    }
+    setParticipants(res.participants);
+    onNotify?.(
+      `Đã gán nhanh ${res.addedCount} nhân viên đang hoạt động vào đợt #${selectedBatch.batchCode}.`,
+      'Đã Gán Toàn Bộ Nhân Viên'
+    );
+  };
+
+  /** Tải xuống file CSV mẫu đúng chuẩn seed/sample_employees.csv */
+  const handleDownloadSampleCsv = () => {
+    const sampleContent = `\uFEFFfull_name,phone_number,id_card_number,date_of_birth,gender,employee_code,department\r\nNguyễn Minh Khoa,0901234567,079097001122,1997-04-12,Nam,NV-SO-001,Phòng Kỹ thuật Phần mềm\r\nTrần Thị Thanh Hà,0902345678,079199002233,1999-08-25,Nữ,NV-SO-002,Phòng Kiểm thử & QA\r\n`;
+    const blob = new Blob([sampleContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', 'sample_employees.csv');
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleOpenCsvModal = () => {
+    if (selectedBatch?.adminConfirmationStatus === 'CONFIRMED') {
+      onNotify?.(
+        'Đợt khám đang ở trạng thái Đã Khóa. Vui lòng mở khóa trước khi import nhân viên.',
+        'Đợt Khám Đã Khóa'
+      );
+      return;
+    }
+    setCsvFileName('');
+    setCsvPreviewRows([]);
+    setCsvHeaderError(null);
+    setIsCsvModalOpen(true);
+  };
+
+  const handleProcessCsvFile = (file: File) => {
+    if (!file.name.toLowerCase().endsWith('.csv')) {
+      setCsvHeaderError('Vui lòng chọn đúng định dạng tệp .csv (UTF-8).');
+      setCsvPreviewRows([]);
+      return;
+    }
+    setCsvFileName(file.name);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = typeof reader.result === 'string' ? reader.result : '';
+      const parsed = parseAndValidateEmployeeCsv(text, batchParticipants);
+      setCsvHeaderError(parsed.headerError || null);
+      setCsvPreviewRows(parsed.rows);
+    };
+    reader.readAsText(file, 'utf-8');
+  };
+
+  const handleConfirmCsvImport = () => {
+    if (!selectedBatch) return;
+    const validRows = csvPreviewRows.filter((r) => r.isValid).map((r) => r.raw);
+    if (validRows.length === 0) {
+      setCsvHeaderError('Không có dòng hợp lệ nào để import vào đợt.');
+      return;
+    }
+    const res = importCsvParticipantsToBatch(
+      selectedBatch.batchCode,
+      validRows,
+      maxAllowedLimit
+    );
+    if (res.error) {
+      setCsvHeaderError(res.error);
+      return;
+    }
+    setParticipants(res.participants);
+    setIsCsvModalOpen(false);
+    onNotify?.(
+      `Đã import thành công ${res.addedCount} nhân viên hợp lệ từ file "${csvFileName}" vào đợt #${selectedBatch.batchCode}.`,
+      'Import CSV Thành Công'
+    );
+  };
+
   // Max allowed cho batch đang sửa trong Edit Modal
   const editModalMaxAllowed = useMemo(() => {
     if (!editingHeadcountBatch) return 0;
@@ -770,13 +1020,20 @@ export const CorporateBatchesView: React.FC<CorporateBatchesViewProps> = ({
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {filteredPackageSummaries.map(
-                    ({ pkg, totalQuota, allocatedCount, remainingQuota, isExpired }) => (
+                    ({ pkg, totalQuota, allocatedCount, remainingQuota, isExpired }) => {
+                      const boardStatus = pkg.boardApprovalStatus || 'APPROVED';
+                      const canSplitPkg =
+                        !isExpired && remainingQuota > 0 && boardStatus === 'APPROVED';
+                      const estimatedCost = (pkg.totalPrice || 0) * totalQuota;
+                      return (
                       <div
                         key={pkg.bookingCode}
                         className={`p-4 rounded-2xl border flex flex-col justify-between gap-3 text-xs ${
-                          isExpired
-                            ? 'border-rose-200 bg-rose-50/30 opacity-85'
-                            : 'border-indigo-100 bg-indigo-50/35'
+                          isExpired || boardStatus === 'REJECTED'
+                            ? 'border-rose-200 bg-rose-50/30 opacity-90'
+                            : boardStatus === 'PENDING'
+                              ? 'border-amber-200 bg-amber-50/35'
+                              : 'border-indigo-100 bg-indigo-50/35'
                         }`}
                       >
                         <div className="space-y-1.5">
@@ -784,19 +1041,47 @@ export const CorporateBatchesView: React.FC<CorporateBatchesViewProps> = ({
                             <span className="font-mono text-[11px] font-bold text-indigo-700 bg-white px-2 py-0.5 rounded-md border border-indigo-200">
                               Gói #{pkg.bookingCode}
                             </span>
-                            {isExpired ? (
-                              <span className="text-[11px] font-bold text-rose-700 bg-rose-100 px-2.5 py-0.5 rounded-full border border-rose-200">
-                                Quá hạn ({pkg.appointmentDate})
-                              </span>
-                            ) : (
-                              <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                                Còn hạn đến {pkg.appointmentDate}
-                              </span>
-                            )}
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              {boardStatus === 'APPROVED' ? (
+                                <span className="text-[10px] font-bold text-indigo-700 bg-indigo-100 px-2 py-0.5 rounded-full">
+                                  ✓ BĐH Đã Duyệt
+                                </span>
+                              ) : boardStatus === 'REJECTED' ? (
+                                <span className="text-[10px] font-bold text-rose-700 bg-rose-100 px-2 py-0.5 rounded-full">
+                                  ✕ BĐH Từ Chối
+                                </span>
+                              ) : (
+                                <span className="text-[10px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">
+                                  ⏳ Chờ BĐH Duyệt
+                                </span>
+                              )}
+                              {isExpired ? (
+                                <span className="text-[11px] font-bold text-rose-700 bg-rose-100 px-2.5 py-0.5 rounded-full border border-rose-200">
+                                  Quá hạn ({pkg.validTo || pkg.appointmentDate})
+                                </span>
+                              ) : (
+                                <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
+                                  {pkg.validFrom
+                                    ? `${pkg.validFrom} → ${pkg.validTo || pkg.appointmentDate}`
+                                    : `Còn hạn đến ${pkg.appointmentDate}`}
+                                </span>
+                              )}
+                            </div>
                           </div>
                           <div className="text-sm font-extrabold text-slate-900 leading-snug">
                             {pkg.packageName}
                           </div>
+                          <div className="text-[11px] text-slate-500">
+                            Chi phí dự kiến:{' '}
+                            <strong className="text-indigo-700">
+                              {estimatedCost.toLocaleString('vi-VN')} VNĐ
+                            </strong>
+                          </div>
+                          {boardStatus === 'REJECTED' && pkg.boardRejectionReason && (
+                            <div className="p-2 bg-rose-50 border border-rose-200 rounded-xl text-[11px] text-rose-800">
+                              <strong>Lý do từ chối:</strong> {pkg.boardRejectionReason}
+                            </div>
+                          )}
                         </div>
 
                         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-indigo-100/80">
@@ -820,26 +1105,31 @@ export const CorporateBatchesView: React.FC<CorporateBatchesViewProps> = ({
 
                           <button
                             type="button"
-                            disabled={isExpired || remainingQuota <= 0}
+                            disabled={!canSplitPkg}
                             onClick={() => openSplitModalWithPackage(pkg.bookingCode)}
                             className={`px-3 py-1.5 rounded-xl font-bold text-[11px] transition-all flex items-center gap-1 ${
-                              !isExpired && remainingQuota > 0
+                              canSplitPkg
                                 ? 'bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer shadow-2xs'
                                 : 'bg-slate-200 text-slate-500 cursor-not-allowed'
                             }`}
                           >
                             <PlusCircle className="w-3.5 h-3.5" />
                             <span>
-                              {isExpired
-                                ? 'Đã Quá Hạn'
-                                : remainingQuota > 0
-                                  ? 'Chia Đợt Mới'
-                                  : 'Đã Chia Đủ'}
+                              {boardStatus === 'PENDING'
+                                ? 'Chờ Duyệt'
+                                : boardStatus === 'REJECTED'
+                                  ? 'Bị Từ Chối'
+                                  : isExpired
+                                    ? 'Đã Quá Hạn'
+                                    : remainingQuota > 0
+                                      ? 'Chia Đợt Mới'
+                                      : 'Đã Chia Đủ'}
                             </span>
                           </button>
                         </div>
                       </div>
-                    )
+                      );
+                    }
                   )}
                 </div>
               )}
@@ -1270,6 +1560,36 @@ export const CorporateBatchesView: React.FC<CorporateBatchesViewProps> = ({
                         ? `Đã Đủ (${batchParticipants.length}/${maxAllowedLimit})`
                         : '+ Thêm Nhân Viên'}
                   </span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isSelectedBatchLocked || isBatchFull}
+                  onClick={handleAssignAllMembers}
+                  title="Gán toàn bộ nhân viên đang hoạt động của công ty vào đợt"
+                  className={`px-3.5 py-2.5 text-xs font-bold rounded-xl border transition-all flex items-center gap-1.5 ${
+                    isSelectedBatchLocked || isBatchFull
+                      ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
+                      : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border-indigo-300 cursor-pointer'
+                  }`}
+                >
+                  <Users className="w-4 h-4" />
+                  <span>Gán Toàn Bộ NV</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isSelectedBatchLocked || isBatchFull}
+                  onClick={handleOpenCsvModal}
+                  title="Import danh sách nhân viên hàng loạt bằng file CSV"
+                  className={`px-3.5 py-2.5 text-xs font-bold rounded-xl border transition-all flex items-center gap-1.5 ${
+                    isSelectedBatchLocked || isBatchFull
+                      ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
+                      : 'bg-blue-50 hover:bg-blue-100 text-blue-800 border-blue-300 cursor-pointer'
+                  }`}
+                >
+                  <FileSpreadsheet className="w-4 h-4" />
+                  <span>Import CSV</span>
                 </button>
 
                 <button
@@ -2185,6 +2505,175 @@ export const CorporateBatchesView: React.FC<CorporateBatchesViewProps> = ({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL IMPORT CSV DANH SÁCH NHÂN VIÊN KÈM PREVIEW LỖI / HỢP LỆ */}
+      {isCsvModalOpen && selectedBatch && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+          <div className="bg-white w-full max-w-3xl rounded-3xl shadow-2xl border-2 border-indigo-200 overflow-hidden max-h-[92vh] flex flex-col">
+            <div className="p-5 border-b border-slate-100 flex items-start justify-between gap-3 bg-indigo-50/70 shrink-0">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider bg-indigo-600 text-white px-2.5 py-0.5 rounded-full">
+                  {selectedBatch.batchName} (#{selectedBatch.batchCode})
+                </span>
+                <h3 className="text-base font-black text-slate-900 mt-1.5">
+                  Import Danh Sách Nhân Viên Từ File CSV
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Hỗ trợ tải file mẫu UTF-8, kiểm tra lỗi từng dòng trước khi xác nhận nạp vào đợt (còn {remainingSlots}/{maxAllowedLimit} suất).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsCsvModalOpen(false)}
+                className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 text-xs overflow-y-auto flex-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={handleDownloadSampleCsv}
+                  className="px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-xl font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Tải File CSV Mẫu (sample_employees.csv)</span>
+                </button>
+                {csvFileName && (
+                  <span className="text-[11px] font-mono text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-200">
+                    File: {csvFileName}
+                  </span>
+                )}
+              </div>
+
+              <label
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDraggingCsv(true);
+                }}
+                onDragLeave={() => setIsDraggingCsv(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsDraggingCsv(false);
+                  const file = e.dataTransfer.files?.[0];
+                  if (file) handleProcessCsvFile(file);
+                }}
+                className={`block p-6 rounded-2xl border-2 border-dashed text-center cursor-pointer transition-all ${
+                  isDraggingCsv
+                    ? 'border-indigo-500 bg-indigo-50'
+                    : 'border-slate-300 bg-slate-50 hover:border-indigo-400 hover:bg-indigo-50/40'
+                }`}
+              >
+                <Upload className="w-7 h-7 text-indigo-500 mx-auto mb-2" />
+                <div className="font-bold text-slate-800">
+                  Kéo-thả file .csv vào đây hoặc bấm để chọn file từ máy tính
+                </div>
+                <div className="text-[11px] text-slate-500 mt-1">
+                  Cột chuẩn: full_name, phone_number, id_card_number, date_of_birth, gender, employee_code, department
+                </div>
+                <input
+                  type="file"
+                  accept=".csv"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) handleProcessCsvFile(file);
+                  }}
+                />
+              </label>
+
+              {csvHeaderError && (
+                <div className="p-3 bg-rose-50 border border-rose-200 rounded-2xl text-rose-700 font-semibold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span>{csvHeaderError}</span>
+                </div>
+              )}
+
+              {csvPreviewRows.length > 0 && (
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="font-bold text-slate-800">
+                      Bảng Xem Trước ({csvPreviewRows.length} dòng):
+                    </div>
+                    <div className="flex items-center gap-2 text-[11px] font-bold">
+                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                        Hợp lệ: {csvPreviewRows.filter((r) => r.isValid).length}
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800">
+                        Lỗi: {csvPreviewRows.filter((r) => !r.isValid).length}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="border border-slate-200 rounded-2xl overflow-x-auto max-h-64">
+                    <table className="w-full text-left border-collapse text-[11px]">
+                      <thead className="bg-slate-100 text-slate-700 font-bold sticky top-0">
+                        <tr>
+                          <th className="p-2">Dòng</th>
+                          <th className="p-2">Họ Tên</th>
+                          <th className="p-2">SĐT</th>
+                          <th className="p-2">CCCD</th>
+                          <th className="p-2">Ngày Sinh</th>
+                          <th className="p-2">Giới Tính</th>
+                          <th className="p-2">Phòng Ban</th>
+                          <th className="p-2">Trạng Thái</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {csvPreviewRows.map((row) => (
+                          <tr
+                            key={row.rowNumber}
+                            className={row.isValid ? 'bg-emerald-50/30' : 'bg-rose-50/50'}
+                          >
+                            <td className="p-2 font-mono text-slate-500">#{row.rowNumber}</td>
+                            <td className="p-2 font-bold text-slate-900">{row.raw.fullName || '—'}</td>
+                            <td className="p-2 font-mono">{row.raw.phoneNumber || '—'}</td>
+                            <td className="p-2 font-mono">{row.raw.idCardNumber || '—'}</td>
+                            <td className="p-2 font-mono">{row.raw.dateOfBirth || '—'}</td>
+                            <td className="p-2">{row.raw.gender}</td>
+                            <td className="p-2">{row.raw.department || '—'}</td>
+                            <td className="p-2">
+                              {row.isValid ? (
+                                <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">
+                                  Hợp lệ
+                                </span>
+                              ) : (
+                                <span className="text-rose-700 font-semibold">
+                                  ✕ {row.errors.join('; ')}
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsCsvModalOpen(false)}
+                className="px-4 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold rounded-xl cursor-pointer"
+              >
+                Đóng
+              </button>
+              <button
+                type="button"
+                disabled={csvPreviewRows.filter((r) => r.isValid).length === 0}
+                onClick={handleConfirmCsvImport}
+                className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white text-xs font-bold rounded-xl shadow-sm cursor-pointer"
+              >
+                Xác Nhận Import ({Math.min(remainingSlots, csvPreviewRows.filter((r) => r.isValid).length)} NV)
+              </button>
+            </div>
           </div>
         </div>
       )}

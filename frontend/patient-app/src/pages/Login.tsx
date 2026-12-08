@@ -123,10 +123,17 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
 
+  // Bước xác thực OTP trực tiếp sau khi điền form đăng ký (không chờ Admin duyệt)
+  const [otpStep, setOtpStep] = useState<boolean>(false);
+  const [otpInput, setOtpInput] = useState<string>('');
+  const [generatedOtp, setGeneratedOtp] = useState<string>('');
+
   const handleSwitchAccountType = (type: AccountType) => {
     setAccountType(type);
     setError(null);
     setSuccessMessage(null);
+    setOtpStep(false);
+    setOtpInput('');
     if (type === 'CORPORATE') {
       setUsername('smartopd');
       setPassword('Company@123');
@@ -231,7 +238,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
     }, 350);
   };
 
-  // Xử lý Đăng Ký Tài Khoản Mới
+  // Bước 1 của Đăng Ký: kiểm tra form và chuyển thẳng sang xác nhận mã OTP trực tiếp (không chờ Admin duyệt)
   const handleRegister = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -262,8 +269,61 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
         setError('Mật khẩu xác nhận không khớp!');
         return;
       }
+    } else {
+      if (!regFullName.trim()) {
+        setError('Vui lòng nhập họ và tên bệnh nhân!');
+        return;
+      }
+      if (!regPhone.trim()) {
+        setError('Vui lòng nhập số điện thoại liên hệ!');
+        return;
+      }
+      if (!regAge || regAge <= 0 || regAge > 120) {
+        setError('Vui lòng nhập độ tuổi hợp lệ!');
+        return;
+      }
+      if (regPassword.length < 6) {
+        setError('Mật khẩu phải có tối thiểu 6 ký tự!');
+        return;
+      }
+      if (regPassword !== regConfirmPassword) {
+        setError('Mật khẩu xác nhận không khớp! Vui lòng kiểm tra lại.');
+        return;
+      }
+    }
 
-      setIsLoading(true);
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    setGeneratedOtp(code);
+    setOtpInput('');
+    setOtpStep(true);
+    setSuccessMessage(
+      `Đã gửi mã xác thực OTP tới số ${regPhone.trim()}. Nhập mã để kích hoạt tài khoản ngay.`
+    );
+  };
+
+  // Gửi lại mã OTP trực tiếp
+  const handleResendOtp = () => {
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    setGeneratedOtp(code);
+    setOtpInput('');
+    setError(null);
+    setSuccessMessage(`Đã cấp lại mã OTP mới cho số ${regPhone.trim()}.`);
+  };
+
+  // Bước 2 của Đăng Ký: xác nhận mã OTP -> kích hoạt ACTIVE và đăng nhập ngay lập tức
+  const handleVerifyOtpAndActivate = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSuccessMessage(null);
+
+    if (otpInput.trim() !== generatedOtp) {
+      setError('Mã OTP không chính xác. Vui lòng kiểm tra lại!');
+      return;
+    }
+
+    setIsLoading(true);
+
+    if (accountType === 'CORPORATE') {
       setTimeout(() => {
         const compId = `comp-${Date.now()}`;
         const compCode = `DN-${Date.now().toString().slice(-6)}`;
@@ -280,7 +340,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
           contactEmail: regCompanyEmail.trim() || 'hr@company.vn',
           employeeCount: 50,
           contractStatus: 'ACTIVE',
-          description: 'Doanh nghiệp vừa đăng ký liên kết khám sức khỏe định kỳ trên Smart OPD.'
+          description: 'Doanh nghiệp vừa đăng ký và kích hoạt trực tiếp qua OTP trên Smart OPD.'
         };
         registerPartnerCompany(newCompany);
 
@@ -307,38 +367,14 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
           // ignore
         }
 
-        setSuccessMessage('Đăng ký tài khoản Doanh nghiệp thành công! Đang chuyển vào cổng quản trị...');
+        setSuccessMessage('Xác thực OTP thành công! Tài khoản Doanh nghiệp đã kích hoạt (ACTIVE) và đang đăng nhập...');
         setTimeout(() => {
           setIsLoading(false);
           onLoginSuccess(corpUser);
-        }, 600);
-      }, 450);
+        }, 550);
+      }, 350);
       return;
     }
-
-    // Đăng ký Tài khoản Cá nhân
-    if (!regFullName.trim()) {
-      setError('Vui lòng nhập họ và tên bệnh nhân!');
-      return;
-    }
-    if (!regPhone.trim()) {
-      setError('Vui lòng nhập số điện thoại liên hệ!');
-      return;
-    }
-    if (!regAge || regAge <= 0 || regAge > 120) {
-      setError('Vui lòng nhập độ tuổi hợp lệ!');
-      return;
-    }
-    if (regPassword.length < 6) {
-      setError('Mật khẩu phải có tối thiểu 6 ký tự!');
-      return;
-    }
-    if (regPassword !== regConfirmPassword) {
-      setError('Mật khẩu xác nhận không khớp! Vui lòng kiểm tra lại.');
-      return;
-    }
-
-    setIsLoading(true);
 
     setTimeout(() => {
       const generatedCode = `BN-${Date.now().toString().slice(-8)}`;
@@ -389,12 +425,12 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
         // ignore
       }
 
-      setSuccessMessage('Đăng ký tài khoản cá nhân thành công! Đang chuyển hướng vào hệ thống...');
+      setSuccessMessage('Xác thực OTP thành công! Tài khoản Cá nhân đã kích hoạt (ACTIVE) và đang đăng nhập...');
       setTimeout(() => {
         setIsLoading(false);
         onLoginSuccess(newUser);
-      }, 600);
-    }, 500);
+      }, 550);
+    }, 350);
   };
 
   const handleQuickLogin = (user: PatientUser) => {
@@ -436,7 +472,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
                 }`}
               >
                 <User className="w-3.5 h-3.5" />
-                <span>Tài Khoản Cá Nhân</span>
+                <span>{authMode === 'REGISTER' ? 'Khách Hàng Cá Nhân' : 'Tài Khoản Cá Nhân'}</span>
               </button>
 
               <button
@@ -449,7 +485,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
                 }`}
               >
                 <Building2 className="w-3.5 h-3.5" />
-                <span>Tài Khoản Doanh Nghiệp</span>
+                <span>{authMode === 'REGISTER' ? 'Khách Hàng Doanh Nghiệp' : 'Tài Khoản Doanh Nghiệp'}</span>
               </button>
             </div>
           </div>
@@ -460,6 +496,8 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
               type="button"
               onClick={() => {
                 setAuthMode('LOGIN');
+                setOtpStep(false);
+                setOtpInput('');
                 setError(null);
                 setSuccessMessage(null);
               }}
@@ -476,6 +514,8 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
               type="button"
               onClick={() => {
                 setAuthMode('REGISTER');
+                setOtpStep(false);
+                setOtpInput('');
                 setError(null);
                 setSuccessMessage(null);
               }}
@@ -673,6 +713,70 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
                       ))}
                 </div>
               </div>
+            </form>
+          ) : otpStep ? (
+            /* ================= BƯỚC XÁC NHẬN OTP TRỰC TIẾP (KÍCH HOẠT ACTIVE NGAY) ================= */
+            <form onSubmit={handleVerifyOtpAndActivate} className="space-y-4">
+              <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-2xl space-y-1 text-xs">
+                <div className="font-bold text-emerald-900 flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>
+                    Xác thực trực tiếp ({accountType === 'CORPORATE' ? 'Khách hàng Doanh nghiệp' : 'Khách hàng Cá nhân'})
+                  </span>
+                </div>
+                <p className="text-emerald-800 leading-relaxed">
+                  Nhập mã OTP 6 chữ số để kích hoạt tài khoản <strong>ACTIVE</strong> và đăng nhập ngay, không cần chờ Admin duyệt.
+                </p>
+                <div className="pt-1 text-[11px] font-mono text-emerald-900">
+                  Mã OTP xác thực (demo): <strong className="bg-white px-2 py-0.5 rounded border border-emerald-300 tracking-widest">{generatedOtp}</strong>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-slate-700 block mb-1.5">
+                  Nhập Mã OTP 6 Số <span className="text-rose-500">*</span>:
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={otpInput}
+                  onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="Nhập 6 chữ số OTP..."
+                  className="w-full px-4 py-3 bg-slate-50 border-2 border-slate-300 rounded-2xl text-center text-lg font-mono font-black tracking-[0.35em] text-slate-900 outline-none focus:border-emerald-500 focus:bg-white"
+                  required
+                />
+              </div>
+
+              <div className="flex items-center justify-between text-xs px-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOtpStep(false);
+                    setError(null);
+                    setSuccessMessage(null);
+                  }}
+                  className="text-slate-600 hover:text-slate-900 font-semibold cursor-pointer"
+                >
+                  ← Quay lại sửa thông tin
+                </button>
+                <button
+                  type="button"
+                  onClick={handleResendOtp}
+                  className="text-blue-600 hover:text-blue-800 font-bold cursor-pointer"
+                >
+                  Gửi lại mã OTP
+                </button>
+              </div>
+
+              <button
+                type="submit"
+                disabled={isLoading || otpInput.length < 6}
+                className="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 disabled:opacity-50 text-white font-bold rounded-2xl text-xs shadow-md shadow-emerald-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>{isLoading ? 'Đang kích hoạt ACTIVE...' : 'Xác Nhận OTP & Đăng Nhập Ngay'}</span>
+              </button>
             </form>
           ) : accountType === 'CORPORATE' ? (
             /* ================= FORM 2A: ĐĂNG KÝ TÀI KHOẢN DOANH NGHIỆP ================= */

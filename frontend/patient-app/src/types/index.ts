@@ -169,6 +169,10 @@ export interface BookingAppointment {
   bookingCode: string;
   status?: 'CONFIRMED' | 'COMPLETED' | 'CANCELLED';
   adminConfirmationStatus?: 'CONFIRMED' | 'UNCONFIRMED';
+  validFrom?: string; // YYYY-MM-DD
+  validTo?: string; // YYYY-MM-DD
+  boardApprovalStatus?: 'PENDING' | 'APPROVED' | 'REJECTED';
+  boardRejectionReason?: string;
   pendingHeadcountRequest?: {
     batchName?: string;
     startDate?: string;
@@ -340,6 +344,12 @@ export interface CorporateExamParticipant {
   gender: string;
   age: number;
   department?: string;
+  idCardNumber?: string;
+  dateOfBirth?: string;
+  employeeCode?: string;
+  scheduledDate?: string;
+  progressStatus?: 'NOT_SCHEDULED' | 'SCHEDULED' | 'EXAMINED' | 'EXPIRED';
+  isHealthShareConsented?: boolean;
   examStatus: 'NOT_EXAMINED' | 'EXAMINED';
   completedAt?: string;
   resultSummary?: string;

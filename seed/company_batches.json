@@ -1,0 +1,16 @@
+[
+  {
+    "batch_name": "Đợt 1 - Khối Kỹ thuật & Văn phòng (Khám định kỳ TT 32/BYT)",
+    "max_quantity": 20,
+    "valid_from": "2026-12-05",
+    "valid_to": "2026-12-20",
+    "description": "Khám sức khỏe định kỳ theo Thông tư 32/BYT cho khối kỹ sư phần mềm, QA, UI/UX và nhân sự văn phòng."
+  },
+  {
+    "batch_name": "Đợt 2 - Cấp Quản lý & Trưởng bộ phận (Tầm soát chuyên sâu)",
+    "max_quantity": 10,
+    "valid_from": "2026-12-15",
+    "valid_to": "2026-12-28",
+    "description": "Gói tầm soát tim mạch, cột sống, mỡ máu và chức năng gan thận nâng cao dành cho cấp quản lý."
+  }
+]

@@ -16,22 +16,32 @@ import {
   CalendarClock,
   KeyRound,
   AlertCircle,
-  Lock
+  Lock,
+  QrCode,
+  CalendarPlus,
+  RotateCcw
 } from 'lucide-react';
 import {
+  BookingAppointment,
   CompanyMembershipRecord,
+  CorporateExamBatch,
+  CorporateExamParticipant,
   PartnerCompany,
   PatientUser
 } from '../types';
 import {
+  cancelParticipantBatchSchedule,
   getCorporateBatches,
   getCorporateBookings,
   getCorporateParticipants,
   getMembershipForUser,
+  getParticipantProgressStatus,
   getPartnerCompanies,
+  getTodayLocalDateStr,
   getUserExamResultSharePreference,
   removeMembershipById,
   requestJoinCompany,
+  scheduleParticipantBatchSlot,
   setUserExamResultSharePreference
 } from '../utils/corporateStore';
 
@@ -56,11 +66,28 @@ export const PersonalCompanyView: React.FC<PersonalCompanyViewProps> = ({
   const [shareExamDetails, setShareExamDetails] = useState<boolean>(() =>
     getUserExamResultSharePreference({ id: currentUser.id, patientCode: currentUser.patientCode })
   );
+  const [corpPkgTab, setCorpPkgTab] = useState<'AVAILABLE' | 'SCHEDULED' | 'USED' | 'EXPIRED'>('AVAILABLE');
+  const [batchRefreshTick, setBatchRefreshTick] = useState<number>(0);
+  const [schedulingItem, setSchedulingItem] = useState<{
+    participant: CorporateExamParticipant;
+    splitBatch?: CorporateExamBatch;
+    booking?: BookingAppointment;
+  } | null>(null);
+  const [scheduleDateInput, setScheduleDateInput] = useState<string>('');
+  const [scheduleSlotInput, setScheduleSlotInput] = useState<string>('07:30 - 09:00');
+  const [scheduleError, setScheduleError] = useState<string | null>(null);
+  const [qrCheckinCode, setQrCheckinCode] = useState<{
+    bookingCode: string;
+    title: string;
+    dateStr: string;
+  } | null>(null);
+  const todayStr = getTodayLocalDateStr();
 
   // Đồng bộ trạng thái tham gia doanh nghiệp & tùy chọn bảo mật kết quả khám khi đổi dữ liệu
   useEffect(() => {
     const syncStatus = () => {
       setMembership(getMembershipForUser(currentUser));
+      setBatchRefreshTick((t) => t + 1);
       setShareExamDetails(
         getUserExamResultSharePreference({ id: currentUser.id, patientCode: currentUser.patientCode })
       );
@@ -104,7 +131,7 @@ export const PersonalCompanyView: React.FC<PersonalCompanyViewProps> = ({
     return companies.find((c) => c.id === membership.companyId) || null;
   }, [membership, companies]);
 
-  // Danh sách các đợt khám doanh nghiệp mà nhân viên cá nhân này đã được HR add vào
+  // Danh sách các đợt khám doanh nghiệp mà nhân viên cá nhân này đã được HR add vào (kèm trạng thái 4 tab)
   const assignedBatches = useMemo(() => {
     if (!membership || membership.status !== 'APPROVED') return [];
     const allParticipants = getCorporateParticipants().filter(
@@ -115,13 +142,33 @@ export const PersonalCompanyView: React.FC<PersonalCompanyViewProps> = ({
     return allParticipants.map((part) => {
       const splitBatch = allBatches.find((b) => b.batchCode === part.bookingCode);
       const booking = allBookings.find((b) => b.bookingCode === part.bookingCode);
+      const validFrom = splitBatch?.startDate || booking?.validFrom || booking?.appointmentDate || todayStr;
+      const validTo = splitBatch?.endDate || booking?.validTo || booking?.appointmentDate || todayStr;
+      const progress = getParticipantProgressStatus(part, validTo, todayStr);
       return {
         participant: part,
         splitBatch,
-        booking
+        booking,
+        validFrom,
+        validTo,
+        progress
       };
     });
-  }, [membership, currentUser]);
+  }, [membership, currentUser, batchRefreshTick, todayStr]);
+
+  const availableCorpItems = assignedBatches.filter((x) => x.progress === 'NOT_SCHEDULED');
+  const scheduledCorpItems = assignedBatches.filter((x) => x.progress === 'SCHEDULED');
+  const usedCorpItems = assignedBatches.filter((x) => x.progress === 'EXAMINED');
+  const expiredCorpItems = assignedBatches.filter((x) => x.progress === 'EXPIRED');
+
+  const activeTabItems =
+    corpPkgTab === 'AVAILABLE'
+      ? availableCorpItems
+      : corpPkgTab === 'SCHEDULED'
+        ? scheduledCorpItems
+        : corpPkgTab === 'USED'
+          ? usedCorpItems
+          : expiredCorpItems;
 
   const handleRequestJoin = () => {
     if (!selectedCompany) return;
@@ -338,66 +385,166 @@ export const PersonalCompanyView: React.FC<PersonalCompanyViewProps> = ({
             )}
           </div>
 
-          {/* Các Đợt Khám Doanh Nghiệp Được Phân Công */}
-          <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm space-y-3">
-            <div className="flex items-center justify-between">
+          {/* Mục "Gói khám doanh nghiệp" gồm 4 tab trạng thái: Khả dụng / Đã đặt lịch / Đã sử dụng / Hết hạn */}
+          <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
                 <CalendarClock className="w-4 h-4 text-blue-600" />
-                <span>Đợt Khám Doanh Nghiệp Bạn Được Thêm Vào</span>
+                <span>Gói Khám Doanh Nghiệp ({assignedBatches.length})</span>
               </h3>
-              <span className="text-xs font-bold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200">
-                {assignedBatches.length} đợt khám
-              </span>
+              <div className="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-xl">
+                {[
+                  { key: 'AVAILABLE' as const, label: `Khả dụng (${availableCorpItems.length})` },
+                  { key: 'SCHEDULED' as const, label: `Đã đặt lịch (${scheduledCorpItems.length})` },
+                  { key: 'USED' as const, label: `Đã sử dụng (${usedCorpItems.length})` },
+                  { key: 'EXPIRED' as const, label: `Hết hạn (${expiredCorpItems.length})` }
+                ].map((tab) => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setCorpPkgTab(tab.key)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                      corpPkgTab === tab.key
+                        ? 'bg-white text-blue-700 shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            {assignedBatches.length === 0 ? (
-              <div className="p-5 bg-slate-50 rounded-2xl border border-slate-100 text-center text-xs text-slate-500">
-                Doanh nghiệp chưa thêm bạn vào đợt khám sức khỏe đoàn nào. Khi HR đăng ký gói khám và thêm bạn vào danh sách, lịch khám sẽ hiển thị tại đây.
+            {activeTabItems.length === 0 ? (
+              <div className="p-6 bg-slate-50 rounded-2xl border border-slate-100 text-center text-xs text-slate-500">
+                {corpPkgTab === 'AVAILABLE'
+                  ? 'Hiện chưa có suất gói khám khả dụng nào chưa đặt lịch.'
+                  : corpPkgTab === 'SCHEDULED'
+                    ? 'Bạn chưa đặt lịch khám cho suất gói doanh nghiệp nào.'
+                    : corpPkgTab === 'USED'
+                      ? 'Chưa có suất gói khám doanh nghiệp nào đã hoàn thành.'
+                      : 'Không có suất gói khám doanh nghiệp nào hết hạn.'}
               </div>
             ) : (
-              <div className="space-y-2.5">
-                {assignedBatches.map(({ participant, splitBatch, booking }) => (
-                  <div
-                    key={participant.id}
-                    className="p-4 rounded-2xl border border-blue-200 bg-blue-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono font-bold text-blue-700 bg-white px-2 py-0.5 rounded-md border border-blue-200">
-                          #{participant.bookingCode}
-                        </span>
-                        <span
-                          className={`font-bold px-2 py-0.5 rounded-full ${
-                            participant.examStatus === 'EXAMINED'
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-amber-100 text-amber-800'
-                          }`}
-                        >
-                          {participant.examStatus === 'EXAMINED' ? '✓ Đã Khám' : '⏳ Chưa Khám'}
-                        </span>
-                      </div>
-                      <div className="font-bold text-slate-900 text-sm">
-                        {splitBatch
-                          ? `${splitBatch.batchName} — ${splitBatch.packageName}`
-                          : booking?.packageName || 'Đợt Khám Sức Khỏe Doanh Nghiệp'}
-                      </div>
-                      {splitBatch ? (
-                        <div className="text-slate-600">
-                          Thời gian đợt: <strong>{splitBatch.startDate}</strong> →{' '}
-                          <strong>{splitBatch.endDate}</strong> ({splitBatch.timeSlot}) •{' '}
-                          {splitBatch.facilityName}
+              <div className="space-y-3">
+                {activeTabItems.map(({ participant, splitBatch, booking, validFrom, validTo, progress }) => {
+                  const itemTitle = splitBatch
+                    ? `${splitBatch.batchName} — ${splitBatch.packageName}`
+                    : booking?.packageName || 'Đợt Khám Sức Khỏe Doanh Nghiệp';
+                  const facility = splitBatch?.facilityName || booking?.facilityName || 'Cơ sở 1 (Quận 7)';
+                  return (
+                    <div
+                      key={participant.id}
+                      className="p-4 rounded-2xl border border-blue-200 bg-blue-50/35 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono font-bold text-blue-700 bg-white px-2 py-0.5 rounded-md border border-blue-200">
+                            #{participant.bookingCode}
+                          </span>
+                          <span
+                            className={`font-bold px-2.5 py-0.5 rounded-full text-[10px] ${
+                              progress === 'EXAMINED'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : progress === 'SCHEDULED'
+                                  ? 'bg-blue-100 text-blue-800'
+                                  : progress === 'EXPIRED'
+                                    ? 'bg-rose-100 text-rose-800'
+                                    : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {progress === 'EXAMINED'
+                              ? '✓ Đã sử dụng'
+                              : progress === 'SCHEDULED'
+                                ? '📅 Đã đặt lịch'
+                                : progress === 'EXPIRED'
+                                  ? 'Hết hạn'
+                                  : 'Khả dụng'}
+                          </span>
                         </div>
-                      ) : (
-                        booking && (
-                          <div className="text-slate-600">
-                            Ngày hẹn: <strong>{booking.appointmentDate}</strong> ({booking.timeSlot}) •{' '}
-                            {booking.facilityName}
+                        <div className="font-bold text-slate-900 text-sm">{itemTitle}</div>
+                        <div className="text-slate-600">
+                          Hiệu lực: <strong>{validFrom}</strong> → <strong>{validTo}</strong> • {facility}
+                        </div>
+                        {progress === 'SCHEDULED' && participant.scheduledDate && (
+                          <div className="text-blue-800 font-semibold">
+                            Lịch hẹn đã chọn: <strong>{participant.scheduledDate}</strong>
                           </div>
-                        )
-                      )}
+                        )}
+                        {progress === 'EXAMINED' && (participant.completedAt || participant.resultSummary) && (
+                          <div className="text-emerald-800">
+                            Hoàn tất: <strong>{participant.completedAt || 'Đã khám'}</strong>
+                            {participant.resultSummary ? ` — ${participant.resultSummary}` : ''}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {progress === 'NOT_SCHEDULED' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setScheduleDateInput(validFrom >= todayStr ? validFrom : todayStr);
+                              setScheduleSlotInput('07:30 - 09:00');
+                              setScheduleError(null);
+                              setSchedulingItem({ participant, splitBatch, booking });
+                            }}
+                            className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                          >
+                            <CalendarPlus className="w-3.5 h-3.5" />
+                            <span>Đặt Lịch Khám</span>
+                          </button>
+                        )}
+                        {progress === 'SCHEDULED' && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setQrCheckinCode({
+                                  bookingCode: participant.bookingCode,
+                                  title: itemTitle,
+                                  dateStr: participant.scheduledDate || validFrom
+                                })
+                              }
+                              className="px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <QrCode className="w-3.5 h-3.5" />
+                              <span>Mã QR Check-in</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setScheduleDateInput(
+                                  (participant.scheduledDate || '').slice(0, 10) || validFrom
+                                );
+                                setScheduleSlotInput('07:30 - 09:00');
+                                setScheduleError(null);
+                                setSchedulingItem({ participant, splitBatch, booking });
+                              }}
+                              className="px-3 py-2 bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 font-bold rounded-xl cursor-pointer"
+                            >
+                              Đổi Thời Gian
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (window.confirm('Thu hồi lịch hẹn này để đưa suất khám về trạng thái Khả dụng?')) {
+                                  cancelParticipantBatchSchedule(participant.id);
+                                  setBatchRefreshTick((t) => t + 1);
+                                  onNotify?.('Đã thu hồi lịch hẹn thành công. Suất khám đã quay về tab Khả dụng.', 'Thu Hồi Lịch');
+                                }
+                              }}
+                              className="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold rounded-xl flex items-center gap-1 cursor-pointer"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                              <span>Thu Hồi Lịch</span>
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -600,6 +747,141 @@ export const PersonalCompanyView: React.FC<PersonalCompanyViewProps> = ({
               })}
             </div>
           )}
+        </div>
+      )}
+
+      {/* MODAL ĐẶT / ĐỔI LỊCH KHÁM TRONG KHOẢNG HIỆU LỰC GÓI DOANH NGHIỆP */}
+      {schedulingItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+          <div className="bg-white w-full max-w-md rounded-3xl shadow-2xl border-2 border-blue-200 overflow-hidden">
+            <div className="p-5 border-b border-slate-100 flex items-start justify-between gap-3 bg-blue-50/70">
+              <div>
+                <h3 className="text-base font-black text-slate-900">
+                  {schedulingItem.participant.scheduledDate ? 'Đổi Thời Gian Khám' : 'Đặt Lịch Khám Gói Doanh Nghiệp'}
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  #{schedulingItem.participant.bookingCode}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSchedulingItem(null)}
+                className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const minD =
+                  schedulingItem.splitBatch?.startDate ||
+                  schedulingItem.booking?.validFrom ||
+                  todayStr;
+                const maxD =
+                  schedulingItem.splitBatch?.endDate ||
+                  schedulingItem.booking?.validTo ||
+                  schedulingItem.booking?.appointmentDate ||
+                  todayStr;
+                if (!scheduleDateInput || scheduleDateInput < minD || scheduleDateInput > maxD) {
+                  setScheduleError(`Ngày khám phải nằm trong khoảng hiệu lực ${minD} → ${maxD}.`);
+                  return;
+                }
+                scheduleParticipantBatchSlot(
+                  schedulingItem.participant.id,
+                  `${scheduleDateInput} (${scheduleSlotInput})`
+                );
+                setBatchRefreshTick((t) => t + 1);
+                setCorpPkgTab('SCHEDULED');
+                setSchedulingItem(null);
+                onNotify?.(
+                  `Đã đặt lịch khám ngày ${scheduleDateInput} (${scheduleSlotInput}).`,
+                  'Đặt Lịch Thành Công'
+                );
+              }}
+              className="p-5 space-y-4 text-xs"
+            >
+              {scheduleError && (
+                <div className="p-3 bg-rose-50 border border-rose-200 rounded-2xl text-rose-700 font-semibold">
+                  {scheduleError}
+                </div>
+              )}
+              <div>
+                <label className="font-semibold text-slate-700 block mb-1">Chọn Ngày Khám:</label>
+                <input
+                  type="date"
+                  value={scheduleDateInput}
+                  min={schedulingItem.splitBatch?.startDate || schedulingItem.booking?.validFrom || todayStr}
+                  max={
+                    schedulingItem.splitBatch?.endDate ||
+                    schedulingItem.booking?.validTo ||
+                    schedulingItem.booking?.appointmentDate ||
+                    undefined
+                  }
+                  onChange={(e) => setScheduleDateInput(e.target.value)}
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl font-bold text-slate-900 outline-none focus:border-blue-500"
+                  required
+                />
+              </div>
+              <div>
+                <label className="font-semibold text-slate-700 block mb-1">Chọn Khung Giờ Còn Trống:</label>
+                <select
+                  value={scheduleSlotInput}
+                  onChange={(e) => setScheduleSlotInput(e.target.value)}
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl font-semibold text-slate-900 outline-none focus:border-blue-500"
+                >
+                  <option value="07:30 - 09:00">07:30 - 09:00 (Sáng - Khuyến nghị XN máu)</option>
+                  <option value="09:00 - 10:30">09:00 - 10:30 (Sáng)</option>
+                  <option value="10:30 - 12:00">10:30 - 12:00 (Sáng)</option>
+                  <option value="13:30 - 15:00">13:30 - 15:00 (Chiều)</option>
+                  <option value="15:00 - 16:30">15:00 - 16:30 (Chiều)</option>
+                </select>
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setSchedulingItem(null)}
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl cursor-pointer"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl cursor-pointer"
+                >
+                  Xác Nhận Lịch Khám
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL MÃ QR CHECK-IN SUẤT KHÁM DOANH NGHIỆP */}
+      {qrCheckinCode && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+          <div className="bg-white w-full max-w-sm rounded-3xl shadow-2xl border border-slate-200 p-6 space-y-4 text-center relative">
+            <button
+              type="button"
+              onClick={() => setQrCheckinCode(null)}
+              className="absolute right-4 top-4 p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <span className="text-[11px] font-bold text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-full border border-indigo-200 inline-block">
+              QR Check-in Gói Doanh Nghiệp
+            </span>
+            <h3 className="text-base font-black text-slate-900">{qrCheckinCode.title}</h3>
+            <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 inline-block">
+              <QrCode className="w-32 h-32 text-slate-900 mx-auto" />
+              <div className="mt-2 font-mono text-xs font-bold text-indigo-700">
+                #{qrCheckinCode.bookingCode} • {currentUser.patientCode}
+              </div>
+            </div>
+            <p className="text-xs text-slate-600">
+              Lịch hẹn: <strong>{qrCheckinCode.dateStr}</strong>
+            </p>
+          </div>
         </div>
       )}
     </div>

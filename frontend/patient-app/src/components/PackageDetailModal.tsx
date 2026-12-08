@@ -18,6 +18,25 @@ export const PackageDetailModal: React.FC<PackageDetailModalProps> = ({
   if (!isOpen || !packageData) return null;
 
   const isCorporate = packageData.targetType === 'CORPORATE';
+  const totalServicesCount =
+    packageData.clinicalServices.length +
+    packageData.imagingServices.length +
+    packageData.laboratoryServices.length +
+    packageData.functionalServices.length;
+  const mandatoryCount = packageData.clinicalServices.length;
+  const tierLabel =
+    packageData.name.toLowerCase().includes('vip') || packageData.basePrice >= 3000000
+      ? 'VIP'
+      : packageData.name.toLowerCase().includes('nâng cao') ||
+          packageData.name.toLowerCase().includes('chuyên sâu') ||
+          packageData.basePrice >= 2000000
+        ? 'Nâng cao'
+        : packageData.basePrice >= 1200000
+          ? 'Tiêu chuẩn'
+          : 'Cơ bản';
+  const needsFasting =
+    packageData.laboratoryServices.length > 0 ||
+    packageData.imagingServices.some((s) => s.toLowerCase().includes('siêu âm bụng'));
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
@@ -82,6 +101,40 @@ export const PackageDetailModal: React.FC<PackageDetailModalProps> = ({
           {/* Mô tả tóm tắt */}
           <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 text-slate-600 leading-relaxed">
             {packageData.description}
+          </div>
+
+          {/* Cấp độ gói, dịch vụ bắt buộc & lưu ý chuẩn bị theo ràng buộc thực tế */}
+          <div className="p-4 bg-amber-50/70 border border-amber-200 rounded-2xl space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold text-amber-950 flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-amber-700" />
+                <span>Thông Tin Cấp Độ &amp; Ràng Buộc Thực Tế</span>
+              </span>
+              <span className="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 font-bold text-[11px]">
+                Cấp độ gói: {tierLabel}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-[11px]">
+              <div className="p-2 bg-white rounded-xl border border-amber-200/80">
+                <span className="text-slate-500 block">Dịch vụ bắt buộc:</span>
+                <strong className="text-slate-900">{mandatoryCount} dịch vụ lâm sàng</strong>
+              </div>
+              <div className="p-2 bg-white rounded-xl border border-amber-200/80">
+                <span className="text-slate-500 block">Số lượng dịch vụ tối đa:</span>
+                <strong className="text-slate-900">{totalServicesCount} dịch vụ trong gói</strong>
+              </div>
+            </div>
+            <div className="text-[11px] text-amber-900 space-y-1 leading-relaxed">
+              <div>
+                <strong>Lưu ý chuẩn bị:</strong>{' '}
+                {needsFasting
+                  ? 'Cần nhịn ăn 6–8 tiếng (chỉ uống nước lọc) trước khi lấy mẫu xét nghiệm máu / siêu âm bụng.'
+                  : 'Ăn nhẹ trước khi khám, mang theo CCCD/BHYT và giấy tờ y tế cũ (nếu có).'}
+              </div>
+              <div>
+                Thứ tự các bước khám và giới hạn dịch vụ được hệ thống kiểm tra theo bảng ràng buộc trước khi điều phối.
+              </div>
+            </div>
           </div>
 
           {/* 1. Khám Lâm Sàng */}

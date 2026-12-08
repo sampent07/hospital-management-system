@@ -83,6 +83,8 @@ export const AppointmentBookingModal: React.FC<AppointmentBookingModalProps> = (
   const defaultDateStr = tomorrow.toISOString().split('T')[0];
 
   const [appointmentDate, setAppointmentDate] = useState<string>(defaultDateStr);
+  const [validFrom, setValidFrom] = useState<string>(() => new Date().toISOString().split('T')[0]);
+  const [validTo, setValidTo] = useState<string>(defaultDateStr);
   const [timeSlot, setTimeSlot] = useState<string>('08:30 - 10:00');
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
 
@@ -176,7 +178,16 @@ export const AppointmentBookingModal: React.FC<AppointmentBookingModalProps> = (
     e.preventDefault();
     setErrorNotice(null);
 
-    if (!appointmentDate) {
+    if (isCorporate) {
+      if (!validFrom || !validTo) {
+        setErrorNotice('Vui lòng chọn đầy đủ Thời gian hiệu lực (Từ ngày → Đến ngày) cho gói doanh nghiệp!');
+        return;
+      }
+      if (validFrom > validTo) {
+        setErrorNotice('Ngày bắt đầu hiệu lực không được lớn hơn ngày kết thúc!');
+        return;
+      }
+    } else if (!appointmentDate) {
       setErrorNotice('Vui lòng chọn ngày khám!');
       return;
     }
@@ -237,7 +248,10 @@ export const AppointmentBookingModal: React.FC<AppointmentBookingModalProps> = (
         facilityId: facility,
         facilityName: facilityDetails[facility].name,
         facilityAddress: facilityDetails[facility].address,
-        appointmentDate,
+        appointmentDate: isCorporate ? validTo : appointmentDate,
+        validFrom: isCorporate ? validFrom : undefined,
+        validTo: isCorporate ? validTo : undefined,
+        boardApprovalStatus: isCorporate ? 'PENDING' : undefined,
         timeSlot,
         contactName: registrationInfo.contactName,
         contactPhone: registrationInfo.contactPhone,
@@ -433,8 +447,60 @@ export const AppointmentBookingModal: React.FC<AppointmentBookingModalProps> = (
               </div>
             </div>
 
-            {/* 3. LỰA CHỌN THỜI GIAN KHÁM (NGÀY & KHUNG GIỜ) */}
+            {/* 3. LỰA CHỌN THỜI GIAN KHÁM (HOẶC HIỆU LỰC GÓI DOANH NGHIỆP) */}
             <div className="space-y-3">
+              {isCorporate ? (
+                <div className="p-4 bg-indigo-50/70 border border-indigo-200 rounded-2xl space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-indigo-900">
+                      Thời Gian Hiệu Lực Gói &amp; Dự Toán Chi Phí (Gửi Ban Điều Hành Duyệt)
+                    </span>
+                    <span className="text-xs font-black text-indigo-800 bg-white px-2.5 py-1 rounded-xl border border-indigo-200">
+                      Tổng dự kiến:{' '}
+                      {(finalPrice * (registrationInfo.totalEmployees || 1)).toLocaleString('vi-VN')} VNĐ
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-[11px] font-semibold text-slate-700 block mb-1">
+                        Hiệu lực Từ ngày <span className="text-rose-500">*</span>:
+                      </label>
+                      <input
+                        type="date"
+                        value={validFrom}
+                        min={new Date().toISOString().split('T')[0]}
+                        onChange={(e) => {
+                          setValidFrom(e.target.value);
+                          setErrorNotice(null);
+                        }}
+                        className="w-full px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-900 outline-none focus:border-indigo-500"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-semibold text-slate-700 block mb-1">
+                        Đến ngày <span className="text-rose-500">*</span>:
+                      </label>
+                      <input
+                        type="date"
+                        value={validTo}
+                        min={validFrom || new Date().toISOString().split('T')[0]}
+                        onChange={(e) => {
+                          setValidTo(e.target.value);
+                          setAppointmentDate(e.target.value);
+                          setErrorNotice(null);
+                        }}
+                        className="w-full px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-900 outline-none focus:border-indigo-500"
+                        required
+                      />
+                    </div>
+                  </div>
+                  <div className="text-[11px] text-indigo-800">
+                    Số lượng tối đa: <strong>{registrationInfo.totalEmployees || 0} NV</strong> • Đơn giá:{' '}
+                    <strong>{finalPrice.toLocaleString('vi-VN')} đ/NV</strong>
+                  </div>
+                </div>
+              ) : (
               <div>
                 <label className="text-xs font-semibold text-slate-700 block mb-1">
                   Chọn Ngày Khám Dự Kiến:
@@ -478,6 +544,7 @@ export const AppointmentBookingModal: React.FC<AppointmentBookingModalProps> = (
                   </span>
                 )}
               </div>
+              )}
 
               {/* Lưới các khung giờ khám (tự động làm tối & khóa nếu trùng lịch bác sĩ hoặc nghỉ chiều T7-CN) */}
               <div className="space-y-2.5">

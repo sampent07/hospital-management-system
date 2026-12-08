@@ -16,6 +16,8 @@ import {
 import { CorporateExamBatch, CorporateExamParticipant } from '../types';
 import {
   getCorporateParticipants,
+  getParticipantProgressStatus,
+  getTodayLocalDateStr,
   getUserExamResultSharePreference
 } from '../utils/corporateStore';
 
@@ -49,11 +51,14 @@ export const CorporateHistoryView: React.FC<CorporateHistoryViewProps> = ({
     [batches]
   );
 
-  // Mặc định chỉ hiện danh sách lịch sử các đợt; nhấn vào đợt cụ thể mới mở chi tiết đã/chưa khám
+  // Mặc định chỉ hiện danh sách lịch sử các đợt; nhấn vào đợt cụ thể mới mở chi tiết tiến độ 4 trạng thái
   const [selectedBatchCode, setSelectedBatchCode] = useState<string | null>(null);
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'EXAMINED' | 'NOT_EXAMINED'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<
+    'ALL' | 'NOT_SCHEDULED' | 'SCHEDULED' | 'EXAMINED' | 'EXPIRED'
+  >('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [privacyRefreshTick, setPrivacyRefreshTick] = useState<number>(0);
+  const todayStr = getTodayLocalDateStr();
 
   // Đồng bộ quyền chia sẻ kết quả khám khi nhân viên thay đổi ở tab/tài khoản cá nhân
   useEffect(() => {
@@ -81,12 +86,22 @@ export const CorporateHistoryView: React.FC<CorporateHistoryViewProps> = ({
     return allParticipants.filter((p) => p.bookingCode === selectedBatch.batchCode);
   }, [allParticipants, selectedBatch]);
 
-  const examinedCount = batchParticipants.filter((p) => p.examStatus === 'EXAMINED').length;
-  const notExaminedCount = batchParticipants.filter((p) => p.examStatus === 'NOT_EXAMINED').length;
+  const batchParticipantsWithProgress = useMemo(() => {
+    if (!selectedBatch) return [];
+    return batchParticipants.map((p) => ({
+      part: p,
+      progress: getParticipantProgressStatus(p, selectedBatch.endDate, todayStr)
+    }));
+  }, [batchParticipants, selectedBatch, todayStr]);
+
+  const notScheduledCount = batchParticipantsWithProgress.filter((x) => x.progress === 'NOT_SCHEDULED').length;
+  const scheduledCount = batchParticipantsWithProgress.filter((x) => x.progress === 'SCHEDULED').length;
+  const examinedCount = batchParticipantsWithProgress.filter((x) => x.progress === 'EXAMINED').length;
+  const expiredCount = batchParticipantsWithProgress.filter((x) => x.progress === 'EXPIRED').length;
 
   const filteredParticipants = useMemo(() => {
-    return batchParticipants.filter((p) => {
-      const matchStatus = statusFilter === 'ALL' ? true : p.examStatus === statusFilter;
+    return batchParticipantsWithProgress.filter(({ part: p, progress }) => {
+      const matchStatus = statusFilter === 'ALL' ? true : progress === statusFilter;
       const q = searchQuery.trim().toLowerCase();
       const matchSearch =
         !q ||
@@ -96,7 +111,7 @@ export const CorporateHistoryView: React.FC<CorporateHistoryViewProps> = ({
         (p.department || '').toLowerCase().includes(q);
       return matchStatus && matchSearch;
     });
-  }, [batchParticipants, statusFilter, searchQuery]);
+  }, [batchParticipantsWithProgress, statusFilter, searchQuery]);
 
   const handleOpenBatchHistory = (batchCode: string) => {
     setSelectedBatchCode(batchCode);
@@ -303,19 +318,23 @@ export const CorporateHistoryView: React.FC<CorporateHistoryViewProps> = ({
               </div>
             </div>
 
-            {/* Thống kê kết quả tham gia đợt khám */}
-            <div className="grid grid-cols-3 gap-3 text-center">
+            {/* Thống kê tiến độ khám đoàn theo 4 trạng thái */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
               <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200">
-                <div className="text-[11px] text-slate-500 font-semibold">Tổng Thành Viên</div>
-                <div className="text-2xl font-black text-slate-900">{batchParticipants.length}</div>
+                <div className="text-[11px] text-slate-500 font-semibold">Chưa Đặt Lịch</div>
+                <div className="text-2xl font-black text-slate-800">{notScheduledCount}</div>
+              </div>
+              <div className="p-3.5 bg-blue-50 rounded-2xl border border-blue-200">
+                <div className="text-[11px] text-blue-700 font-semibold">Đã Đặt Lịch</div>
+                <div className="text-2xl font-black text-blue-700">{scheduledCount}</div>
               </div>
               <div className="p-3.5 bg-emerald-50 rounded-2xl border border-emerald-200">
                 <div className="text-[11px] text-emerald-700 font-semibold">Đã Khám</div>
                 <div className="text-2xl font-black text-emerald-700">{examinedCount}</div>
               </div>
               <div className="p-3.5 bg-rose-50 rounded-2xl border border-rose-200">
-                <div className="text-[11px] text-rose-700 font-semibold">Chưa Khám</div>
-                <div className="text-2xl font-black text-rose-600">{notExaminedCount}</div>
+                <div className="text-[11px] text-rose-700 font-semibold">Hết Hạn</div>
+                <div className="text-2xl font-black text-rose-600">{expiredCount}</div>
               </div>
             </div>
           </div>
@@ -326,18 +345,19 @@ export const CorporateHistoryView: React.FC<CorporateHistoryViewProps> = ({
               <div className="flex items-center gap-1.5 flex-wrap">
                 {[
                   { key: 'ALL' as const, label: `Tất cả (${batchParticipants.length})` },
+                  { key: 'NOT_SCHEDULED' as const, label: `Chưa Đặt Lịch (${notScheduledCount})` },
+                  { key: 'SCHEDULED' as const, label: `Đã Đặt Lịch (${scheduledCount})` },
                   { key: 'EXAMINED' as const, label: `Đã Khám (${examinedCount})` },
-                  { key: 'NOT_EXAMINED' as const, label: `Chưa Khám (${notExaminedCount})` }
+                  { key: 'EXPIRED' as const, label: `Hết Hạn (${expiredCount})` }
                 ].map((tab) => (
                   <button
                     key={tab.key}
                     type="button"
                     onClick={() => setStatusFilter(tab.key)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                      statusFilter === tab.key
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${statusFilter === tab.key
                         ? 'bg-emerald-600 text-white shadow-xs'
                         : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                    }`}
+                      }`}
                   >
                     {tab.label}
                   </button>
@@ -365,22 +385,26 @@ export const CorporateHistoryView: React.FC<CorporateHistoryViewProps> = ({
               </div>
             ) : (
               <div className="space-y-2.5">
-                {filteredParticipants.map((part) => {
-                  const isExamined = part.examStatus === 'EXAMINED';
+                {filteredParticipants.map(({ part, progress }) => {
+                  const isExamined = progress === 'EXAMINED';
                   const canViewDetail =
                     privacyRefreshTick >= 0 &&
-                    getUserExamResultSharePreference({
-                      id: part.userId,
-                      patientCode: part.patientCode
-                    });
+                    (Boolean(part.isHealthShareConsented) ||
+                      getUserExamResultSharePreference({
+                        id: part.userId,
+                        patientCode: part.patientCode
+                      }));
                   return (
                     <div
                       key={part.id}
-                      className={`p-3.5 rounded-2xl border text-xs space-y-1.5 ${
-                        isExamined
+                      className={`p-3.5 rounded-2xl border text-xs space-y-1.5 ${progress === 'EXAMINED'
                           ? 'bg-emerald-50/40 border-emerald-200'
-                          : 'bg-rose-50/30 border-rose-200'
-                      }`}
+                          : progress === 'SCHEDULED'
+                            ? 'bg-blue-50/40 border-blue-200'
+                            : progress === 'EXPIRED'
+                              ? 'bg-rose-50/30 border-rose-200'
+                              : 'bg-slate-50/60 border-slate-200'
+                        }`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
@@ -391,21 +415,34 @@ export const CorporateHistoryView: React.FC<CorporateHistoryViewProps> = ({
                         </div>
 
                         <span
-                          className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1 ${
-                            isExamined
+                          className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1 ${progress === 'EXAMINED'
                               ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                              : 'bg-rose-100 text-rose-800 border border-rose-200'
-                          }`}
+                              : progress === 'SCHEDULED'
+                                ? 'bg-blue-100 text-blue-800 border border-blue-200'
+                                : progress === 'EXPIRED'
+                                  ? 'bg-rose-100 text-rose-800 border border-rose-200'
+                                  : 'bg-slate-200 text-slate-700 border border-slate-300'
+                            }`}
                         >
-                          {isExamined ? (
+                          {progress === 'EXAMINED' ? (
                             <>
                               <CheckCircle2 className="w-3.5 h-3.5" />
                               <span>Đã Khám</span>
                             </>
+                          ) : progress === 'SCHEDULED' ? (
+                            <>
+                              <Clock className="w-3.5 h-3.5" />
+                              <span>Đã Đặt Lịch</span>
+                            </>
+                          ) : progress === 'EXPIRED' ? (
+                            <>
+                              <Clock className="w-3.5 h-3.5" />
+                              <span>Hết Hạn</span>
+                            </>
                           ) : (
                             <>
                               <Clock className="w-3.5 h-3.5" />
-                              <span>Chưa Khám</span>
+                              <span>Chưa Đặt Lịch</span>
                             </>
                           )}
                         </span>

@@ -1,0 +1,11 @@
+full_name,phone_number,id_card_number,date_of_birth,gender,employee_code,department
+Nguyễn Minh Khoa,0901234567,079097001122,1997-04-12,Nam,NV-SO-001,Phòng Kỹ thuật Phần mềm
+Trần Thị Thanh Hà,0902345678,079199002233,1999-08-25,Nữ,NV-SO-002,Phòng Kiểm thử & QA
+Phạm Quốc Bảo,0903456789,079092003344,1992-11-03,Nam,NV-SO-003,Phòng Hạ tầng Cloud
+Hoàng Thị Mỹ Linh,0904567890,079301004455,2001-02-19,Nữ,NV-SO-004,Phòng Thiết kế UI/UX
+Lê Hoàng Nam,0905678901,079095005566,1995-07-30,Nam,NV-SO-005,Phòng Kỹ thuật Phần mềm
+Vũ Ngọc Ánh,0906789012,079198006677,1998-05-14,Nữ,NV-SO-006,Phòng Kế toán - Tài chính
+Đặng Hữu Tín,0907890123,079090007788,1990-09-21,Nam,NV-SO-007,Phòng Vận hành & Hỗ trợ
+Bùi Thảo Vy,0908901234,079300008899,2000-12-08,Nữ,NV-SO-008,Phòng Nhân sự (HR)
+Trương Gia Huy,0909012345,079094009900,1994-03-17,Nam,NV-SO-009,Phòng Phân tích Dữ liệu
+Ngô Khánh Linh,0910123456,079196010011,1996-10-29,Nữ,NV-SO-010,Phòng Kinh doanh B2B
