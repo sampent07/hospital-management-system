@@ -10,7 +10,6 @@ interface SidebarProps {
 
 export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onSelectTab, userRole }) => {
   const isDoctor = userRole === 'DOCTOR';
-  const isAdmin = userRole === 'ADMIN';
 
   return (
     <aside className="w-64 bg-slate-900 text-slate-300 flex flex-col shrink-0 min-h-[calc(100vh-61px)]">

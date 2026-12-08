@@ -1,0 +1,741 @@
+{
+  "note": "Dữ liệu cấu hình mẫu theo yêu cầu. Không phải danh mục văn bằng chính thức; không tự tạo phòng thiếu hoặc suy luận điều kiện y khoa. Các cặp loại bằng/chuyên ngành phải được cơ sở đối chiếu trước khi dùng ngoài demo. Đo điện tim là ánh xạ kỹ thuật mẫu, luôn cần xác minh năng lực riêng.",
+  "degree_types": [
+    {
+      "code": "BS",
+      "name": "Bác sĩ"
+    },
+    {
+      "code": "CK1",
+      "name": "Bác sĩ chuyên khoa I"
+    },
+    {
+      "code": "CK2",
+      "name": "Bác sĩ chuyên khoa II"
+    },
+    {
+      "code": "NT",
+      "name": "Bác sĩ nội trú"
+    },
+    {
+      "code": "THS",
+      "name": "Thạc sĩ"
+    },
+    {
+      "code": "TS",
+      "name": "Tiến sĩ"
+    }
+  ],
+  "specialties": [
+    {
+      "code": "YK",
+      "name": "Y khoa",
+      "room_names": [
+        "Khám đa khoa",
+        "Khám Nội tổng quát"
+      ],
+      "room_codes": [
+        "SP-INT"
+      ],
+      "degree_type_codes": [
+        "BS"
+      ]
+    },
+    {
+      "code": "NOI",
+      "name": "Nội khoa",
+      "room_names": [
+        "Khám Nội tổng quát"
+      ],
+      "room_codes": [
+        "SP-INT"
+      ],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2",
+        "NT",
+        "THS",
+        "TS"
+      ]
+    },
+    {
+      "code": "TM",
+      "name": "Nội tim mạch",
+      "room_names": [
+        "Khám Tim mạch"
+      ],
+      "room_codes": [
+        "SP-CARD",
+        "SP-ECG"
+      ],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2",
+        "NT",
+        "THS",
+        "TS"
+      ]
+    },
+    {
+      "code": "CXK",
+      "name": "Cơ xương khớp",
+      "room_names": [
+        "Khám Cơ Xương Khớp"
+      ],
+      "room_codes": [
+        "SP-MSK"
+      ],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2"
+      ]
+    },
+    {
+      "code": "TH",
+      "name": "Nội tiêu hóa",
+      "room_names": [
+        "Khám Tiêu hóa"
+      ],
+      "room_codes": [],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2"
+      ]
+    },
+    {
+      "code": "HH",
+      "name": "Nội hô hấp",
+      "room_names": [
+        "Khám Hô hấp"
+      ],
+      "room_codes": [
+        "SP-RESP"
+      ],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2"
+      ]
+    },
+    {
+      "code": "NT",
+      "name": "Nội tiết",
+      "room_names": [
+        "Khám Nội tiết"
+      ],
+      "room_codes": [],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2"
+      ]
+    },
+    {
+      "code": "THAN",
+      "name": "Nội thận",
+      "room_names": [
+        "Khám Nội thận"
+      ],
+      "room_codes": [],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2"
+      ]
+    },
+    {
+      "code": "TK",
+      "name": "Nội thần kinh",
+      "room_names": [
+        "Khám Thần kinh"
+      ],
+      "room_codes": [],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2"
+      ]
+    },
+    {
+      "code": "LK",
+      "name": "Lão khoa",
+      "room_names": [
+        "Khám Lão khoa"
+      ],
+      "room_codes": [],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2"
+      ]
+    },
+    {
+      "code": "NGOAI",
+      "name": "Ngoại khoa",
+      "room_names": [
+        "Khám Ngoại tổng quát"
+      ],
+      "room_codes": [],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2"
+      ]
+    },
+    {
+      "code": "CTCH",
+      "name": "Chấn thương chỉnh hình",
+      "room_names": [
+        "Khám Chấn thương chỉnh hình"
+      ],
+      "room_codes": [],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2"
+      ]
+    },
+    {
+      "code": "TN",
+      "name": "Ngoại tiết niệu",
+      "room_names": [
+        "Khám Tiết niệu"
+      ],
+      "room_codes": [],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2"
+      ]
+    },
+    {
+      "code": "NGTK",
+      "name": "Ngoại thần kinh",
+      "room_names": [
+        "Khám Ngoại thần kinh"
+      ],
+      "room_codes": [],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2"
+      ]
+    },
+    {
+      "code": "NHI",
+      "name": "Nhi khoa",
+      "room_names": [
+        "Khám Nhi"
+      ],
+      "room_codes": [],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2"
+      ]
+    },
+    {
+      "code": "SS",
+      "name": "Sơ sinh",
+      "room_names": [
+        "Khám Sơ sinh"
+      ],
+      "room_codes": [],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2"
+      ]
+    },
+    {
+      "code": "SAN",
+      "name": "Sản phụ khoa",
+      "room_names": [
+        "Khám Sản",
+        "Khám Phụ khoa"
+      ],
+      "room_codes": [],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2"
+      ]
+    },
+    {
+      "code": "TMH",
+      "name": "Tai Mũi Họng",
+      "room_names": [
+        "Khám Tai Mũi Họng"
+      ],
+      "room_codes": [
+        "SP-ENT"
+      ],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2"
+      ]
+    },
+    {
+      "code": "RHM",
+      "name": "Răng Hàm Mặt",
+      "room_names": [
+        "Khám Răng Hàm Mặt"
+      ],
+      "room_codes": [
+        "SP-DENT"
+      ],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2"
+      ]
+    },
+    {
+      "code": "MAT",
+      "name": "Nhãn khoa",
+      "room_names": [
+        "Khám Mắt"
+      ],
+      "room_codes": [
+        "SP-EYE"
+      ],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2"
+      ]
+    },
+    {
+      "code": "DL",
+      "name": "Da liễu",
+      "room_names": [
+        "Khám Da liễu"
+      ],
+      "room_codes": [
+        "SP-DERM"
+      ],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2"
+      ]
+    },
+    {
+      "code": "TT",
+      "name": "Tâm thần",
+      "room_names": [
+        "Khám Tâm thần"
+      ],
+      "room_codes": [],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2"
+      ]
+    },
+    {
+      "code": "UB",
+      "name": "Ung bướu",
+      "room_names": [
+        "Khám Ung bướu"
+      ],
+      "room_codes": [],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2"
+      ]
+    },
+    {
+      "code": "TNHIEM",
+      "name": "Truyền nhiễm",
+      "room_names": [
+        "Khám Truyền nhiễm"
+      ],
+      "room_codes": [],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2"
+      ]
+    },
+    {
+      "code": "HHTM",
+      "name": "Huyết học – Truyền máu",
+      "room_names": [
+        "Khám Huyết học"
+      ],
+      "room_codes": [],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2"
+      ]
+    },
+    {
+      "code": "DUMD",
+      "name": "Dị ứng – Miễn dịch lâm sàng",
+      "room_names": [
+        "Khám Dị ứng – Miễn dịch"
+      ],
+      "room_codes": [],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2"
+      ]
+    },
+    {
+      "code": "LAO",
+      "name": "Lao và bệnh phổi",
+      "room_names": [
+        "Khám Lao và bệnh phổi"
+      ],
+      "room_codes": [],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2"
+      ]
+    },
+    {
+      "code": "CC",
+      "name": "Cấp cứu",
+      "room_names": [
+        "Phòng Cấp cứu",
+        "Cấp cứu"
+      ],
+      "room_codes": [],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2"
+      ]
+    },
+    {
+      "code": "HSTC",
+      "name": "Hồi sức cấp cứu",
+      "room_names": [
+        "Hồi sức tích cực",
+        "Cấp cứu",
+        "Phòng Cấp cứu"
+      ],
+      "room_codes": [],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2"
+      ]
+    },
+    {
+      "code": "GMHS",
+      "name": "Gây mê hồi sức",
+      "room_names": [
+        "Gây mê hồi sức"
+      ],
+      "room_codes": [],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2"
+      ]
+    },
+    {
+      "code": "YHCT",
+      "name": "Y học cổ truyền",
+      "room_names": [
+        "Khám Y học cổ truyền"
+      ],
+      "room_codes": [],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2"
+      ]
+    },
+    {
+      "code": "PHCN",
+      "name": "Phục hồi chức năng",
+      "room_names": [
+        "Khám Phục hồi chức năng"
+      ],
+      "room_codes": [],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2"
+      ]
+    },
+    {
+      "code": "YHGD",
+      "name": "Y học gia đình",
+      "room_names": [
+        "Khám Y học gia đình"
+      ],
+      "room_codes": [],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2"
+      ]
+    },
+    {
+      "code": "DD",
+      "name": "Dinh dưỡng",
+      "room_names": [
+        "Khám Dinh dưỡng",
+        "Tư vấn Dinh dưỡng"
+      ],
+      "room_codes": [
+        "SP-NUTR"
+      ],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2"
+      ]
+    },
+    {
+      "code": "CDHA",
+      "name": "Chẩn đoán hình ảnh",
+      "room_names": [
+        "Siêu âm",
+        "X-quang",
+        "CT",
+        "MRI",
+        "Siêu âm tổng quát",
+        "Chụp X-quang"
+      ],
+      "room_codes": [
+        "SP-US",
+        "SP-XRAY"
+      ],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2",
+        "THS",
+        "TS"
+      ]
+    },
+    {
+      "code": "XN",
+      "name": "Xét nghiệm y học",
+      "room_names": [
+        "Khoa Xét nghiệm",
+        "Lấy mẫu xét nghiệm"
+      ],
+      "room_codes": [
+        "SP-LAB"
+      ],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2",
+        "THS",
+        "TS"
+      ]
+    },
+    {
+      "code": "GPB",
+      "name": "Giải phẫu bệnh",
+      "room_names": [
+        "Khoa Giải phẫu bệnh"
+      ],
+      "room_codes": [],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2"
+      ]
+    },
+    {
+      "code": "YHHN",
+      "name": "Y học hạt nhân",
+      "room_names": [
+        "Khoa Y học hạt nhân"
+      ],
+      "room_codes": [],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2"
+      ]
+    },
+    {
+      "code": "YHTT",
+      "name": "Y học thể thao",
+      "room_names": [
+        "Khám Y học thể thao"
+      ],
+      "room_codes": [],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2"
+      ]
+    },
+    {
+      "code": "YHLD",
+      "name": "Y học lao động",
+      "room_names": [
+        "Khám Bệnh nghề nghiệp"
+      ],
+      "room_codes": [],
+      "degree_type_codes": [
+        "BS",
+        "CK1",
+        "CK2"
+      ]
+    }
+  ],
+  "room_requirements": [
+    {
+      "point_code": "SP-MSK",
+      "room_kind": "CLINIC",
+      "required_title": "DOCTOR",
+      "requires_technical_verification": false
+    },
+    {
+      "point_code": "SP-CARD",
+      "room_kind": "CLINIC",
+      "required_title": "DOCTOR",
+      "requires_technical_verification": false
+    },
+    {
+      "point_code": "SP-RESP",
+      "room_kind": "CLINIC",
+      "required_title": "DOCTOR",
+      "requires_technical_verification": false
+    },
+    {
+      "point_code": "SP-NUTR",
+      "room_kind": "CLINIC",
+      "required_title": "DOCTOR",
+      "requires_technical_verification": false
+    },
+    {
+      "point_code": "SP-REC",
+      "room_kind": "RECEPTION",
+      "required_title": "COORDINATOR",
+      "requires_technical_verification": false
+    },
+    {
+      "point_code": "SP-INT",
+      "room_kind": "CLINIC",
+      "required_title": "DOCTOR",
+      "requires_technical_verification": false
+    },
+    {
+      "point_code": "SP-EYE",
+      "room_kind": "CLINIC",
+      "required_title": "DOCTOR",
+      "requires_technical_verification": false
+    },
+    {
+      "point_code": "SP-ENT",
+      "room_kind": "CLINIC",
+      "required_title": "DOCTOR",
+      "requires_technical_verification": false
+    },
+    {
+      "point_code": "SP-XRAY",
+      "room_kind": "TECHNICAL",
+      "required_title": "DOCTOR",
+      "requires_technical_verification": true
+    },
+    {
+      "point_code": "SP-LAB",
+      "room_kind": "TECHNICAL",
+      "required_title": "DOCTOR",
+      "requires_technical_verification": true
+    },
+    {
+      "point_code": "SP-US",
+      "room_kind": "TECHNICAL",
+      "required_title": "DOCTOR",
+      "requires_technical_verification": true
+    },
+    {
+      "point_code": "SP-ECG",
+      "room_kind": "TECHNICAL",
+      "required_title": "DOCTOR",
+      "requires_technical_verification": true
+    },
+    {
+      "point_code": "SP-DENT",
+      "room_kind": "CLINIC",
+      "required_title": "DOCTOR",
+      "requires_technical_verification": false
+    },
+    {
+      "point_code": "SP-DERM",
+      "room_kind": "CLINIC",
+      "required_title": "DOCTOR",
+      "requires_technical_verification": false
+    }
+  ],
+  "sample_staff_names": {
+    "SP-MSK": {
+      "DOCTOR": "Nguyễn Minh Khang",
+      "COORDINATOR": "Trần Ngọc Hân"
+    },
+    "SP-CARD": {
+      "DOCTOR": "Lê Hoàng Nam",
+      "COORDINATOR": "Phạm Thu Hà"
+    },
+    "SP-RESP": {
+      "DOCTOR": "Võ Quang Huy",
+      "COORDINATOR": "Đặng Bảo Châu"
+    },
+    "SP-NUTR": {
+      "DOCTOR": "Bùi Tuấn Anh",
+      "COORDINATOR": "Đỗ Thanh Mai"
+    },
+    "SP-REC": {
+      "DOCTOR": "Hồ Đức Minh",
+      "COORDINATOR": "Ngô Lan Anh"
+    },
+    "SP-INT": {
+      "DOCTOR": "Dương Hải Đăng",
+      "COORDINATOR": "Lý Phương Thảo"
+    },
+    "SP-EYE": {
+      "DOCTOR": "Trịnh Gia Bảo",
+      "COORDINATOR": "Mai Ngọc Linh"
+    },
+    "SP-ENT": {
+      "DOCTOR": "Nguyễn Thành Đạt",
+      "COORDINATOR": "Trần Khánh Vy"
+    },
+    "SP-XRAY": {
+      "DOCTOR": "Lê Đức Hòa",
+      "COORDINATOR": "Phạm Hồng Nhung"
+    },
+    "SP-LAB": {
+      "DOCTOR": "Võ Minh Tuấn",
+      "COORDINATOR": "Đặng Thùy Dương"
+    },
+    "SP-US": {
+      "DOCTOR": "Bùi Quốc Bảo",
+      "COORDINATOR": "Đỗ Kim Ngân"
+    },
+    "SP-ECG": {
+      "DOCTOR": "Hồ Anh Dũng",
+      "COORDINATOR": "Ngô Bích Ngọc"
+    },
+    "SP-DENT": {
+      "DOCTOR": "Dương Việt Anh",
+      "COORDINATOR": "Lý Thanh Hương"
+    },
+    "SP-DERM": {
+      "DOCTOR": "Trịnh Nhật Minh",
+      "COORDINATOR": "Mai Yến Nhi"
+    }
+  }
+}

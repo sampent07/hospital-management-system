@@ -1,13 +1,16 @@
 from fastapi import APIRouter
+
 from app.api.v1 import (
+    admin_router,
     auth_router,
-    visit_router,
+    company_account_router,
+    company_online_router,
+    health_router,
+    package_router,
     queue_router,
     route_router,
     service_order_router,
-    package_router,
-    admin_router,
-    health_router,
+    visit_router,
 )
 
 api_router = APIRouter()
@@ -20,3 +23,7 @@ api_router.include_router(route_router.router)
 api_router.include_router(service_order_router.router)
 api_router.include_router(package_router.router)
 api_router.include_router(admin_router.router)
+
+api_router.include_router(company_online_router.router)
+
+api_router.include_router(company_account_router.router)

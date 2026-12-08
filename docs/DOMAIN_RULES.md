@@ -89,11 +89,25 @@
 
 ## 10. Tài khoản
 
-- Nhân viên tự đăng ký, Admin xác thực: `PENDING → ACTIVE` hoặc `REJECTED`. Không được chọn `ADMIN` khi đăng ký.
-- Trạng thái: `PENDING`, `ACTIVE`, `REJECTED`, `DISABLED`, `DELETED` (xóa mềm).
+- Theo yêu cầu ngày 21/11/2026: vai trò cố định sau khi tạo tài khoản, không chuyển `DOCTOR`, `COORDINATOR` hay `PATIENT`, kể cả gọi trực tiếp API. Quy tắc này thay thế xác nhận ngày 19/11.
+- UUID nội bộ giữ nguyên. Mã hiển thị ổn định, cấp tăng dần trong transaction: bệnh nhân `ID1…`, bác sĩ `BS1…`, điều phối viên `DPS1…`. Hồ sơ bệnh nhân và tài khoản liên kết dùng chung mã. Không đánh lại số khi khóa hoặc xóa mềm.
+- Theo xác nhận của người dùng ngày 17/11/2026: **mã nhân viên chỉ được gán lúc tạo tài khoản, không được sửa hoặc xóa sau đó** (kể cả tài khoản cũ chưa có mã).
+- **Tài khoản `ADMIN` nằm ngoài màn hình/API kiểm soát tài khoản:** không liệt kê, tạo, sửa, chuyển vai trò, vô hiệu hóa hay xóa Admin tại đây; không chuyển tài khoản khác thành Admin. Thống kê nhân viên/chờ duyệt chỉ tính `DOCTOR` và `COORDINATOR`. Nhật ký vẫn ghi và cho phép lọc theo người thực hiện là Admin; tra cứu nhãn người thực hiện không cấp quyền quản lý tài khoản đó.
+- Nhân viên mới hoạt động ngay, không chờ duyệt tài khoản. Không được chọn `ADMIN` khi đăng ký. Admin chỉ tạo tài khoản bác sĩ/điều phối viên; bệnh nhân tự đăng ký. Hai nhóm quản lý nằm ở hai trang riêng.
+- Nhân viên gửi yêu cầu sửa thông tin cá nhân; hồ sơ cũ giữ nguyên cho tới khi Admin duyệt. Mỗi nhân viên có tối đa một yêu cầu `PENDING`. Quyết định `APPROVED`/`REJECTED` được ghi người duyệt, thời điểm, lý do; không duyệt lại yêu cầu đã xử lý. Hồ sơ thay đổi trong lúc chờ thì phải gửi yêu cầu mới.
+- Tài khoản mới: `ACTIVE`, `DISABLED`, `DELETED` (xóa mềm). `PENDING`/`REJECTED` chỉ còn để đọc dữ liệu cũ; migration chuyển nhân viên chờ duyệt sang hoạt động và ghi audit.
 - Luôn còn ít nhất một `ADMIN`. Admin không đổi vai trò, vô hiệu hóa hay xóa chính mình.
-- Đổi vai trò hoặc vô hiệu hóa thì kết thúc các phiên đang mở.
+- Vô hiệu hóa, xóa mềm hoặc cập nhật hồ sơ đã duyệt thì kết thúc các phiên đang mở. Mở lại tài khoản không khôi phục token cũ.
 - Bệnh nhân tự đăng ký, có bước xác minh riêng [ĐỀ XUẤT: số điện thoại và mã xác nhận].
+
+## 10a. Doanh nghiệp và hiển thị mã — chốt ngày 26/11/2026
+
+- Xác nhận bổ sung ngày 27/11/2026: lượt khám và ràng buộc dùng cột `display_code` riêng (`LK000001…`, `RB001…`), cấp tăng dần, duy nhất và không thay đổi khi cập nhật. UUID và mã cũ giữ nguyên để bảo toàn liên kết/tích hợp; không đánh lại số khi hủy hoặc ngừng hoạt động.
+
+- Giao diện nhân sự chỉ hiển thị mã tài khoản BS/DPS; mã nhân viên cũ giữ nguyên ở CSDL, không còn trường nhập hoặc hiển thị thêm trong Admin.
+- ID và mã doanh nghiệp cố định sau tạo. Điều chỉnh mã số thuế chỉ để sửa sai cho cùng pháp nhân: Admin đối chiếu hồ sơ, xác nhận, nhập lý do và gửi mã số thuế cũ để tránh ghi đè thay đổi mới. Mã số thuế duy nhất giữa các doanh nghiệp; không gán sang doanh nghiệp có mã số thuế đó. Chưa tích hợp tra cứu pháp nhân bên ngoài.
+- Thay đổi ACTIVE/DISABLED cần lý do/xác nhận và audit bất biến gồm người thực hiện, UTC, trạng thái trước/sau. Doanh nghiệp DISABLED không tạo đợt đăng ký mới; đợt đã có và hồ sơ/lịch sử liên quan giữ nguyên, vẫn sửa được thông tin đợt hiện hữu thuộc chính doanh nghiệp. Có thể kích hoạt lại. Không xóa cứng.
+- CSV doanh nghiệp xuất toàn bộ trang trong bộ lọc, phân biệt bằng liên kết hợp đồng; UTF-8 BOM, chặn ô công thức và thống kê người không trùng. Chỉ xuất dữ liệu đã lưu, không suy diễn kết luận sức khỏe khi chưa có kết quả.
 
 ## 11. Phân quyền
 
@@ -110,9 +124,28 @@
 
 - Phân quyền **luôn kiểm tra ở backend**, theo **tên quyền** (ví dụ `progress:update_status`), gán quyền cho vai trò ở **một chỗ duy nhất**. Không rải `if role == ...`.
 - Bệnh nhân chỉ truy cập dữ liệu của chính mình; mọi truy vấn dữ liệu bệnh nhân lọc theo chủ sở hữu.
-- **[CHỜ CHỐT]** Bác sĩ có bị giới hạn theo điểm phụ trách. Mặc định: điểm phụ trách chỉ làm mặc định hiển thị, không giới hạn quyền.
+- Theo yêu cầu ngày 21/11/2026: Admin xác nhận chuyên môn, bằng cấp, chứng chỉ và danh sách khoa/phòng được phép cho mỗi bác sĩ. Chỉ phân công/chuyển tới phòng trong danh sách; backend kiểm tra lại. Quy tắc này được thay thế ngày 25/11/2026: hồ sơ cần xác minh lại nhưng không tự xóa phân công hiện tại. Điều phối viên không có ràng buộc bằng cấp bác sĩ.
+
+## 11a. Bằng cấp, phân công và lịch nhân sự — chốt ngày 25/11/2026
+
+- Mỗi bác sĩ có nhiều văn bằng có cấu trúc: loại bằng, chuyên ngành, số hiệu, cơ sở đào tạo, năm, trạng thái và căn cứ xác minh. Danh mục loại bằng/chuyên ngành và cặp được cấu hình là dữ liệu mẫu, không phải danh mục văn bằng chính thức.
+- Điều kiện phân công là giao của: tài khoản bác sĩ hoạt động, chức danh phù hợp, ít nhất một bằng phù hợp đã xác minh, mapping chuyên ngành/phòng, giấy phép đã xác minh, phạm vi phòng đã xác minh và năng lực kỹ thuật nếu phòng yêu cầu. Phòng phải hoạt động. Backend dùng chung `StaffingService` cho preview, danh sách ứng viên, cập nhật phân công và cập nhật tiến độ của bác sĩ.
+- Không nhận danh sách phòng từ frontend để cấp quyền. Không suy đoán chuyên môn từ tên bằng dạng chữ. `doctor_qualifications` cũ và `doctors.degree_name` giữ lại đối chiếu, không dùng làm bằng chứng đã xác minh. Văn bằng có cấu trúc nằm trong `doctor_degrees`; gỡ văn bằng chỉ chuyển sang lưu trữ, không xóa hồ sơ.
+- Khi sửa/gỡ bằng làm mất điều kiện, giữ phòng công tác hiện tại và cảnh báo Admin. Không tự điều chuyển. Đổi thông tin nghề nghiệp/giấy phép qua yêu cầu cá nhân làm giấy phép trở lại chờ xác minh; phải xác minh lại trước khi phân công mới.
+- Theo xác nhận của người dùng: **chặn điều chuyển tới khi xử lý xong lịch cũ**. Lịch `SCHEDULED` ở phòng khác (kể cả quá hạn chưa xử lý), hoặc bệnh nhân `WAITING`/`IN_PROGRESS` đang giao bác sĩ đều chặn chuyển. Lịch chồng thời gian bị từ chối. Chỉ hoàn thành/hủy lịch bằng thao tác có audit; không tự coi quá giờ là đã hoàn thành.
+- Phân công ban đầu/điều chuyển cần lý do. Phòng cũ, phòng mới, bác sĩ, người thực hiện, lý do và UTC được ghi cùng transaction vào `doctor_transfer_history` bất biến. Lỗi ở bất kỳ bước nào phải rollback cả hồ sơ và phân công.
+- Danh sách nhân sự đang phục vụ tại phòng chỉ gồm bác sĩ/điều phối viên `ACTIVE` được gán phòng đó. Tài khoản bị khóa vẫn giữ nguyên phân công lịch sử và có thể xem bằng bộ lọc trạng thái trong trang quản lý; không tính vào số nhân sự hoạt động hoặc danh sách ứng viên.
+- Số nhân sự hoạt động lấy từ tài khoản thực tế; `resource_count` vẫn là năng lực phục vụ đồng thời của phòng, không lấy số tài khoản thay thế tham số hàng đợi.
 
 ## 12. Bảng thuật ngữ Việt–Anh (đồng bộ với ERD)
+
+### Bổ sung Dashboard và báo cáo ngày 26/11/2026
+
+- Dashboard giữ khoảng gốc và ngày được chọn riêng biệt. Ngày tiếp nhận `Visit.check_in_at`, đổi ranh giới ngày theo `Asia/Ho_Chi_Minh`, xác định chung tập lượt cho KPI, trạng thái, tỷ lệ, thời gian chờ, bảng lượt khám và thống kê dịch vụ tại phòng. Không lấy ngày hoàn thành dịch vụ thay cho ngày tiếp nhận. Biểu đồ lưu lượng giữ toàn kỳ và các bộ lọc phòng/trạng thái để chuyển ngày hoặc bỏ chọn.
+- Nhân sự hoạt động và yêu cầu hồ sơ chờ duyệt là tình trạng quản trị hiện tại, không phải chỉ số lượt khám theo ngày; UI ghi rõ phạm vi này.
+- Khám doanh nghiệp được xác định bằng hợp đồng `Visit.company_registration_id`, không suy diễn từ loại hoặc tên gói. Báo cáo doanh nghiệp xuất theo đúng doanh nghiệp, ngày tiếp nhận, trạng thái, tìm kiếm và phòng được chọn; bao gồm tiến độ dịch vụ, không tạo kết luận sức khỏe khi CSDL chưa có kết quả khám tương ứng. Xuất file không tự gửi ra ngoài.
+- Gửi yêu cầu sửa hồ sơ tạo thông báo trong ứng dụng cho Admin hoạt động trong cùng transaction. Chỉ người nhận được xem/đánh dấu đã đọc thông báo; thao tác đọc ghi audit. Sự kiện làm mới được phát sau commit.
+
 
 | Tiếng Việt | Tên trong code |
 |---|---|
@@ -133,3 +166,56 @@
 | Nhật ký hệ thống | `SystemLog` |
 
 Ghi chú: tên `ExamService` tránh nhầm với tầng `services/` ở backend. ERD đổi tên thì sửa bảng này trước.
+
+
+### Điều chỉnh Admin theo yêu cầu ngày 01/12/2026
+
+- Giá gói khi tạo hoặc sửa phải lớn hơn 0; không sửa giá dữ liệu lịch sử tự động.
+- Đợt gói khám doanh nghiệp chỉ được chỉnh sửa trước `valid_from` đang lưu. Từ thời điểm bắt đầu, kể cả đã hết hạn, backend từ chối chỉnh sửa; không cho đổi ngày để vượt khóa. Quy tắc này giới hạn quyền sửa đợt hiện hữu trong mục 10a.
+- Điểm dịch vụ có thể ngừng hoạt động khi không có bệnh nhân WAITING/IN_PROGRESS, kể cả còn dịch vụ tham chiếu. Giữ các liên kết lịch sử; phòng ngừng hoạt động không thuộc danh sách phòng phục vụ hiện tại.
+- Nhật ký danh mục mới ghi trường thay đổi và giá trị trước/sau, dịch vụ thêm/bỏ trong gói. Trường liên hệ cá nhân chỉ ghi tên trường thay đổi; không sao chép giá trị liên hệ vào nhật ký. Không sửa hoặc điền giả nội dung nhật ký cũ.
+
+
+### Đăng ký doanh nghiệp online và ghi chú khóa — xác nhận ngày 01/12/2026
+
+- Doanh nghiệp gửi yêu cầu công khai gồm tên pháp nhân, mã số thuế, liên hệ, gói doanh nghiệp hoạt động có giá dương, số người và khoảng khám trong tương lai. Yêu cầu lưu riêng trạng thái PENDING, chưa tạo pháp nhân/đợt khám. API công khai không cho tra cứu danh sách yêu cầu hay thông tin doanh nghiệp khác.
+- Chỉ Admin duyệt APPROVED/REJECTED kèm lý do. Cập nhật trạng thái có điều kiện PENDING để chống duyệt lại; toàn bộ quyết định, pháp nhân mới (nếu có), đợt khám và nhật ký cùng transaction. Thất bại thì giữ PENDING, không tạo dữ liệu một phần.
+- Duyệt lại kiểm tra gói, thời gian và doanh nghiệp. Mã số thuế có sẵn chỉ liên kết khi tên pháp nhân khớp và doanh nghiệp đang hoạt động, không ghi đè thông tin liên hệ hiện có. Không khớp thì cần đối chiếu hoặc từ chối và đề nghị gửi lại.
+- Yêu cầu online tạo thông báo COMPANY_REQUEST cho Admin, bấm thông báo mở trang duyệt doanh nghiệp. Không tự gửi email/tin nhắn ra ngoài.
+- AccountUpdate có ghi chú `disable_note` tùy chọn (3–1000 ký tự nếu nhập), lưu trong nhật ký thao tác khóa, không thêm cột tài khoản. Vẫn thu hồi phiên và chặn đăng nhập theo trạng thái tài khoản.
+- API danh sách đợt khám có `can_edit` do backend xác định theo thời điểm hiện tại UTC so với valid_from. Frontend khóa nút sửa, backend luôn kiểm tra lại khi ghi để không phụ thuộc cờ đã tải trước đó.
+
+
+### Tài khoản doanh nghiệp — làm rõ và phê duyệt ngày 01/12/2026
+
+- Bổ sung vai trò `COMPANY` (Doanh nghiệp), mã tài khoản `DN1…`. Không đồng nhất đăng ký tài khoản với đăng ký gói khám.
+- Doanh nghiệp đăng ký tên đăng nhập, mật khẩu và thông tin pháp nhân/liên hệ, không cần chọn gói. Mật khẩu băm, không lưu vào yêu cầu/nhật ký. Tài khoản `PENDING` chưa đăng nhập được. Trạng thái PENDING/REJECTED được dùng cho tài khoản COMPANY mới, ngoại lệ đối với quy tắc tài khoản nhân viên mục 10.
+- Admin duyệt/từ chối trong trang Duyệt tài khoản doanh nghiệp; lý do, người duyệt, thời điểm và trạng thái được lưu. APPROVED tạo/liên kết công ty và kích hoạt tài khoản, không tạo đợt khám. REJECTED không được đăng nhập. Chốt một lần bằng cập nhật có điều kiện; xung đột/không khớp pháp nhân rollback toàn bộ.
+- Công ty cùng mã số thuế chỉ liên kết sau khi Admin đối chiếu tên khớp và trạng thái hoạt động; không tự sửa pháp nhân/liên hệ cũ. Admin phải xác minh người đăng ký được đại diện doanh nghiệp khi duyệt. Chưa có dịch vụ xác thực pháp nhân bên ngoài.
+- `Account.company_id` xác định chủ sở hữu ở backend. COMPANY chỉ có `company:self_manage` và `account:view_profile`, không có quyền Admin, nhân viên hay xem bệnh nhân. Chỉ xem công ty và đăng ký gói/đợt khám thuộc công ty của chính mình; không nhận company_id từ client để cấp quyền.
+- Đăng nhập dùng trang chung. Admin khóa/mở tài khoản doanh nghiệp đã duyệt, ghi chú lưu audit, thu hồi phiên. Không bật ACTIVE trực tiếp cho tài khoản chưa duyệt.
+- Form công khai ở trang đăng nhập là đăng ký tài khoản. Endpoint tiếp nhận yêu cầu gói cũ `/company-online/requests` nay chỉ Admin được dùng; doanh nghiệp đã đăng nhập gửi qua `/company-account/package-requests`, thông tin pháp nhân lấy từ công ty đã liên kết. Giữ nguyên yêu cầu gói cũ và nhật ký, không chuyển giả thành yêu cầu tài khoản.
+
+
+### Quản trị doanh nghiệp và lý do vô hiệu hóa — xác nhận ngày 02/12/2026
+
+- Một mục cha Doanh nghiệp chứa thông tin pháp nhân, duyệt tài khoản, tài khoản, quản lý gói khám và duyệt đăng ký gói. Yêu cầu tài khoản online và offline nằm chung `company_account_requests`, có nguồn ONLINE/OFFLINE. API công khai chỉ tạo ONLINE; OFFLINE do Admin tiếp nhận qua endpoint có phân quyền, ghi Admin là người thực hiện. Cả hai đều PENDING và chỉ đăng nhập sau khi được duyệt.
+- Bắt buộc lý do khi chuyển tài khoản sang DISABLED/DELETED và khi ngừng hoạt động điểm dịch vụ, dịch vụ, gói, ràng buộc, doanh nghiệp, đợt đăng ký. Backend kiểm tra trước khi lưu; lý do lưu trong audit cùng transaction. Đây là quy định thay thế ghi chú tùy chọn ngày 01/12. Các chặn nghiệp vụ hiện có vẫn áp dụng.
+- Nhật ký hiển thị người thao tác, đối tượng với mã/tên và ID, thao tác cụ thể, trước/sau và lý do đã ghi. Không sửa lịch sử hay suy diễn lý do cho bản ghi cũ; hiển thị không được ghi nhận nếu thiếu.
+- Biểu đồ cột so sánh cá nhân/doanh nghiệp theo ngày tiếp nhận và múi giờ cơ sở; xác định doanh nghiệp bằng `company_registration_id`. Hai nhóm không giao nhau, tổng bằng tổng lượt. Giữ bộ lọc ngày dùng chung và giữ biểu đồ tròn phân bố trạng thái.
+
+
+### Gộp quản lý doanh nghiệp và mã nhật ký — bổ sung 02/12/2026
+
+- Giao diện quản lý doanh nghiệp hiển thị thông tin pháp nhân và các tài khoản liên kết trên cùng một dòng; sửa công ty và khóa/mở tài khoản ngay tại trang này. Bỏ trang tài khoản doanh nghiệp khỏi menu và tìm kiếm điều hướng. Giữ liên kết Account.company_id hiện có, không gộp vật lý bảng hoặc thay đổi phân quyền, lịch sử hay hợp đồng. Doanh nghiệp cũ chưa có tài khoản được ghi rõ; hồ sơ chưa duyệt nằm ở trang duyệt.
+- Mã nhật ký NK000001… lưu riêng tại system_log_codes, cấp duy nhất cùng transaction. Migration điền mã cho bản ghi cũ, không UPDATE system_logs. Mã không thay đổi theo phân trang hoặc bộ lọc. Tìm kiếm được bằng mã NK.
+- Nhật ký hiển thị mã đối tượng hiện có (BS/DPS/ID/DN/LK/RB hoặc mã danh mục), không hiển thị UUID kỹ thuật. Bổ sung mã AD1… trong cột public_code hiện có cho Admin để tra cứu nhật ký; không cấp thêm quyền quản lý Admin.
+
+
+### Số chỗ khám và cảnh báo thiếu bác sĩ — người dùng làm rõ 02/12/2026
+
+- Một điểm dịch vụ có nhiều chỗ khám. Với điểm có cấu hình `RoomStaffRequirement.required_title=DOCTOR`, số bác sĩ cần có bằng `ServicePoint.resource_count` (2 chỗ cần 2, 3 chỗ cần 3, v.v.). Dùng cấu hình chuyên môn và số chỗ hiện có, không thêm bảng định biên riêng, không suy diễn từ tên phòng.
+- Bác sĩ phục vụ được tính khi tài khoản ACTIVE, đang được phân công tại điểm đó, có giấy phép xác minh, ít nhất một văn bằng đang dùng đã xác minh phù hợp mapping chuyên ngành/phòng, phạm vi hành nghề xác minh, đúng chức danh và xác minh kỹ thuật nếu phòng yêu cầu. Điều phối viên không thay thế bác sĩ.
+- Làm rõ của người dùng thay cho phương án chặn khi thiếu người: khóa/xóa mềm vẫn được thực hiện với lý do và các kiểm tra nghiệp vụ hiện có. Nếu phòng còn thiếu bác sĩ, trả cảnh báo số cần/có/thiếu; khi thao tác làm tăng số thiếu, gửi thông báo cho Admin trong cùng transaction. Thông báo dẫn tới điểm dịch vụ để bổ sung nhân sự. Không tự phân công người hoặc tạo tài khoản giả.
+- Mở lại/phân công thêm/thay số chỗ cập nhật số thiếu. Nhật ký và thông báo cũ được giữ như lịch sử, còn số thiếu hiện tại luôn truy vấn lại từ CSDL. Không thay năng lực hàng đợi bằng số nhân viên; thiếu bác sĩ là cảnh báo quản trị, không tự điều chỉnh lộ trình/bệnh nhân.
+- Điểm chưa có cấu hình nhân sự hiển thị rõ chưa cấu hình, không kết luận là đủ người. Quầy tiếp nhận không bị áp yêu cầu bác sĩ.

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Play, CheckCircle2, RotateCcw, AlertTriangle, Clock, User, Award, ShieldAlert } from 'lucide-react';
+import { Play, CheckCircle2, RotateCcw, Clock, Award, ShieldAlert } from 'lucide-react';
 import { ServicePointQueueSummary, QueuePatient } from '../types';
 import { formatFacilityTimeOnly, formatDurationMinutes } from '../utils/formatTime';
 

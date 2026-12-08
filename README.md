@@ -64,41 +64,36 @@ hospital-management-system/
 
 ## 3. KHỞI CHẠY NHANH
 
-### Bước 1: Khởi động với Docker Compose
-```bash
-docker compose up -d
-```
-Hệ thống sẽ tự động khởi tạo cơ sở dữ liệu PostgreSQL, Backend API và AI Service.
+Từ thư mục gốc dự án:
 
-### Bước 2: Nạp dữ liệu mẫu ban đầu
-```bash
-python seed/load.py
-```
-Dữ liệu mẫu gồm: 7 điểm dịch vụ, 6 dịch vụ khám, 3 gói khám, các tài khoản Admin, Doctor, Coordinator và Bệnh nhân.
-
-### Bước 3: Khởi chạy Giao diện Frontend
-```bash
-# Web Nhân viên & Bác sĩ (Port 5173)
-cd frontend/web-staff
-pnpm install
-pnpm dev
-
-# App Bệnh nhân & Kiosk (Port 5174)
-cd frontend/patient-app
-pnpm install
-pnpm dev
+```powershell
+npm run dev
 ```
 
----
+Lệnh này mở đồng thời Backend tại `http://127.0.0.1:8000` và web Admin/nhân viên tại `http://127.0.0.1:5173`. Có thể chạy cùng lệnh trong `frontend/web-staff`. Nhấn `Ctrl+C` để dừng các tiến trình do lệnh vừa mở. Nếu server của dự án đã chạy, lệnh dùng lại server đó.
 
-## 4. TÀI KHOẢN TRẢI NGHIỆM
+Máy đã cài môi trường chỉ cần lệnh trên. Thiết lập lần đầu (Python, dependency và migration) xem [hướng dẫn Admin](docs/ADMIN.md). Lệnh dev không nạp lại dữ liệu hoặc yêu cầu đặt mật khẩu.
 
-| Vai trò | Tên đăng nhập | Mật khẩu | Phân hệ truy cập |
-|---|---|---|---|
-| **Admin** | `admin` | `Admin@123` | Dashboard giám sát, quản lý tài khoản & gói khám |
-| **Bác sĩ** | `doctor` | `Doctor@123` | Bàn khám nội, khám bệnh, chỉ định dịch vụ, kê đơn |
-| **Thư ký / Lễ tân** | `coordinator` | `Coord@123` | Quầy tiếp nhận, mời khám, cập nhật trạng thái |
-| **Bệnh nhân** | `patient` | `Patient@123` | Xem lộ trình thời gian thực, bảng chờ, gợi ý gói |
+## 4. DỮ LIỆU VÀ TÀI KHOẢN
+
+Đăng nhập bằng tài khoản hiện có trong CSDL. Mật khẩu được giữ nguyên; không có mật khẩu dùng chung trong hướng dẫn này.
+
+Bộ dữ liệu bệnh viện mẫu gồm 14 điểm dịch vụ, 18 dịch vụ, 12 gói khám, 20 nhân viên, 6 doanh nghiệp, 600 hồ sơ bệnh nhân có tài khoản liên kết và 1.800 lượt khám trong 90 ngày. Mỗi ngày có 12–28 lượt, đa dạng gói cá nhân/doanh nghiệp và kênh tiếp nhận tại quầy/app/kiosk. Các giá, tên và hồ sơ đều là dữ liệu minh họa, không phải dữ liệu y tế thật hay tư vấn y khoa.
+
+Hồ sơ mẫu cũ được giữ lại và liên kết tài khoản nếu còn thiếu. Xem bệnh nhân tại **Tài khoản & nhân sự → Vai trò: Bệnh nhân**; xem tiến độ tại **Theo dõi lượt khám**. Không thêm API hoặc màn hình danh mục bệnh nhân riêng.
+
+Admin xem được hàng đợi và lịch sử lộ trình, nhưng **chưa tích hợp mô hình RL đã huấn luyện**. Xem bằng chứng và phần còn thiếu tại [AI_INTEGRATION_REVIEW.md](docs/AI_INTEGRATION_REVIEW.md).
+
+Khi cần nạp dữ liệu mẫu, từ thư mục gốc:
+
+```powershell
+cd backend
+..\.venv\Scripts\python.exe ../seed/admin_demo.py
+```
+
+Script sử dụng Admin hoạt động hiện có, giữ nguyên mật khẩu và bỏ qua các lượt mẫu đã nạp. Chỉ hỏi đặt mật khẩu khi CSDL chưa có Admin hoạt động.
+
+Kết quả đối chiếu đủ 18 đặc tả Admin và các giới hạn: [ADMIN_UC_REVIEW.md](docs/ADMIN_UC_REVIEW.md).
 
 ---
 

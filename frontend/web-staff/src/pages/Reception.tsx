@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { UserCheck, Sparkles, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { UserCheck, Sparkles, CheckCircle2 } from 'lucide-react';
 import { Package } from '../types';
 
 interface ReceptionProps {

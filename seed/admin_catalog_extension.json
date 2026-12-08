@@ -1,0 +1,746 @@
+{
+  "sample_data_only": true,
+  "sources": [
+    "https://www.vinmec.com/vie/san-pham-dich-vu/dich-vu-suc-khoe-tong-quat",
+    "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/"
+  ],
+  "packages": [
+    {
+      "code": "PKG-GENERAL-BASIC",
+      "name": "Gói khám sức khỏe tổng quát cơ bản",
+      "target_group": "Người trưởng thành",
+      "package_type": "INDIVIDUAL",
+      "tier_code": "DEMO-TIER-CB",
+      "base_price": 980000,
+      "service_codes": [
+        "DV-NOI",
+        "DV-TMH",
+        "DV-XN-MAU",
+        "DV-DUONG-HUYET",
+        "DV-NUOC-TIEU",
+        "DV-SA-BUNG"
+      ],
+      "description": "Danh mục mẫu phục vụ kiểm thử Smart OPD; giá minh họa, không phải bảng giá bệnh viện. Các dịch vụ đi kèm được liệt kê đầy đủ bên dưới."
+    },
+    {
+      "code": "PKG-GENERAL-STANDARD",
+      "name": "Gói khám sức khỏe tổng quát tiêu chuẩn",
+      "target_group": "Người trưởng thành",
+      "package_type": "INDIVIDUAL",
+      "tier_code": "DEMO-TIER-TC",
+      "base_price": 1850000,
+      "service_codes": [
+        "DV-NOI",
+        "DV-TMH",
+        "DV-XN-MAU",
+        "DV-DUONG-HUYET",
+        "DV-NUOC-TIEU",
+        "DV-SA-BUNG",
+        "DV-MAT",
+        "DV-RHM",
+        "DV-CHUC-NANG-GAN",
+        "DV-CHUC-NANG-THAN",
+        "DV-MO-MAU",
+        "DV-DIEN-TIM"
+      ],
+      "description": "Danh mục mẫu phục vụ kiểm thử Smart OPD; giá minh họa, không phải bảng giá bệnh viện. Các dịch vụ đi kèm được liệt kê đầy đủ bên dưới."
+    },
+    {
+      "code": "PKG-GENERAL-MALE",
+      "name": "Gói khám sức khỏe tổng quát nam giới",
+      "target_group": "Nam giới trưởng thành",
+      "package_type": "INDIVIDUAL",
+      "tier_code": "DEMO-TIER-TC",
+      "base_price": 2150000,
+      "service_codes": [
+        "DV-NOI",
+        "DV-TMH",
+        "DV-XN-MAU",
+        "DV-DUONG-HUYET",
+        "DV-NUOC-TIEU",
+        "DV-SA-BUNG",
+        "DV-CHUC-NANG-GAN",
+        "DV-CHUC-NANG-THAN",
+        "DV-MO-MAU",
+        "DV-DIEN-TIM"
+      ],
+      "description": "Danh mục mẫu phục vụ kiểm thử Smart OPD; giá minh họa, không phải bảng giá bệnh viện. Các dịch vụ đi kèm được liệt kê đầy đủ bên dưới."
+    },
+    {
+      "code": "PKG-GENERAL-FEMALE",
+      "name": "Gói khám sức khỏe tổng quát nữ giới",
+      "target_group": "Nữ giới trưởng thành",
+      "package_type": "INDIVIDUAL",
+      "tier_code": "DEMO-TIER-TC",
+      "base_price": 2150000,
+      "service_codes": [
+        "DV-NOI",
+        "DV-TMH",
+        "DV-XN-MAU",
+        "DV-DUONG-HUYET",
+        "DV-NUOC-TIEU",
+        "DV-SA-BUNG",
+        "DV-CHUC-NANG-GAN",
+        "DV-CHUC-NANG-THAN",
+        "DV-MO-MAU",
+        "DV-DINH-DUONG"
+      ],
+      "description": "Danh mục mẫu phục vụ kiểm thử Smart OPD; giá minh họa, không phải bảng giá bệnh viện. Các dịch vụ đi kèm được liệt kê đầy đủ bên dưới. Gói này chưa bao gồm khám phụ khoa hoặc sàng lọc ung thư."
+    },
+    {
+      "code": "PKG-GENERAL-SENIOR",
+      "name": "Gói khám sức khỏe tổng quát người cao tuổi",
+      "target_group": "Người cao tuổi",
+      "package_type": "INDIVIDUAL",
+      "tier_code": "DEMO-TIER-NC",
+      "base_price": 2850000,
+      "service_codes": [
+        "DV-NOI",
+        "DV-TMH",
+        "DV-XN-MAU",
+        "DV-DUONG-HUYET",
+        "DV-NUOC-TIEU",
+        "DV-SA-BUNG",
+        "DV-CHUC-NANG-GAN",
+        "DV-CHUC-NANG-THAN",
+        "DV-MO-MAU",
+        "DV-DIEN-TIM",
+        "DV-TIM-MACH",
+        "DV-CO-XUONG",
+        "DV-DINH-DUONG"
+      ],
+      "description": "Danh mục mẫu phục vụ kiểm thử Smart OPD; giá minh họa, không phải bảng giá bệnh viện. Các dịch vụ đi kèm được liệt kê đầy đủ bên dưới."
+    },
+    {
+      "code": "PKG-LIVER-KIDNEY",
+      "name": "Gói kiểm tra chức năng gan – thận",
+      "target_group": "Người trưởng thành",
+      "package_type": "INDIVIDUAL",
+      "tier_code": "DEMO-TIER-TC",
+      "base_price": 1250000,
+      "service_codes": [
+        "DV-NOI",
+        "DV-XN-MAU",
+        "DV-CHUC-NANG-GAN",
+        "DV-CHUC-NANG-THAN",
+        "DV-NUOC-TIEU",
+        "DV-SA-BUNG"
+      ],
+      "description": "Danh mục mẫu phục vụ kiểm thử Smart OPD; giá minh họa, không phải bảng giá bệnh viện. Các dịch vụ đi kèm được liệt kê đầy đủ bên dưới."
+    },
+    {
+      "code": "PKG-CORP-PERIODIC",
+      "name": "Gói khám sức khỏe định kỳ doanh nghiệp",
+      "target_group": "Nhân viên doanh nghiệp",
+      "package_type": "ENTERPRISE",
+      "tier_code": "DEMO-TIER-TC",
+      "base_price": 1450000,
+      "service_codes": [
+        "DV-NOI",
+        "DV-TMH",
+        "DV-XN-MAU",
+        "DV-DUONG-HUYET",
+        "DV-NUOC-TIEU",
+        "DV-SA-BUNG",
+        "DV-MAT",
+        "DV-RHM",
+        "DV-DIEN-TIM"
+      ],
+      "description": "Danh mục mẫu phục vụ kiểm thử Smart OPD; giá minh họa, không phải bảng giá bệnh viện. Các dịch vụ đi kèm được liệt kê đầy đủ bên dưới."
+    }
+  ],
+  "constraints": [
+    {
+      "code": "RULE-TIER-GENERAL-BASIC",
+      "name": "Cấp độ của gói khám sức khỏe tổng quát cơ bản",
+      "scope": "TIER",
+      "source": "PKG-GENERAL-BASIC",
+      "target": "DEMO-TIER-CB",
+      "relation_type": "ALLOWED"
+    },
+    {
+      "code": "RULE-GENERAL-BASIC-1",
+      "name": "Thành phần bắt buộc 1 · Gói khám sức khỏe tổng quát cơ bản",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-NOI",
+      "target": "PKG-GENERAL-BASIC",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-BASIC-2",
+      "name": "Thành phần bắt buộc 2 · Gói khám sức khỏe tổng quát cơ bản",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-TMH",
+      "target": "PKG-GENERAL-BASIC",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-BASIC-3",
+      "name": "Thành phần bắt buộc 3 · Gói khám sức khỏe tổng quát cơ bản",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-XN-MAU",
+      "target": "PKG-GENERAL-BASIC",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-BASIC-4",
+      "name": "Thành phần bắt buộc 4 · Gói khám sức khỏe tổng quát cơ bản",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-DUONG-HUYET",
+      "target": "PKG-GENERAL-BASIC",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-BASIC-5",
+      "name": "Thành phần bắt buộc 5 · Gói khám sức khỏe tổng quát cơ bản",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-NUOC-TIEU",
+      "target": "PKG-GENERAL-BASIC",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-BASIC-6",
+      "name": "Thành phần bắt buộc 6 · Gói khám sức khỏe tổng quát cơ bản",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-SA-BUNG",
+      "target": "PKG-GENERAL-BASIC",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-TIER-GENERAL-STANDARD",
+      "name": "Cấp độ của gói khám sức khỏe tổng quát tiêu chuẩn",
+      "scope": "TIER",
+      "source": "PKG-GENERAL-STANDARD",
+      "target": "DEMO-TIER-TC",
+      "relation_type": "ALLOWED"
+    },
+    {
+      "code": "RULE-GENERAL-STANDARD-1",
+      "name": "Thành phần bắt buộc 1 · Gói khám sức khỏe tổng quát tiêu chuẩn",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-NOI",
+      "target": "PKG-GENERAL-STANDARD",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-STANDARD-2",
+      "name": "Thành phần bắt buộc 2 · Gói khám sức khỏe tổng quát tiêu chuẩn",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-TMH",
+      "target": "PKG-GENERAL-STANDARD",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-STANDARD-3",
+      "name": "Thành phần bắt buộc 3 · Gói khám sức khỏe tổng quát tiêu chuẩn",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-XN-MAU",
+      "target": "PKG-GENERAL-STANDARD",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-STANDARD-4",
+      "name": "Thành phần bắt buộc 4 · Gói khám sức khỏe tổng quát tiêu chuẩn",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-DUONG-HUYET",
+      "target": "PKG-GENERAL-STANDARD",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-STANDARD-5",
+      "name": "Thành phần bắt buộc 5 · Gói khám sức khỏe tổng quát tiêu chuẩn",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-NUOC-TIEU",
+      "target": "PKG-GENERAL-STANDARD",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-STANDARD-6",
+      "name": "Thành phần bắt buộc 6 · Gói khám sức khỏe tổng quát tiêu chuẩn",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-SA-BUNG",
+      "target": "PKG-GENERAL-STANDARD",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-STANDARD-7",
+      "name": "Thành phần bắt buộc 7 · Gói khám sức khỏe tổng quát tiêu chuẩn",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-MAT",
+      "target": "PKG-GENERAL-STANDARD",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-STANDARD-8",
+      "name": "Thành phần bắt buộc 8 · Gói khám sức khỏe tổng quát tiêu chuẩn",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-RHM",
+      "target": "PKG-GENERAL-STANDARD",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-STANDARD-9",
+      "name": "Thành phần bắt buộc 9 · Gói khám sức khỏe tổng quát tiêu chuẩn",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-CHUC-NANG-GAN",
+      "target": "PKG-GENERAL-STANDARD",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-STANDARD-10",
+      "name": "Thành phần bắt buộc 10 · Gói khám sức khỏe tổng quát tiêu chuẩn",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-CHUC-NANG-THAN",
+      "target": "PKG-GENERAL-STANDARD",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-STANDARD-11",
+      "name": "Thành phần bắt buộc 11 · Gói khám sức khỏe tổng quát tiêu chuẩn",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-MO-MAU",
+      "target": "PKG-GENERAL-STANDARD",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-STANDARD-12",
+      "name": "Thành phần bắt buộc 12 · Gói khám sức khỏe tổng quát tiêu chuẩn",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-DIEN-TIM",
+      "target": "PKG-GENERAL-STANDARD",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-TIER-GENERAL-MALE",
+      "name": "Cấp độ của gói khám sức khỏe tổng quát nam giới",
+      "scope": "TIER",
+      "source": "PKG-GENERAL-MALE",
+      "target": "DEMO-TIER-TC",
+      "relation_type": "ALLOWED"
+    },
+    {
+      "code": "RULE-GENERAL-MALE-1",
+      "name": "Thành phần bắt buộc 1 · Gói khám sức khỏe tổng quát nam giới",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-NOI",
+      "target": "PKG-GENERAL-MALE",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-MALE-2",
+      "name": "Thành phần bắt buộc 2 · Gói khám sức khỏe tổng quát nam giới",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-TMH",
+      "target": "PKG-GENERAL-MALE",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-MALE-3",
+      "name": "Thành phần bắt buộc 3 · Gói khám sức khỏe tổng quát nam giới",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-XN-MAU",
+      "target": "PKG-GENERAL-MALE",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-MALE-4",
+      "name": "Thành phần bắt buộc 4 · Gói khám sức khỏe tổng quát nam giới",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-DUONG-HUYET",
+      "target": "PKG-GENERAL-MALE",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-MALE-5",
+      "name": "Thành phần bắt buộc 5 · Gói khám sức khỏe tổng quát nam giới",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-NUOC-TIEU",
+      "target": "PKG-GENERAL-MALE",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-MALE-6",
+      "name": "Thành phần bắt buộc 6 · Gói khám sức khỏe tổng quát nam giới",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-SA-BUNG",
+      "target": "PKG-GENERAL-MALE",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-MALE-7",
+      "name": "Thành phần bắt buộc 7 · Gói khám sức khỏe tổng quát nam giới",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-CHUC-NANG-GAN",
+      "target": "PKG-GENERAL-MALE",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-MALE-8",
+      "name": "Thành phần bắt buộc 8 · Gói khám sức khỏe tổng quát nam giới",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-CHUC-NANG-THAN",
+      "target": "PKG-GENERAL-MALE",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-MALE-9",
+      "name": "Thành phần bắt buộc 9 · Gói khám sức khỏe tổng quát nam giới",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-MO-MAU",
+      "target": "PKG-GENERAL-MALE",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-MALE-10",
+      "name": "Thành phần bắt buộc 10 · Gói khám sức khỏe tổng quát nam giới",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-DIEN-TIM",
+      "target": "PKG-GENERAL-MALE",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-TIER-GENERAL-FEMALE",
+      "name": "Cấp độ của gói khám sức khỏe tổng quát nữ giới",
+      "scope": "TIER",
+      "source": "PKG-GENERAL-FEMALE",
+      "target": "DEMO-TIER-TC",
+      "relation_type": "ALLOWED"
+    },
+    {
+      "code": "RULE-GENERAL-FEMALE-1",
+      "name": "Thành phần bắt buộc 1 · Gói khám sức khỏe tổng quát nữ giới",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-NOI",
+      "target": "PKG-GENERAL-FEMALE",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-FEMALE-2",
+      "name": "Thành phần bắt buộc 2 · Gói khám sức khỏe tổng quát nữ giới",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-TMH",
+      "target": "PKG-GENERAL-FEMALE",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-FEMALE-3",
+      "name": "Thành phần bắt buộc 3 · Gói khám sức khỏe tổng quát nữ giới",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-XN-MAU",
+      "target": "PKG-GENERAL-FEMALE",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-FEMALE-4",
+      "name": "Thành phần bắt buộc 4 · Gói khám sức khỏe tổng quát nữ giới",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-DUONG-HUYET",
+      "target": "PKG-GENERAL-FEMALE",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-FEMALE-5",
+      "name": "Thành phần bắt buộc 5 · Gói khám sức khỏe tổng quát nữ giới",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-NUOC-TIEU",
+      "target": "PKG-GENERAL-FEMALE",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-FEMALE-6",
+      "name": "Thành phần bắt buộc 6 · Gói khám sức khỏe tổng quát nữ giới",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-SA-BUNG",
+      "target": "PKG-GENERAL-FEMALE",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-FEMALE-7",
+      "name": "Thành phần bắt buộc 7 · Gói khám sức khỏe tổng quát nữ giới",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-CHUC-NANG-GAN",
+      "target": "PKG-GENERAL-FEMALE",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-FEMALE-8",
+      "name": "Thành phần bắt buộc 8 · Gói khám sức khỏe tổng quát nữ giới",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-CHUC-NANG-THAN",
+      "target": "PKG-GENERAL-FEMALE",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-FEMALE-9",
+      "name": "Thành phần bắt buộc 9 · Gói khám sức khỏe tổng quát nữ giới",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-MO-MAU",
+      "target": "PKG-GENERAL-FEMALE",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-FEMALE-10",
+      "name": "Thành phần bắt buộc 10 · Gói khám sức khỏe tổng quát nữ giới",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-DINH-DUONG",
+      "target": "PKG-GENERAL-FEMALE",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-TIER-GENERAL-SENIOR",
+      "name": "Cấp độ của gói khám sức khỏe tổng quát người cao tuổi",
+      "scope": "TIER",
+      "source": "PKG-GENERAL-SENIOR",
+      "target": "DEMO-TIER-NC",
+      "relation_type": "ALLOWED"
+    },
+    {
+      "code": "RULE-GENERAL-SENIOR-1",
+      "name": "Thành phần bắt buộc 1 · Gói khám sức khỏe tổng quát người cao tuổi",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-NOI",
+      "target": "PKG-GENERAL-SENIOR",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-SENIOR-2",
+      "name": "Thành phần bắt buộc 2 · Gói khám sức khỏe tổng quát người cao tuổi",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-TMH",
+      "target": "PKG-GENERAL-SENIOR",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-SENIOR-3",
+      "name": "Thành phần bắt buộc 3 · Gói khám sức khỏe tổng quát người cao tuổi",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-XN-MAU",
+      "target": "PKG-GENERAL-SENIOR",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-SENIOR-4",
+      "name": "Thành phần bắt buộc 4 · Gói khám sức khỏe tổng quát người cao tuổi",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-DUONG-HUYET",
+      "target": "PKG-GENERAL-SENIOR",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-SENIOR-5",
+      "name": "Thành phần bắt buộc 5 · Gói khám sức khỏe tổng quát người cao tuổi",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-NUOC-TIEU",
+      "target": "PKG-GENERAL-SENIOR",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-SENIOR-6",
+      "name": "Thành phần bắt buộc 6 · Gói khám sức khỏe tổng quát người cao tuổi",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-SA-BUNG",
+      "target": "PKG-GENERAL-SENIOR",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-SENIOR-7",
+      "name": "Thành phần bắt buộc 7 · Gói khám sức khỏe tổng quát người cao tuổi",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-CHUC-NANG-GAN",
+      "target": "PKG-GENERAL-SENIOR",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-SENIOR-8",
+      "name": "Thành phần bắt buộc 8 · Gói khám sức khỏe tổng quát người cao tuổi",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-CHUC-NANG-THAN",
+      "target": "PKG-GENERAL-SENIOR",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-SENIOR-9",
+      "name": "Thành phần bắt buộc 9 · Gói khám sức khỏe tổng quát người cao tuổi",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-MO-MAU",
+      "target": "PKG-GENERAL-SENIOR",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-SENIOR-10",
+      "name": "Thành phần bắt buộc 10 · Gói khám sức khỏe tổng quát người cao tuổi",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-DIEN-TIM",
+      "target": "PKG-GENERAL-SENIOR",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-SENIOR-11",
+      "name": "Thành phần bắt buộc 11 · Gói khám sức khỏe tổng quát người cao tuổi",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-TIM-MACH",
+      "target": "PKG-GENERAL-SENIOR",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-SENIOR-12",
+      "name": "Thành phần bắt buộc 12 · Gói khám sức khỏe tổng quát người cao tuổi",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-CO-XUONG",
+      "target": "PKG-GENERAL-SENIOR",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-GENERAL-SENIOR-13",
+      "name": "Thành phần bắt buộc 13 · Gói khám sức khỏe tổng quát người cao tuổi",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-DINH-DUONG",
+      "target": "PKG-GENERAL-SENIOR",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-TIER-LIVER-KIDNEY",
+      "name": "Cấp độ của gói kiểm tra chức năng gan – thận",
+      "scope": "TIER",
+      "source": "PKG-LIVER-KIDNEY",
+      "target": "DEMO-TIER-TC",
+      "relation_type": "ALLOWED"
+    },
+    {
+      "code": "RULE-LIVER-KIDNEY-1",
+      "name": "Thành phần bắt buộc 1 · Gói kiểm tra chức năng gan – thận",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-NOI",
+      "target": "PKG-LIVER-KIDNEY",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-LIVER-KIDNEY-2",
+      "name": "Thành phần bắt buộc 2 · Gói kiểm tra chức năng gan – thận",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-XN-MAU",
+      "target": "PKG-LIVER-KIDNEY",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-LIVER-KIDNEY-3",
+      "name": "Thành phần bắt buộc 3 · Gói kiểm tra chức năng gan – thận",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-CHUC-NANG-GAN",
+      "target": "PKG-LIVER-KIDNEY",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-LIVER-KIDNEY-4",
+      "name": "Thành phần bắt buộc 4 · Gói kiểm tra chức năng gan – thận",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-CHUC-NANG-THAN",
+      "target": "PKG-LIVER-KIDNEY",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-LIVER-KIDNEY-5",
+      "name": "Thành phần bắt buộc 5 · Gói kiểm tra chức năng gan – thận",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-NUOC-TIEU",
+      "target": "PKG-LIVER-KIDNEY",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-LIVER-KIDNEY-6",
+      "name": "Thành phần bắt buộc 6 · Gói kiểm tra chức năng gan – thận",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-SA-BUNG",
+      "target": "PKG-LIVER-KIDNEY",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-TIER-CORP-PERIODIC",
+      "name": "Cấp độ của gói khám sức khỏe định kỳ doanh nghiệp",
+      "scope": "TIER",
+      "source": "PKG-CORP-PERIODIC",
+      "target": "DEMO-TIER-TC",
+      "relation_type": "ALLOWED"
+    },
+    {
+      "code": "RULE-CORP-PERIODIC-1",
+      "name": "Thành phần bắt buộc 1 · Gói khám sức khỏe định kỳ doanh nghiệp",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-NOI",
+      "target": "PKG-CORP-PERIODIC",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-CORP-PERIODIC-2",
+      "name": "Thành phần bắt buộc 2 · Gói khám sức khỏe định kỳ doanh nghiệp",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-TMH",
+      "target": "PKG-CORP-PERIODIC",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-CORP-PERIODIC-3",
+      "name": "Thành phần bắt buộc 3 · Gói khám sức khỏe định kỳ doanh nghiệp",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-XN-MAU",
+      "target": "PKG-CORP-PERIODIC",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-CORP-PERIODIC-4",
+      "name": "Thành phần bắt buộc 4 · Gói khám sức khỏe định kỳ doanh nghiệp",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-DUONG-HUYET",
+      "target": "PKG-CORP-PERIODIC",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-CORP-PERIODIC-5",
+      "name": "Thành phần bắt buộc 5 · Gói khám sức khỏe định kỳ doanh nghiệp",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-NUOC-TIEU",
+      "target": "PKG-CORP-PERIODIC",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-CORP-PERIODIC-6",
+      "name": "Thành phần bắt buộc 6 · Gói khám sức khỏe định kỳ doanh nghiệp",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-SA-BUNG",
+      "target": "PKG-CORP-PERIODIC",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-CORP-PERIODIC-7",
+      "name": "Thành phần bắt buộc 7 · Gói khám sức khỏe định kỳ doanh nghiệp",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-MAT",
+      "target": "PKG-CORP-PERIODIC",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-CORP-PERIODIC-8",
+      "name": "Thành phần bắt buộc 8 · Gói khám sức khỏe định kỳ doanh nghiệp",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-RHM",
+      "target": "PKG-CORP-PERIODIC",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-CORP-PERIODIC-9",
+      "name": "Thành phần bắt buộc 9 · Gói khám sức khỏe định kỳ doanh nghiệp",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-DIEN-TIM",
+      "target": "PKG-CORP-PERIODIC",
+      "relation_type": "REQUIRED"
+    },
+    {
+      "code": "RULE-STANDARD-INCLUDES-BASIC",
+      "name": "Gói tiêu chuẩn bao gồm dịch vụ gói cơ bản",
+      "scope": "PACKAGE",
+      "source": "PKG-GENERAL-STANDARD",
+      "target": "PKG-GENERAL-BASIC",
+      "relation_type": "INCLUDES"
+    }
+  ]
+}

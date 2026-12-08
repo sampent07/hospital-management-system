@@ -1,8 +1,7 @@
-from typing import Optional, List
 from sqlalchemy.orm import Session, joinedload
-from app.models.route import Route, RouteStep, RouteDecision
-from app.models.package import Package, PackageTier, ExamService, Constraint, StepConstraint
-from app.models.service import ServicePoint
+
+from app.models.package import Constraint, Package, StepConstraint
+from app.models.route import Route, RouteStep
 from app.repositories.base import BaseRepository
 
 
@@ -10,19 +9,19 @@ class RouteRepository(BaseRepository[Route]):
     def __init__(self, db: Session):
         super().__init__(Route, db)
 
-    def get_active_route_for_visit(self, visit_id: str) -> Optional[Route]:
+    def get_active_route_for_visit(self, visit_id: str) -> Route | None:
         return (
             self.db.query(Route)
-            .options(
-                joinedload(Route.steps).joinedload(RouteStep.visit_progress)
-            )
+            .options(joinedload(Route.steps).joinedload(RouteStep.visit_progress))
             .filter(Route.visit_id == visit_id, Route.status == "ACTIVE")
             .order_by(Route.version.desc())
             .first()
         )
 
     def deactivate_previous_routes(self, visit_id: str) -> None:
-        self.db.query(Route).filter(Route.visit_id == visit_id, Route.status == "ACTIVE").update({"status": "REPLACED"})
+        self.db.query(Route).filter(
+            Route.visit_id == visit_id, Route.status == "ACTIVE"
+        ).update({"status": "REPLACED"})
         self.db.flush()
 
 
@@ -30,19 +29,16 @@ class PackageRepository(BaseRepository[Package]):
     def __init__(self, db: Session):
         super().__init__(Package, db)
 
-    def get_all_active_packages(self) -> List[Package]:
+    def get_all_active_packages(self) -> list[Package]:
         return (
             self.db.query(Package)
-            .options(
-                joinedload(Package.tier),
-                joinedload(Package.service_items)
-            )
+            .options(joinedload(Package.tier), joinedload(Package.service_items))
             .filter(Package.status == "ACTIVE")
             .all()
         )
 
-    def get_all_constraints(self) -> List[Constraint]:
+    def get_all_constraints(self) -> list[Constraint]:
         return self.db.query(Constraint).filter(Constraint.status == "ACTIVE").all()
 
-    def get_step_constraints(self) -> List[StepConstraint]:
+    def get_step_constraints(self) -> list[StepConstraint]:
         return self.db.query(StepConstraint).all()

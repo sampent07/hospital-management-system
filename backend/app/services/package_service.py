@@ -1,12 +1,11 @@
-from typing import List, Optional
 from sqlalchemy.orm import Session
-from app.models.package import Package, PackageTier, ExamService, PackageServiceItem
-from app.repositories.package_repository import PackageRepository
+
+from app.repositories.route_repository import PackageRepository
 from app.schemas.package import (
-    PackageResponse,
     ExamServiceItemResponse,
     PackageAdvisorRequest,
     PackageAdvisorResponse,
+    PackageResponse,
 )
 
 
@@ -15,7 +14,7 @@ class PackageService:
         self.db = db
         self.repo = PackageRepository(db)
 
-    def get_active_packages(self) -> List[PackageResponse]:
+    def get_active_packages(self) -> list[PackageResponse]:
         packages = self.repo.get_all_active_packages()
         results = []
         for p in packages:
@@ -31,7 +30,7 @@ class PackageService:
                         category=es.category,
                         has_result_waiting=es.has_result_waiting,
                         default_service_point_id=es.default_service_point_id,
-                        service_point_name=sp.name if sp else None
+                        service_point_name=sp.name if sp else None,
                     )
                 )
             results.append(
@@ -44,14 +43,14 @@ class PackageService:
                     description=p.description,
                     base_price=float(p.base_price),
                     tier_name=p.tier.name if p.tier else None,
-                    services=services
+                    services=services,
                 )
             )
         return results
 
     def advise_package(self, req: PackageAdvisorRequest) -> PackageAdvisorResponse:
         """Gợi ý gói khám theo quy tắc định sẵn (DOMAIN_RULES Mục 8).
-        
+
         Bắt buộc hiển thị cảnh báo không thay thế tư vấn y khoa.
         """
         all_packages = self.get_active_packages()
@@ -86,10 +85,12 @@ class PackageService:
         if not recommended and all_packages:
             recommended = all_packages[0]
 
-        alternatives = [p for p in all_packages if recommended and p.id != recommended.id][:2]
+        alternatives = [
+            p for p in all_packages if recommended and p.id != recommended.id
+        ][:2]
 
         return PackageAdvisorResponse(
             recommended_package=recommended,
             alternative_packages=alternatives,
-            explanation=explanation
+            explanation=explanation,
         )
