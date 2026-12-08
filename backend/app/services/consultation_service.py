@@ -30,7 +30,9 @@ class ConsultationService:
         if visit.status in {"COMPLETED", "CANCELLED"}:
             raise ConstraintViolation("Lượt khám đã đóng, không thể lưu phiếu mới.")
         if draft.icd10_code and not draft.diagnosis.strip():
-            raise ConstraintViolation("Vui lòng nhập nhận định tương ứng với mã ICD-10.")
+            raise ConstraintViolation(
+                "Vui lòng nhập nhận định tương ứng với mã ICD-10."
+            )
         current = self.visits.current_consultation(doctor_id)
         if current.id != draft.progress_id or current.version != draft.expected_version:
             raise ConcurrentUpdateError()
@@ -230,7 +232,9 @@ class ConsultationService:
                     follow_up=draft.follow_up,
                     sheet_type=receipt.details["sheet_type"],
                 )
-            visit, current, _services, final = self._validate(visit_id, draft, doctor_id)
+            visit, current, _services, final = self._validate(
+                visit_id, draft, doctor_id
+            )
             if draft.service_ids or draft.package_id:
                 OrderService(self.db).order_services(
                     visit_id,

@@ -89,7 +89,7 @@ export function usePatientNotifications() {
 
   useEffect(() => {
     if (!accessToken) return;
-    void fetchBackendNotifications(accessToken);
+    const initialFetch = window.setTimeout(() => void fetchBackendNotifications(accessToken), 0);
 
     const isDev = window.location.port === '5173' || window.location.port === '5174';
     const wsUrl = isDev
@@ -119,6 +119,7 @@ export function usePatientNotifications() {
       // ignore
     }
     return () => {
+      window.clearTimeout(initialFetch);
       socket?.close();
     };
   }, [accessToken, accountId, fetchBackendNotifications]);

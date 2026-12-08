@@ -214,4 +214,3 @@ export function DoctorConsultation({ availableServices, currentVisitId, currentP
       onPrint={saveForPrint} onAfterPrint={() => { setShowPrint(false); void onPrinted(); }} />
   </main>;
 }
-

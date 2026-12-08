@@ -1,50 +1,62 @@
-from datetime import timedelta, timezone
-from typing import Optional, List
+from datetime import UTC
+
 from sqlalchemy.orm import Session
-from app.models.visit import Visit, VisitProgress
-from app.models.package import Package, PackageServiceItem
-from app.models.service import ServicePoint, ExamService
-from app.models.customer import Patient
-from app.models.account import Account, SystemLog
-from app.repositories.visit_repository import VisitRepository, ProgressRepository
+
+from app.core.config import settings
+from app.core.database import get_utc_now
 from app.core.exceptions import (
-    InvalidStatusTransition,
     ConcurrentUpdateError,
-    UndoWindowExpired,
-    ResourceNotFound,
-    QueueFull,
     ConstraintViolation,
+    InvalidStatusTransition,
+    QueueFull,
+    ResourceNotFound,
+    UndoWindowExpired,
     VisitAlreadyCompleted,
 )
-from app.core.database import get_utc_now
-from app.core.config import settings
 from app.core.websocket import ws_manager
 from app.integrations.notifier import notifier
-from app.schemas.visit import VisitCreateRequest, StatusTransitionRequest
+from app.models.account import SystemLog
+from app.models.customer import Patient
+from app.models.package import Package, PackageServiceItem
+from app.models.service import ExamService, ServicePoint
+from app.models.visit import Visit, VisitProgress
+from app.repositories.visit_repository import ProgressRepository, VisitRepository
+from app.schemas.visit import StatusTransitionRequest, VisitCreateRequest
 from app.services.notifications_service import NotificationsService
-
 
 VALID_TRANSITIONS = {
     "NOT_STARTED": ["WAITING"],
     "WAITING": ["IN_PROGRESS", "NOT_STARTED"],  # Hỗ trợ trả lại
     "IN_PROGRESS": ["COMPLETED", "WAITING"],
-    "COMPLETED": []  # Không chuyển tiếp sau khi đã hoàn thành
+    "COMPLETED": [],  # Không chuyển tiếp sau khi đã hoàn thành
 }
 
 
 class VisitService:
     def _check_assigned_point(self, progress, actor_id):
         actor = self.progress_repo.actor_account(actor_id)
-        if actor and actor.role in {"DOCTOR", "COORDINATOR"} and actor.assigned_service_point_id != progress.service_point_id:
+        if (
+            actor
+            and actor.role in {"DOCTOR", "COORDINATOR"}
+            and actor.assigned_service_point_id != progress.service_point_id
+        ):
             from app.core.exceptions import PermissionDenied
-            raise PermissionDenied("Nhân viên chỉ được thao tác tại điểm dịch vụ do Admin phân công.")
+
+            raise PermissionDenied(
+                "Nhân viên chỉ được thao tác tại điểm dịch vụ do Admin phân công."
+            )
 
     def __init__(self, db: Session):
         self.db = db
         self.visit_repo = VisitRepository(db)
         self.progress_repo = ProgressRepository(db)
 
-    def create_visit(self, req: VisitCreateRequest, creator_id: Optional[str] = None, commit: bool = True) -> Visit:
+    def create_visit(
+        self,
+        req: VisitCreateRequest,
+        creator_id: str | None = None,
+        commit: bool = True,
+    ) -> Visit:
         """Tiếp nhận bệnh nhân, tạo lượt khám và sinh các dịch vụ khởi tạo."""
         patient = self.db.query(Patient).filter(Patient.id == req.patient_id).first()
         if not patient:
@@ -54,10 +66,14 @@ class VisitService:
         if req.visit_type == "PACKAGE" and not req.package_id:
             raise ConstraintViolation("Lượt khám theo gói phải có package_id.")
         if req.visit_type == "SYMPTOM_ORDER" and req.package_id:
-            raise ConstraintViolation("Lượt khám theo chỉ định bác sĩ không được gắn package_id.")
+            raise ConstraintViolation(
+                "Lượt khám theo chỉ định bác sĩ không được gắn package_id."
+            )
 
         if req.package_id:
-            package = self.db.query(Package).filter(Package.id == req.package_id).first()
+            package = (
+                self.db.query(Package).filter(Package.id == req.package_id).first()
+            )
             if not package:
                 raise ResourceNotFound("Package", req.package_id)
             if package.status != "ACTIVE":
@@ -77,16 +93,24 @@ class VisitService:
             queue_number=queue_number,
             status="REGISTERED",
             check_in_at=now,
-            created_by_id=creator_id
+            created_by_id=creator_id,
         )
         self.db.add(new_visit)
         self.db.flush()
 
         # Nếu khám theo gói, tự động thêm các dịch vụ của gói
         if req.package_id:
-            pkg_items = self.db.query(PackageServiceItem).filter(PackageServiceItem.package_id == req.package_id).all()
+            pkg_items = (
+                self.db.query(PackageServiceItem)
+                .filter(PackageServiceItem.package_id == req.package_id)
+                .all()
+            )
             for item in pkg_items:
-                exam_serv = self.db.query(ExamService).filter(ExamService.id == item.exam_service_id).first()
+                exam_serv = (
+                    self.db.query(ExamService)
+                    .filter(ExamService.id == item.exam_service_id)
+                    .first()
+                )
                 if exam_serv:
                     progress = VisitProgress(
                         visit_id=new_visit.id,
@@ -95,19 +119,24 @@ class VisitService:
                         service_source="PACKAGE",
                         status="NOT_STARTED",
                         assigned_at=now,
-                        version=1
+                        version=1,
                     )
                     self.db.add(progress)
 
-        if not commit:
+        if commit:
+            self.db.commit()
+        else:
             self.db.flush()
-            return self.visit_repo.get_visit_with_details(new_visit.id)
-        self.db.commit()
         detailed_visit = self.visit_repo.get_visit_with_details(new_visit.id)
-        self._notify_visit_created(detailed_visit, patient, creator_id)
+        if detailed_visit is None:
+            raise ResourceNotFound("Visit", new_visit.id)
+        if commit:
+            self._notify_visit_created(detailed_visit, patient, creator_id)
         return detailed_visit
 
-    def _notify_visit_created(self, visit: Visit, patient: Patient, creator_id: Optional[str]) -> None:
+    def _notify_visit_created(
+        self, visit: Visit, patient: Patient, creator_id: str | None
+    ) -> None:
         """Gửi thông báo tiếp nhận lượt khám mới tới bệnh nhân và điều phối viên."""
         notif = NotificationsService(self.db)
         pkg_name = visit.package.name if visit.package else "Khám theo chỉ định"
@@ -132,7 +161,9 @@ class VisitService:
                 metadata={**meta, "recommended_tab": "journey"},
             )
         if visit.is_priority or visit.reception_channel in {"KIOSK", "APP"}:
-            staff_ids = notif.role_recipients(["COORDINATOR"], exclude_ids=[creator_id] if creator_id else None)
+            staff_ids = notif.role_recipients(
+                ["COORDINATOR"], exclude_ids=[creator_id] if creator_id else None
+            )
             title = (
                 f"Bệnh nhân ưu tiên vừa tiếp nhận: {patient.full_name}"
                 if visit.is_priority
@@ -153,11 +184,11 @@ class VisitService:
         self,
         progress_id: str,
         req: StatusTransitionRequest,
-        actor_id: Optional[str] = None,
+        actor_id: str | None = None,
         commit: bool = True,
     ) -> VisitProgress:
         """Cập nhật trạng thái dịch vụ (Vòng đời: NOT_STARTED -> WAITING -> IN_PROGRESS -> COMPLETED).
-        
+
         Kiểm tra khóa lạc quan (Optimistic Locking) và phát sự kiện realtime.
         """
         progress = self.progress_repo.get_by_id(progress_id)
@@ -173,7 +204,12 @@ class VisitService:
                 self.progress_repo.refresh_progress(progress)
                 if self.progress_repo.current_for_doctor(actor_id):
                     from app.core.exceptions import AppException
-                    raise AppException(code="DOCTOR_BUSY", message="Bác sĩ đang khám một bệnh nhân. Hãy kết thúc ca hiện tại trước.", status_code=409)
+
+                    raise AppException(
+                        code="DOCTOR_BUSY",
+                        message="Bác sĩ đang khám một bệnh nhân. Hãy kết thúc ca hiện tại trước.",
+                        status_code=409,
+                    )
 
         # 1. Kiểm tra khóa lạc quan (Optimistic Lock)
         if progress.version != req.expected_version:
@@ -194,19 +230,25 @@ class VisitService:
         # 3. Áp dụng chuyển trạng thái
         if req.new_status == "WAITING":
             # Kiểm tra sức chứa hàng đợi
-            sp = self.db.query(ServicePoint).filter(ServicePoint.id == progress.service_point_id).first()
+            sp = (
+                self.db.query(ServicePoint)
+                .filter(ServicePoint.id == progress.service_point_id)
+                .first()
+            )
             if sp:
                 waiting_count = (
                     self.db.query(VisitProgress)
-                    .filter(VisitProgress.service_point_id == sp.id, VisitProgress.status == "WAITING")
+                    .filter(
+                        VisitProgress.service_point_id == sp.id,
+                        VisitProgress.status == "WAITING",
+                    )
                     .count()
                 )
                 if waiting_count >= sp.queue_capacity:
                     notif = NotificationsService(self.db)
-                    alert_recipients = (
-                        notif.service_point_staff_recipients(sp.id)
-                        + notif.role_recipients(["ADMIN"])
-                    )
+                    alert_recipients = notif.service_point_staff_recipients(
+                        sp.id
+                    ) + notif.role_recipients(["ADMIN"])
                     visit_ref = self.visit_repo.get_by_id(progress.visit_id)
                     if commit:
                         notif.dispatch_notifications(
@@ -222,15 +264,23 @@ class VisitService:
                                 "service_point_name": sp.name,
                                 "room_number": sp.room_number,
                                 "queue_capacity": sp.queue_capacity,
-                                "visit_code": visit_ref.visit_code if visit_ref else None,
+                                "visit_code": visit_ref.visit_code
+                                if visit_ref
+                                else None,
                                 "recommended_tab": "my-service-point",
                             },
                         )
-                    raise QueueFull(f"Hàng đợi tại điểm '{sp.name}' đã đầy ({sp.queue_capacity} người).")
+                    raise QueueFull(
+                        f"Hàng đợi tại điểm '{sp.name}' đã đầy ({sp.queue_capacity} người)."
+                    )
             progress.queued_at = now
 
         elif req.new_status == "IN_PROGRESS":
-            sp = self.db.query(ServicePoint).filter(ServicePoint.id == progress.service_point_id).first()
+            sp = (
+                self.db.query(ServicePoint)
+                .filter(ServicePoint.id == progress.service_point_id)
+                .first()
+            )
             if sp:
                 in_progress_count = (
                     self.db.query(VisitProgress)
@@ -256,7 +306,9 @@ class VisitService:
 
         # Ghi nhật ký hệ thống bất biến
         log_entry = SystemLog(
-            actor_id=self.db.info.get("delegation", {}).get("actor_id", actor_id or req.performed_by_id),
+            actor_id=self.db.info.get("delegation", {}).get(
+                "actor_id", actor_id or req.performed_by_id
+            ),
             action_type="UPDATE_STATUS",
             target_type="VISIT_PROGRESS",
             target_id=progress.id,
@@ -264,8 +316,8 @@ class VisitService:
                 "from_status": previous_status,
                 "to_status": req.new_status,
                 "version": progress.version,
-                **self.db.info.get("delegation", {})
-            }
+                **self.db.info.get("delegation", {}),
+            },
         )
         self.db.add(log_entry)
         if not commit:
@@ -282,19 +334,18 @@ class VisitService:
                 "service_point_id": progress.service_point_id,
                 "status": progress.status,
                 "version": progress.version,
-                **self.db.info.get("delegation", {})
-            }
+                **self.db.info.get("delegation", {}),
+            },
         )
         await ws_manager.broadcast_event(
-            "queue.updated",
-            {"service_point_id": progress.service_point_id}
+            "queue.updated", {"service_point_id": progress.service_point_id}
         )
 
         self._notify_progress_transition(progress, previous_status, actor_id)
         return progress
 
     def _notify_progress_transition(
-        self, progress: VisitProgress, previous_status: str, actor_id: Optional[str]
+        self, progress: VisitProgress, previous_status: str, actor_id: str | None
     ) -> None:
         """Phát thông báo nghiệp vụ tương ứng với bước chuyển trạng thái dịch vụ."""
         visit = self.visit_repo.get_visit_with_details(progress.visit_id)
@@ -380,7 +431,9 @@ class VisitService:
                 metadata={**meta, "recommended_tab": "journey"},
             )
 
-    async def undo_status_transition(self, progress_id: str, actor_id: Optional[str] = None) -> VisitProgress:
+    async def undo_status_transition(
+        self, progress_id: str, actor_id: str | None = None
+    ) -> VisitProgress:
         """Hoàn tác trạng thái trong cửa sổ STATUS_UNDO_WINDOW_SECONDS (60 giây)."""
         progress = self.progress_repo.get_by_id(progress_id)
         if not progress:
@@ -398,15 +451,26 @@ class VisitService:
                 self.progress_repo.lock_doctor(actor_id)
                 if self.progress_repo.current_for_doctor(actor_id):
                     from app.core.exceptions import AppException
-                    raise AppException(code="DOCTOR_BUSY", message="Không thể hoàn tác khi bác sĩ đang khám bệnh nhân khác.", status_code=409)
+
+                    raise AppException(
+                        code="DOCTOR_BUSY",
+                        message="Không thể hoàn tác khi bác sĩ đang khám bệnh nhân khác.",
+                        status_code=409,
+                    )
 
         now = get_utc_now()
         # Kiểm tra mốc thời gian hoàn tác
-        last_change_time = progress.completed_at or progress.started_at or progress.queued_at
+        last_change_time = (
+            progress.completed_at or progress.started_at or progress.queued_at
+        )
         # SQLite trả datetime không có tz; dữ liệu được lưu theo UTC.
         if last_change_time and last_change_time.tzinfo is None:
-            last_change_time = last_change_time.replace(tzinfo=timezone.utc)
-        if not last_change_time or (now - last_change_time).total_seconds() > settings.STATUS_UNDO_WINDOW_SECONDS:
+            last_change_time = last_change_time.replace(tzinfo=UTC)
+        if (
+            not last_change_time
+            or (now - last_change_time).total_seconds()
+            > settings.STATUS_UNDO_WINDOW_SECONDS
+        ):
             raise UndoWindowExpired()
 
         previous_status = progress.status
@@ -423,23 +487,34 @@ class VisitService:
 
         progress.version += 1
         progress.performed_by_id = actor_id
-        self.db.add(SystemLog(
-            actor_id=self.db.info.get("delegation", {}).get("actor_id", actor_id),
-            action_type="UNDO_STATUS",
-            target_type="VISIT_PROGRESS",
-            target_id=progress.id,
-            details={"from_status": previous_status, "to_status": progress.status,
-                     "version": progress.version, **self.db.info.get("delegation", {})},
-        ))
+        self.db.add(
+            SystemLog(
+                actor_id=self.db.info.get("delegation", {}).get("actor_id", actor_id),
+                action_type="UNDO_STATUS",
+                target_type="VISIT_PROGRESS",
+                target_id=progress.id,
+                details={
+                    "from_status": previous_status,
+                    "to_status": progress.status,
+                    "version": progress.version,
+                    **self.db.info.get("delegation", {}),
+                },
+            )
+        )
         self.db.commit()
 
-        await ws_manager.broadcast_event("visit_progress.status_changed", {"progress_id": progress.id, "status": progress.status})
-        await ws_manager.broadcast_event("queue.updated", {"service_point_id": progress.service_point_id})
+        await ws_manager.broadcast_event(
+            "visit_progress.status_changed",
+            {"progress_id": progress.id, "status": progress.status},
+        )
+        await ws_manager.broadcast_event(
+            "queue.updated", {"service_point_id": progress.service_point_id}
+        )
         self._notify_progress_undone(progress, previous_status, actor_id)
         return progress
 
     def _notify_progress_undone(
-        self, progress: VisitProgress, previous_status: str, actor_id: Optional[str]
+        self, progress: VisitProgress, previous_status: str, actor_id: str | None
     ) -> None:
         """Thông báo khi thao tác trạng thái được hoàn tác trong cửa sổ 60 giây."""
         visit = self.visit_repo.get_visit_with_details(progress.visit_id)
@@ -491,17 +566,23 @@ class VisitService:
     def current_consultation(self, actor_id: str):
         """Trả ca đang khám của bác sĩ; lỗi 409 nếu dữ liệu cũ có nhiều ca cùng lúc."""
         from app.core.exceptions import AppException, PermissionDenied
+
         actor = self.progress_repo.actor_account(actor_id)
         if not actor or actor.role != "DOCTOR":
             raise PermissionDenied("Chỉ bác sĩ được sử dụng ca khám hiện tại.")
         items = self.progress_repo.current_for_doctor(actor_id)
         if len(items) > 1:
-            raise AppException(code="MULTIPLE_ACTIVE_CONSULTATIONS", message="Có nhiều ca đang khám từ dữ liệu cũ. Hãy hoàn thành các ca tại điểm dịch vụ trước.", status_code=409)
+            raise AppException(
+                code="MULTIPLE_ACTIVE_CONSULTATIONS",
+                message="Có nhiều ca đang khám từ dữ liệu cũ. Hãy hoàn thành các ca tại điểm dịch vụ trước.",
+                status_code=409,
+            )
         return items[0] if items else None
 
     def require_current_visit(self, actor_id: str, visit_id: str):
         """Chặn ghi hồ sơ/chỉ định ngoài bệnh nhân đang khám."""
         from app.core.exceptions import PermissionDenied
+
         current = self.current_consultation(actor_id)
         visit = self.visit_repo.get_visit_with_details(visit_id)
         if not current or not visit or current.visit_id != visit.id:

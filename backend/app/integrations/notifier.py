@@ -1,5 +1,5 @@
 import logging
-from typing import Optional
+
 from app.core.database import get_utc_now
 
 logger = logging.getLogger("notifier")
@@ -15,7 +15,9 @@ class NotificationService:
         return True
 
     @staticmethod
-    def notify_patient_turn(phone_number: str, patient_name: str, room_name: str, queue_number: int):
+    def notify_patient_turn(
+        phone_number: str, patient_name: str, room_name: str, queue_number: int
+    ):
         message = f"Xin chào {patient_name}, số thứ tự {queue_number} của bạn đã đến lượt khám tại {room_name}. Xin mời vào phòng!"
         NotificationService.send_sms_mock(phone_number, message)
 

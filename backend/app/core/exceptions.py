@@ -1,16 +1,18 @@
-from typing import Any, Dict, Optional
+from typing import Any
+
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
 
 class AppException(Exception):
     """Lớp Exception cơ sở cho mọi ngoại lệ nghiệp vụ của hệ thống."""
+
     def __init__(
         self,
         code: str,
         message: str,
         status_code: int = 400,
-        details: Optional[Dict[str, Any]] = None
+        details: dict[str, Any] | None = None,
     ):
         self.code = code
         self.message = message
@@ -20,32 +22,33 @@ class AppException(Exception):
 
 
 class InvalidStatusTransition(AppException):
-    def __init__(self, message: str, details: Optional[Dict[str, Any]] = None):
+    def __init__(self, message: str, details: dict[str, Any] | None = None):
         super().__init__(
             code="INVALID_STATUS_TRANSITION",
             message=message,
             status_code=400,
-            details=details
+            details=details,
         )
 
 
 class ConstraintViolation(AppException):
-    def __init__(self, message: str, details: Optional[Dict[str, Any]] = None):
+    def __init__(self, message: str, details: dict[str, Any] | None = None):
         super().__init__(
             code="CONSTRAINT_VIOLATION",
             message=message,
             status_code=400,
-            details=details
+            details=details,
         )
 
 
 class QueueFull(AppException):
-    def __init__(self, message: str = "Hàng đợi tại điểm dịch vụ đã đầy.", details: Optional[Dict[str, Any]] = None):
+    def __init__(
+        self,
+        message: str = "Hàng đợi tại điểm dịch vụ đã đầy.",
+        details: dict[str, Any] | None = None,
+    ):
         super().__init__(
-            code="QUEUE_FULL",
-            message=message,
-            status_code=409,
-            details=details
+            code="QUEUE_FULL", message=message, status_code=409, details=details
         )
 
 
@@ -55,25 +58,22 @@ class ResourceNotFound(AppException):
             code="RESOURCE_NOT_FOUND",
             message=f"Không tìm thấy tài nguyên {resource_name} với ID '{resource_id}'.",
             status_code=404,
-            details={"resource": resource_name, "id": str(resource_id)}
+            details={"resource": resource_name, "id": str(resource_id)},
         )
 
 
 class PermissionDenied(AppException):
     def __init__(self, message: str = "Bạn không có quyền thực hiện thao tác này."):
-        super().__init__(
-            code="PERMISSION_DENIED",
-            message=message,
-            status_code=403
-        )
+        super().__init__(code="PERMISSION_DENIED", message=message, status_code=403)
 
 
 class ConcurrentUpdateError(AppException):
-    def __init__(self, message: str = "Dữ liệu đã bị cập nhật bởi người khác, vui lòng làm mới trang."):
+    def __init__(
+        self,
+        message: str = "Dữ liệu đã bị cập nhật bởi người khác, vui lòng làm mới trang.",
+    ):
         super().__init__(
-            code="CONCURRENT_UPDATE_CONFLICT",
-            message=message,
-            status_code=409
+            code="CONCURRENT_UPDATE_CONFLICT", message=message, status_code=409
         )
 
 
@@ -87,21 +87,17 @@ class VisitAlreadyCompleted(AppException):
 
 
 class UndoWindowExpired(AppException):
-    def __init__(self, message: str = "Đã quá thời gian cho phép hoàn tác thao tác (60 giây)."):
-        super().__init__(
-            code="UNDO_WINDOW_EXPIRED",
-            message=message,
-            status_code=400
-        )
+    def __init__(
+        self, message: str = "Đã quá thời gian cho phép hoàn tác thao tác (60 giây)."
+    ):
+        super().__init__(code="UNDO_WINDOW_EXPIRED", message=message, status_code=400)
 
 
-async def app_exception_handler(request: Request, exc: AppException) -> JSONResponse:
+async def app_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     """Handler toàn cục chuyển đổi AppException thành chuẩn JSON thống nhất."""
+    if not isinstance(exc, AppException):
+        raise exc
     return JSONResponse(
         status_code=exc.status_code,
-        content={
-            "code": exc.code,
-            "message": exc.message,
-            "details": exc.details
-        }
+        content={"code": exc.code, "message": exc.message, "details": exc.details},
     )

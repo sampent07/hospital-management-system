@@ -14,7 +14,12 @@ from app.models import Account, Notification, Patient, ServicePoint, VisitProgre
 from app.models.route import Route
 from app.schemas.appointment import AppointmentCreate
 from app.schemas.authorization import AuthorizationCreate
-from app.schemas.clinical import ConclusionCreate, ExamResultCreate, PrescriptionCreate, PrescriptionItemCreate
+from app.schemas.clinical import (
+    ConclusionCreate,
+    ExamResultCreate,
+    PrescriptionCreate,
+    PrescriptionItemCreate,
+)
 from app.schemas.route import RouteDecisionRequest
 from app.schemas.visit import StatusTransitionRequest, VisitCreateRequest
 from app.services.appointment_service import AppointmentService
@@ -61,24 +66,26 @@ def test_notification_api_owner_isolation_and_read_flow():
     TestSession = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
     Base.metadata.create_all(bind=test_engine)
     session = TestSession()
-    session.add_all([
-        Account(
-            id="acc-doctor-01",
-            username="doctor",
-            hashed_password=get_password_hash("Doctor@123"),
-            full_name="Bác Sĩ Test",
-            role="DOCTOR",
-            status="ACTIVE",
-        ),
-        Account(
-            id="acc-patient-01",
-            username="patient1",
-            hashed_password="h",
-            full_name="Trần Thị B",
-            role="PATIENT",
-            status="ACTIVE",
-        ),
-    ])
+    session.add_all(
+        [
+            Account(
+                id="acc-doctor-01",
+                username="doctor",
+                hashed_password=get_password_hash("Doctor@123"),
+                full_name="Bác Sĩ Test",
+                role="DOCTOR",
+                status="ACTIVE",
+            ),
+            Account(
+                id="acc-patient-01",
+                username="patient1",
+                hashed_password="h",
+                full_name="Trần Thị B",
+                role="PATIENT",
+                status="ACTIVE",
+            ),
+        ]
+    )
     session.commit()
 
     svc = NotificationsService(session)
@@ -121,13 +128,19 @@ def test_notification_api_owner_isolation_and_read_flow():
         assert body["items"][0]["metadata"]["visit_code"] == "VK-001"
 
         # Truy cập thông báo của bệnh nhân phải bị chặn (404)
-        cross_res = client.get(f"/api/v1/notifications/{pat_items[0].id}", headers=headers)
+        cross_res = client.get(
+            f"/api/v1/notifications/{pat_items[0].id}", headers=headers
+        )
         assert cross_res.status_code == 404
 
         # Xem chi tiết & đánh dấu đã đọc
-        detail_res = client.get(f"/api/v1/notifications/{doc_items[0].id}", headers=headers)
+        detail_res = client.get(
+            f"/api/v1/notifications/{doc_items[0].id}", headers=headers
+        )
         assert detail_res.status_code == 200
-        read_res = client.post(f"/api/v1/notifications/{doc_items[0].id}/read", headers=headers)
+        read_res = client.post(
+            f"/api/v1/notifications/{doc_items[0].id}/read", headers=headers
+        )
         assert read_res.status_code == 200
         assert read_res.json()["is_read"] is True
 
@@ -138,7 +151,9 @@ def test_notification_api_owner_isolation_and_read_flow():
         # Bệnh nhân tự xem & đọc tất cả
         pat_token = create_access_token("acc-patient-01", "PATIENT")
         pat_headers = {"Authorization": f"Bearer {pat_token}"}
-        read_all_res = client.post("/api/v1/notifications/read-all", headers=pat_headers)
+        read_all_res = client.post(
+            "/api/v1/notifications/read-all", headers=pat_headers
+        )
         assert read_all_res.status_code == 200
         assert read_all_res.json()["updated_count"] == 1
     finally:
@@ -156,7 +171,9 @@ async def test_visit_queue_turn_undo_and_queue_full_notifications(db_session):
     visit_svc = VisitService(db_session)
 
     visit = visit_svc.create_visit(
-        VisitCreateRequest(patient_id="pat-01", visit_type="SYMPTOM_ORDER", is_priority=True),
+        VisitCreateRequest(
+            patient_id="pat-01", visit_type="SYMPTOM_ORDER", is_priority=True
+        ),
         creator_id=coord.id,
     )
     progress = VisitProgress(
@@ -172,18 +189,29 @@ async def test_visit_queue_turn_undo_and_queue_full_notifications(db_session):
 
     # NOT_STARTED -> WAITING -> IN_PROGRESS -> COMPLETED
     p1 = await visit_svc.update_progress_status(
-        progress.id, StatusTransitionRequest(new_status="WAITING", expected_version=1), actor_id=coord.id
+        progress.id,
+        StatusTransitionRequest(new_status="WAITING", expected_version=1),
+        actor_id=coord.id,
     )
     p2 = await visit_svc.update_progress_status(
-        p1.id, StatusTransitionRequest(new_status="IN_PROGRESS", expected_version=p1.version), actor_id="acc-doctor-01"
+        p1.id,
+        StatusTransitionRequest(new_status="IN_PROGRESS", expected_version=p1.version),
+        actor_id="acc-doctor-01",
     )
     await visit_svc.undo_status_transition(p2.id, actor_id="acc-doctor-01")
 
     pat_types = [
         n.notification_type
-        for n in db_session.query(Notification).filter_by(recipient_account_id=pat_acc.id).all()
+        for n in db_session.query(Notification)
+        .filter_by(recipient_account_id=pat_acc.id)
+        .all()
     ]
-    assert {"VISIT_CHECKED_IN", "QUEUE_ENTERED", "QUEUE_TURN", "PROGRESS_UNDONE"} <= set(pat_types)
+    assert {
+        "VISIT_CHECKED_IN",
+        "QUEUE_ENTERED",
+        "QUEUE_TURN",
+        "PROGRESS_UNDONE",
+    } <= set(pat_types)
 
     # Kiểm tra QueueFull phát thông báo QUEUE_FULL_ALERT cho Admin & nhân viên điểm dịch vụ
     sp = db_session.get(ServicePoint, "sp-internal")
@@ -200,16 +228,24 @@ async def test_visit_queue_turn_undo_and_queue_full_notifications(db_session):
     db_session.commit()
     with pytest.raises(QueueFull):
         await visit_svc.update_progress_status(
-            extra_progress.id, StatusTransitionRequest(new_status="WAITING", expected_version=1), actor_id=coord.id
+            extra_progress.id,
+            StatusTransitionRequest(new_status="WAITING", expected_version=1),
+            actor_id=coord.id,
         )
-    admin_alerts = db_session.query(Notification).filter_by(
-        recipient_account_id="acc-admin-01", notification_type="QUEUE_FULL_ALERT"
-    ).all()
+    admin_alerts = (
+        db_session.query(Notification)
+        .filter_by(
+            recipient_account_id="acc-admin-01", notification_type="QUEUE_FULL_ALERT"
+        )
+        .all()
+    )
     assert len(admin_alerts) == 1
 
 
 @pytest.mark.asyncio
-async def test_clinical_order_route_authorization_and_profile_notifications(db_session, monkeypatch):
+async def test_clinical_order_route_authorization_and_profile_notifications(
+    db_session, monkeypatch
+):
     """Kiểm tra phát thông báo cho chỉ định BS, cận lâm sàng, lộ trình, lịch hẹn, ủy quyền và hồ sơ."""
     coord, pat_acc = _create_extra_accounts(db_session)
     visit_svc = VisitService(db_session)
@@ -230,6 +266,7 @@ async def test_clinical_order_route_authorization_and_profile_notifications(db_s
 
     # Chỉ định bổ sung
     from app.models.service import ExamService
+
     extra_srv = ExamService(
         id="es-xn-test",
         code="DV-XN-TEST",
@@ -239,13 +276,17 @@ async def test_clinical_order_route_authorization_and_profile_notifications(db_s
     )
     db_session.add(extra_srv)
     db_session.commit()
-    created_orders = OrderService(db_session).order_services(visit.id, ["es-xn-test"], None, "acc-doctor-01")
+    created_orders = OrderService(db_session).order_services(
+        visit.id, ["es-xn-test"], None, "acc-doctor-01"
+    )
     assert len(created_orders) == 1
 
     # Kết quả CLS + đơn thuốc + kết luận
     clinical = ClinicalService(db_session)
     clinical.record_exam_result(
-        ExamResultCreate(visit_progress_id=created_orders[0].id, result_content="Chỉ số bình thường."),
+        ExamResultCreate(
+            visit_progress_id=created_orders[0].id, result_content="Chỉ số bình thường."
+        ),
         actor_id=coord.id,
     )
     created_orders[0].status = "COMPLETED"
@@ -257,7 +298,11 @@ async def test_clinical_order_route_authorization_and_profile_notifications(db_s
             doctor_advice="Uống đủ nước",
             items=[
                 PrescriptionItemCreate(
-                    drug_name="Vitamin C", dosage="500mg", unit="viên", quantity=10, usage_instructions="1 viên/ngày"
+                    drug_name="Vitamin C",
+                    dosage="500mg",
+                    unit="viên",
+                    quantity=10,
+                    usage_instructions="1 viên/ngày",
                 )
             ],
         ),
@@ -272,7 +317,8 @@ async def test_clinical_order_route_authorization_and_profile_notifications(db_s
     # Ủy quyền & Lịch hẹn
     auth_svc = AuthorizationService(db_session)
     auth = auth_svc.create_authorization(
-        "acc-doctor-01", AuthorizationCreate(coordinator_id=coord.id, scope="Hỗ trợ tiếp nhận")
+        "acc-doctor-01",
+        AuthorizationCreate(coordinator_id=coord.id, scope="Hỗ trợ tiếp nhận"),
     )
     auth_svc.accept_authorization(auth.id, coord.id)
     auth_svc.revoke_authorization(auth.id, "acc-doctor-01")
@@ -307,7 +353,14 @@ async def test_clinical_order_route_authorization_and_profile_notifications(db_s
             version=1,
         )
     )
-    db_session.add(Route(visit_id=visit2.id, status="ACTIVE", version=1, estimated_total_duration_seconds=1200))
+    db_session.add(
+        Route(
+            visit_id=visit2.id,
+            status="ACTIVE",
+            version=1,
+            estimated_total_duration_seconds=1200,
+        )
+    )
     db_session.commit()
 
     async def fake_infer(**kwargs):
@@ -323,10 +376,16 @@ async def test_clinical_order_route_authorization_and_profile_notifications(db_s
             ],
         }
 
-    monkeypatch.setattr("app.services.route_service.ai_client.infer_next_step_or_route", fake_infer)
+    monkeypatch.setattr(
+        "app.services.route_service.ai_client.infer_next_step_or_route", fake_infer
+    )
     route_svc = RouteService(db_session)
-    proposed = await route_svc.calculate_or_recalculate_route(visit2.visit_code, actor_id=pat_acc.id)
-    route_svc.record_decision(proposed.id, RouteDecisionRequest(decision_type="ACCEPTED_NEW"), pat_acc.id)
+    proposed = await route_svc.calculate_or_recalculate_route(
+        visit2.visit_code, actor_id=pat_acc.id
+    )
+    route_svc.record_decision(
+        proposed.id, RouteDecisionRequest(decision_type="ACCEPTED_NEW"), pat_acc.id
+    )
 
     all_types = {n.notification_type for n in db_session.query(Notification).all()}
     expected_types = {

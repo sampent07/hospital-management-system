@@ -1,12 +1,14 @@
-from typing import Callable, List, Optional
-from fastapi import Depends, HTTPException, status
+from collections.abc import Callable
+
+from fastapi import Depends, HTTPException
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
-from app.core.database import get_db
-from app.core.security import decode_access_token
-from app.core.exceptions import PermissionDenied
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl=f"/api/v1/auth/login", auto_error=False)
+from app.core.database import get_db
+from app.core.exceptions import PermissionDenied
+from app.core.security import decode_access_token
+
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login", auto_error=False)
 
 # BẢNG GÁN QUYỀN CHO VAI TRÒ ĐẶT TẠI MỘT NƠI DUY NHẤT (DOMAIN_RULES Mục 11)
 ROLE_PERMISSIONS = {
@@ -54,7 +56,7 @@ ROLE_PERMISSIONS = {
         "queue:view",
         "route:support_recalc",
         "route:proxy_decision",
-        "service_order:create",      # ĐẶC QUYỀN: Chỉ Doctor mới được chỉ định dịch vụ!
+        "service_order:create",  # ĐẶC QUYỀN: Chỉ Doctor mới được chỉ định dịch vụ!
         "clinical:record_result",
         "clinical:diagnose",
         "clinical:prescribe",
@@ -75,12 +77,12 @@ ROLE_PERMISSIONS = {
         "queue:self_view",
         "account:view_profile",
         "notification:self_view",
-    }
+    },
 }
 
 
 def get_current_user_payload(
-    token: Optional[str] = Depends(oauth2_scheme),
+    token: str | None = Depends(oauth2_scheme),
     db: Session = Depends(get_db),
 ) -> dict:
     """X?c th?c JWT v? l?y quy?n hi?n t?i t? t?i kho?n ?ang ho?t ??ng."""
@@ -88,17 +90,28 @@ def get_current_user_payload(
 
     payload = decode_access_token(token) if token else None
     account = AccountRepository(db).get_by_id(payload.get("sub")) if payload else None
-    if not account or account.status != "ACTIVE":
-        raise HTTPException(status_code=401, detail="Authentication required",
-                            headers={"WWW-Authenticate": "Bearer"})
+    if payload is None or not account or account.status != "ACTIVE":
+        raise HTTPException(
+            status_code=401,
+            detail="Authentication required",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     result = {**payload, "sub": account.id, "role": account.role}
     db.info.pop("delegation", None)
     if account.role == "COORDINATOR":
         from app.repositories.delegation_repository import DelegationRepository
+
         authorization = DelegationRepository(db).active_for_coordinator(account.id)
         if authorization:
-            result.update(acting_doctor_id=authorization.doctor_id, authorization_id=authorization.id)
-            db.info["delegation"] = {"actor_id": account.id, "doctor_id": authorization.doctor_id, "authorization_id": authorization.id}
+            result.update(
+                acting_doctor_id=authorization.doctor_id,
+                authorization_id=authorization.id,
+            )
+            db.info["delegation"] = {
+                "actor_id": account.id,
+                "doctor_id": authorization.doctor_id,
+                "authorization_id": authorization.id,
+            }
     return result
 
 
@@ -115,21 +128,23 @@ def permissions_for(payload: dict):
 
 def require_permission(permission_name: str) -> Callable:
     """Dependency kiểm tra người dùng có quyền cụ thể hay không."""
+
     def permission_checker(payload: dict = Depends(get_current_user_payload)) -> dict:
         role = payload.get("role", "")
         allowed_permissions = permissions_for(payload)
-        
+
         # Admin có quyền tối cao admin:all
         if "admin:all" in allowed_permissions or permission_name in allowed_permissions:
             return payload
-            
+
         raise PermissionDenied(f"Vai trò '{role}' không có quyền '{permission_name}'.")
-        
+
     return permission_checker
 
 
 def require_any_permission(*permission_names: str) -> Callable:
     """Dependency cho endpoint dùng chung giữa nhân viên và bệnh nhân."""
+
     def permission_checker(payload: dict = Depends(get_current_user_payload)) -> dict:
         role = payload.get("role", "")
         allowed_permissions = permissions_for(payload)

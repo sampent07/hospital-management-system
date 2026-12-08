@@ -15,7 +15,83 @@ import { FollowUpDraft, VisitSummary, Account, ServicePoint, ServicePointQueueSu
 import { useWebSocket, WebSocketEventMessage } from './hooks/useWebSocket';
 import { useNotifications } from './hooks/useNotifications';
 
-function normalizeQueuePatient(p: any): QueuePatient {
+interface QueuePatientPayload {
+  progressId?: QueuePatient['progressId'];
+  progress_id: QueuePatient['progressId'];
+  visitId?: QueuePatient['visitId'];
+  visit_id: QueuePatient['visitId'];
+  visitCode?: QueuePatient['visitCode'];
+  visit_code: QueuePatient['visitCode'];
+  patientName?: QueuePatient['patientName'];
+  patient_name: QueuePatient['patientName'];
+  isPriority?: QueuePatient['isPriority'];
+  is_priority: QueuePatient['isPriority'];
+  queueNumber?: QueuePatient['queueNumber'];
+  queue_number: QueuePatient['queueNumber'];
+  queuedAt?: QueuePatient['queuedAt'];
+  queued_at: QueuePatient['queuedAt'];
+  status: QueuePatient['status'];
+  version: QueuePatient['version'];
+}
+
+interface ServicePointQueueSummaryPayload {
+  servicePointId?: ServicePointQueueSummary['servicePointId'];
+  service_point_id: ServicePointQueueSummary['servicePointId'];
+  servicePointCode?: ServicePointQueueSummary['servicePointCode'];
+  service_point_code: ServicePointQueueSummary['servicePointCode'];
+  servicePointName?: ServicePointQueueSummary['servicePointName'];
+  service_point_name: ServicePointQueueSummary['servicePointName'];
+  roomNumber?: ServicePointQueueSummary['roomNumber'];
+  room_number: ServicePointQueueSummary['roomNumber'];
+  resourceCount?: ServicePointQueueSummary['resourceCount'];
+  resource_count: ServicePointQueueSummary['resourceCount'];
+  avgServiceDurationSeconds?: ServicePointQueueSummary['avgServiceDurationSeconds'];
+  avg_service_duration_seconds: ServicePointQueueSummary['avgServiceDurationSeconds'];
+  queueCapacity?: ServicePointQueueSummary['queueCapacity'];
+  queue_capacity: ServicePointQueueSummary['queueCapacity'];
+  waitingCount?: ServicePointQueueSummary['waitingCount'];
+  waiting_count: ServicePointQueueSummary['waitingCount'];
+  inProgressCount?: ServicePointQueueSummary['inProgressCount'];
+  in_progress_count: ServicePointQueueSummary['inProgressCount'];
+  estimatedWaitSeconds?: ServicePointQueueSummary['estimatedWaitSeconds'];
+  estimated_wait_seconds: ServicePointQueueSummary['estimatedWaitSeconds'];
+  isFull?: ServicePointQueueSummary['isFull'];
+  is_full: ServicePointQueueSummary['isFull'];
+  waitingPatients?: QueuePatientPayload[];
+  waiting_patients?: QueuePatientPayload[];
+  inProgressPatients?: QueuePatientPayload[];
+  in_progress_patients?: QueuePatientPayload[];
+  recentlyCompletedPatients?: QueuePatientPayload[];
+  recently_completed_patients?: QueuePatientPayload[];
+}
+
+interface ExamServicePayload {
+  id: ExamService['id'];
+  code: ExamService['code'];
+  name: ExamService['name'];
+  category: ExamService['category'];
+  hasResultWaiting?: ExamService['hasResultWaiting'];
+  has_result_waiting: ExamService['hasResultWaiting'];
+  defaultServicePointId?: ExamService['defaultServicePointId'];
+  default_service_point_id: ExamService['defaultServicePointId'];
+}
+
+interface PackagePayload {
+  id: Package['id'];
+  code: Package['code'];
+  name: Package['name'];
+  packageType?: Package['packageType'];
+  package_type: Package['packageType'];
+  targetGroup?: Package['targetGroup'];
+  target_group: Package['targetGroup'];
+  basePrice?: Package['basePrice'];
+  base_price?: Package['basePrice'];
+  tierName?: Package['tierName'];
+  tier_name: Package['tierName'];
+  services?: ExamServicePayload[];
+}
+
+function normalizeQueuePatient(p: QueuePatientPayload): QueuePatient {
   return {
     progressId: p.progressId || p.progress_id,
     visitId: p.visitId || p.visit_id,
@@ -29,7 +105,7 @@ function normalizeQueuePatient(p: any): QueuePatient {
   };
 }
 
-function normalizeQueueSummary(q: any): ServicePointQueueSummary {
+function normalizeQueueSummary(q: ServicePointQueueSummaryPayload): ServicePointQueueSummary {
   return {
     servicePointId: q.servicePointId || q.service_point_id,
     servicePointCode: q.servicePointCode || q.service_point_code,
@@ -48,7 +124,7 @@ function normalizeQueueSummary(q: any): ServicePointQueueSummary {
   };
 }
 
-function normalizeExamService(s: any): ExamService {
+function normalizeExamService(s: ExamServicePayload): ExamService {
   return {
     id: s.id,
     code: s.code,
@@ -59,7 +135,7 @@ function normalizeExamService(s: any): ExamService {
   };
 }
 
-function normalizePackage(p: any): Package {
+function normalizePackage(p: PackagePayload): Package {
   return {
     id: p.id,
     code: p.code,
@@ -117,10 +193,17 @@ export const StaffWorkspace: React.FC<{ account: Account; onLogout: () => void }
       if (!response.ok) { const data = await response.json(); throw new Error(data.message || 'Cannot load consultation'); }
       setConsultation(await response.json()); setConsultationError('');
     } catch (error) { setConsultation(null); setConsultationError(error instanceof Error ? error.message : 'Cannot load consultation'); }
-  }, [isDoctorView, currentAccount.actingDoctorId]);
-  useEffect(() => { void refreshConsultation(); }, [refreshConsultation]);
+  }, [isDoctorView]);
+  useEffect(() => {
+    const timer = window.setTimeout(refreshConsultation, 0);
+    return () => window.clearTimeout(timer);
+  }, [refreshConsultation, currentAccount.actingDoctorId]);
 
-  useEffect(() => { setFollowUpDraft(undefined); }, [consultation?.id]);
+  const [draftConsultationId, setDraftConsultationId] = useState(consultation?.id);
+  if (draftConsultationId !== consultation?.id) {
+    setDraftConsultationId(consultation?.id);
+    setFollowUpDraft(undefined);
+  }
 
   // Lấy dữ liệu ban đầu từ REST API
   const fetchInitialData = useCallback(async () => {
@@ -168,10 +251,11 @@ export const StaffWorkspace: React.FC<{ account: Account; onLogout: () => void }
     } finally {
       setIsLoading(false);
     }
-  }, [selectedServicePointId]);
+  }, [selectedServicePointId, currentAccount.id, currentAccount.role]);
 
   useEffect(() => {
-    fetchInitialData();
+    const timer = window.setTimeout(fetchInitialData, 0);
+    return () => window.clearTimeout(timer);
   }, [fetchInitialData]);
 
   const refreshProfile = useCallback(async () => {
@@ -215,14 +299,21 @@ export const StaffWorkspace: React.FC<{ account: Account; onLogout: () => void }
   const { isConnected } = useWebSocket(handleWebSocketEvent);
 
 
-  useEffect(() => {
-    if (!isDoctorView) setCurrentTab(previous => previous === 'doctor-consultation' ? 'my-service-point' : previous);
+  const [previousDoctorView, setPreviousDoctorView] = useState<boolean>();
+  const [previousActingDoctorId, setPreviousActingDoctorId] = useState<string>();
+  if (previousDoctorView !== isDoctorView || previousActingDoctorId !== currentAccount.actingDoctorId) {
+    setPreviousDoctorView(isDoctorView);
+    setPreviousActingDoctorId(currentAccount.actingDoctorId);
+    if (!isDoctorView && currentTab === 'doctor-consultation') setCurrentTab('my-service-point');
     else if (currentAccount.actingDoctorId) setCurrentTab('doctor-consultation');
+  }
+
+  useEffect(() => {
     if (!currentAccount.delegationExpiresAt) return;
     const remaining = new Date(currentAccount.delegationExpiresAt).getTime() - Date.now();
     const timer = window.setTimeout(() => void refreshProfile(), Math.max(0, Math.min(remaining + 100, 2147483647)));
     return () => window.clearTimeout(timer);
-  }, [isDoctorView, currentAccount.actingDoctorId, currentAccount.delegationExpiresAt, refreshProfile]);
+  }, [currentAccount.delegationExpiresAt, refreshProfile]);
 
   const selectedQueue =
     allQueues.find((q) => q.servicePointId === selectedServicePointId) ||

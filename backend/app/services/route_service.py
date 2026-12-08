@@ -1,19 +1,17 @@
-from typing import Optional, List, Dict, Any
 from sqlalchemy.orm import Session
-from app.models.visit import Visit, VisitProgress
-from app.models.route import Route, RouteStep, RouteDecision
-from app.models.service import ServicePoint, ExamService
-from app.models.account import SystemLog
-from app.repositories.route_repository import RouteRepository
-from app.repositories.visit_repository import ProgressRepository
-from app.services.queue_service import QueueService
-from app.integrations.ai_client import ai_client
-from app.core.exceptions import ResourceNotFound, AppException
+
 from app.core.config import settings
 from app.core.database import get_utc_now
+from app.core.exceptions import AppException, ResourceNotFound
 from app.core.websocket import ws_manager
-from app.schemas.route import RouteResponse, RouteStepResponse, RouteDecisionRequest
+from app.integrations.ai_client import ai_client
+from app.models.route import Route, RouteDecision, RouteStep
+from app.models.visit import Visit, VisitProgress
+from app.repositories.route_repository import RouteRepository
+from app.repositories.visit_repository import ProgressRepository
+from app.schemas.route import RouteDecisionRequest, RouteResponse, RouteStepResponse
 from app.services.notifications_service import NotificationsService
+from app.services.queue_service import QueueService
 
 
 class RouteService:
@@ -27,28 +25,38 @@ class RouteService:
         self,
         visit_id: str,
         is_initial: bool = False,
-        actor_id: Optional[str] = None,
-        is_proxy: bool = False
+        actor_id: str | None = None,
+        is_proxy: bool = False,
     ) -> RouteResponse:
         """Tính toán lộ trình tối ưu cho lượt khám (Initial hoặc Recalculate).
-        
+
         Quy tắc:
         - Chỉ đề xuất lộ trình mới khi tiết kiệm >= ROUTE_MIN_IMPROVEMENT_MINUTES (3 phút).
         - Nếu không tốt hơn, trả thông báo 'Lộ trình hiện tại đã tối ưu'.
         - Tự động dùng fallback khi AI quá hạn / lỗi.
         """
-        visit = self.db.query(Visit).filter((Visit.id == visit_id) | (Visit.visit_code == visit_id)).first()
+        visit = (
+            self.db.query(Visit)
+            .filter((Visit.id == visit_id) | (Visit.visit_code == visit_id))
+            .first()
+        )
         if not visit:
             raise ResourceNotFound("Visit", visit_id)
 
         # Lấy các dịch vụ chưa hoàn thành
         uncompleted_items = (
             self.db.query(VisitProgress)
-            .filter(VisitProgress.visit_id == visit.id, VisitProgress.status.in_(["NOT_STARTED", "WAITING"]))
+            .filter(
+                VisitProgress.visit_id == visit.id,
+                VisitProgress.status.in_(["NOT_STARTED", "WAITING"]),
+            )
             .all()
         )
         if not uncompleted_items:
-            raise AppException(code="ALL_SERVICES_COMPLETED", message="Tất cả các dịch vụ của lượt khám đã hoàn thành.")
+            raise AppException(
+                code="ALL_SERVICES_COMPLETED",
+                message="Tất cả các dịch vụ của lượt khám đã hoàn thành.",
+            )
 
         # Lấy chỉ số hàng đợi hiện tại
         queue_summaries = self.queue_service.get_all_queue_summaries()
@@ -57,7 +65,7 @@ class RouteService:
                 "waiting_count": qs.waiting_count,
                 "in_progress_count": qs.in_progress_count,
                 "estimated_wait_seconds": qs.estimated_wait_seconds,
-                "avg_service_duration_seconds": qs.avg_service_duration_seconds
+                "avg_service_duration_seconds": qs.avg_service_duration_seconds,
             }
             for qs in queue_summaries
         }
@@ -76,23 +84,29 @@ class RouteService:
         ai_result = await ai_client.infer_next_step_or_route(
             patient_state={"visit_id": visit_id, "is_priority": visit.is_priority},
             valid_activities=valid_activities,
-            queue_metrics=queue_metrics
+            queue_metrics=queue_metrics,
         )
 
         active_route = self.route_repo.get_active_route_for_visit(visit.id)
-        current_est_seconds = active_route.estimated_total_duration_seconds if active_route else 999999
+        current_est_seconds = (
+            active_route.estimated_total_duration_seconds if active_route else 999999
+        )
         new_est_seconds = ai_result.get("estimated_total_duration_seconds", 0)
 
         # Kiểm tra ngưỡng cải thiện ROUTE_MIN_IMPROVEMENT_MINUTES (3 phút = 180s)
         savings_seconds = current_est_seconds - new_est_seconds
         min_improvement_seconds = settings.ROUTE_MIN_IMPROVEMENT_MINUTES * 60
 
-        if active_route and not is_initial and savings_seconds < min_improvement_seconds:
+        if (
+            active_route
+            and not is_initial
+            and savings_seconds < min_improvement_seconds
+        ):
             # Không có lộ trình tốt hơn!
             return self._build_route_response(
                 active_route,
                 is_better=False,
-                message=f"Lộ trình hiện tại đã tối ưu (Phương án mới chỉ tiết kiệm {max(0, savings_seconds // 60)} phút, dưới ngưỡng tối thiểu {settings.ROUTE_MIN_IMPROVEMENT_MINUTES} phút)."
+                message=f"Lộ trình hiện tại đã tối ưu (Phương án mới chỉ tiết kiệm {max(0, savings_seconds // 60)} phút, dưới ngưỡng tối thiểu {settings.ROUTE_MIN_IMPROVEMENT_MINUTES} phút).",
             )
 
         # Tạo bản ghi Route mới
@@ -101,20 +115,28 @@ class RouteService:
             visit_id=visit.id,
             version=new_version,
             creation_reason="INITIAL" if is_initial else "RECALC_REQUEST",
-            status="ACTIVE" if is_initial and not active_route else "PROPOSED",  # Đề xuất mới
+            status="ACTIVE"
+            if is_initial and not active_route
+            else "PROPOSED",  # Đề xuất mới
             suggestion_source=ai_result.get("suggestion_source", "HEURISTIC_FALLBACK"),
             confidence=ai_result.get("confidence", 0.8),
             latency_ms=ai_result.get("latency_ms", 10),
-            estimated_total_duration_seconds=new_est_seconds
+            estimated_total_duration_seconds=new_est_seconds,
         )
         self.db.add(new_route)
         self.db.flush()
 
         # Tạo RouteSteps
-        step_responses = []
         for step_data in ai_result.get("steps", []):
             service_id = step_data["service_id"]
-            vp = next((item for item in uncompleted_items if item.exam_service_id == service_id), None)
+            vp = next(
+                (
+                    item
+                    for item in uncompleted_items
+                    if item.exam_service_id == service_id
+                ),
+                None,
+            )
             if not vp:
                 continue
 
@@ -123,7 +145,7 @@ class RouteService:
                 visit_progress_id=vp.id,
                 step_order=step_data["step_order"],
                 estimated_wait_seconds=step_data["estimated_wait_seconds"],
-                estimated_service_seconds=step_data["estimated_service_seconds"]
+                estimated_service_seconds=step_data["estimated_service_seconds"],
             )
             self.db.add(r_step)
 
@@ -132,11 +154,17 @@ class RouteService:
         # Phát sự kiện Realtime
         await ws_manager.broadcast_event(
             "route.proposed" if not is_initial else "route.applied",
-            {"visit_id": visit_id, "route_id": new_route.id, "version": new_route.version}
+            {
+                "visit_id": visit_id,
+                "route_id": new_route.id,
+                "version": new_route.version,
+            },
         )
 
         response = self.get_route_by_id(new_route.id)
-        self._notify_route_calculated(visit, new_route, response, is_initial, savings_seconds)
+        self._notify_route_calculated(
+            visit, new_route, response, is_initial, savings_seconds
+        )
         return response
 
     def _notify_route_calculated(
@@ -162,7 +190,9 @@ class RouteService:
             "estimated_total_duration_seconds": route.estimated_total_duration_seconds,
             "steps_count": len(response.steps),
             "first_room": first_step.room_number if first_step else None,
-            "first_service_point": first_step.service_point_name if first_step else None,
+            "first_service_point": first_step.service_point_name
+            if first_step
+            else None,
             "recommended_tab": "journey",
         }
         if is_initial:
@@ -197,7 +227,9 @@ class RouteService:
             metadata={**meta, "savings_minutes": savings_mins},
         )
 
-    def record_decision(self, route_id: str, req: RouteDecisionRequest, actor_id: str) -> None:
+    def record_decision(
+        self, route_id: str, req: RouteDecisionRequest, actor_id: str
+    ) -> None:
         """Ghi nhận quyết định bất biến của bệnh nhân (hoặc nhân viên thao tác hộ)."""
         route = self.route_repo.get_by_id(route_id)
         if not route:
@@ -206,28 +238,40 @@ class RouteService:
         if req.decision_type not in {"ACCEPTED_NEW", "KEPT_EXISTING"}:
             raise AppException(code="INVALID_DECISION", message="Invalid decision")
         if route.status != "PROPOSED" or self.route_repo.has_decision(route.id):
-            raise AppException(code="ROUTE_ALREADY_DECIDED", message="Route is no longer pending", status_code=409)
+            raise AppException(
+                code="ROUTE_ALREADY_DECIDED",
+                message="Route is no longer pending",
+                status_code=409,
+            )
         if self.route_repo.newer_route_exists(route):
-            raise AppException(code="STALE_ROUTE", message="A newer proposal exists", status_code=409)
+            raise AppException(
+                code="STALE_ROUTE", message="A newer proposal exists", status_code=409
+            )
         decision = RouteDecision(
             route_id=route_id,
             visit_id=route.visit_id,
             decision_type=req.decision_type,
             decided_by_id=actor_id,
             is_proxy_action=req.is_proxy_action,
-            decided_at=get_utc_now()
+            decided_at=get_utc_now(),
         )
         self.db.add(decision)
 
         if req.decision_type == "ACCEPTED_NEW":
             # Đánh dấu các lộ trình cũ là REPLACED
-            self.db.query(Route).filter(Route.visit_id == route.visit_id, Route.id != route_id, Route.status == "ACTIVE").update({"status": "REPLACED"})
+            self.db.query(Route).filter(
+                Route.visit_id == route.visit_id,
+                Route.id != route_id,
+                Route.status == "ACTIVE",
+            ).update({"status": "REPLACED"})
             route.status = "ACTIVE"
         elif req.decision_type == "KEPT_EXISTING":
             route.status = "REJECTED"
 
         self.db.commit()
-        self._notify_route_decision(route, req.decision_type, req.is_proxy_action, actor_id)
+        self._notify_route_decision(
+            route, req.decision_type, req.is_proxy_action, actor_id
+        )
 
     def _notify_route_decision(
         self, route: Route, decision_type: str, is_proxy_action: bool, actor_id: str
@@ -252,7 +296,9 @@ class RouteService:
             notif.dispatch_notifications(
                 recipient_account_ids=[patient.account_id],
                 notification_type="ROUTE_DECISION",
-                title="Đã áp dụng lộ trình mới" if accepted else "Đã giữ lộ trình hiện tại",
+                title="Đã áp dụng lộ trình mới"
+                if accepted
+                else "Đã giữ lộ trình hiện tại",
                 content=(
                     f"Lộ trình phiên bản #{route.version} cho lượt khám {visit.visit_code} "
                     f"đã được {'áp dụng' if accepted else 'từ chối, giữ nguyên lộ trình cũ'}."
@@ -281,19 +327,26 @@ class RouteService:
             raise ResourceNotFound("Route", route_id)
         return self._build_route_response(route)
 
-    def current_route(self, visit_id: str) -> Optional[RouteResponse]:
+    def current_route(self, visit_id: str) -> RouteResponse | None:
         """Trả lộ trình đã xác nhận của lượt khám; không lấy đề xuất chưa duyệt."""
         from app.repositories.visit_repository import VisitRepository
+
         visit = VisitRepository(self.db).get_visit_with_details(visit_id)
         if not visit:
             raise ResourceNotFound("Visit", visit_id)
         route = self.route_repo.get_active_route_for_visit(visit.id)
         return self._build_route_response(route) if route else None
 
-    def _build_route_response(self, route: Route, is_better: bool = True, message: Optional[str] = None) -> RouteResponse:
+    def _build_route_response(
+        self, route: Route, is_better: bool = True, message: str | None = None
+    ) -> RouteResponse:
         steps_out = []
         for st in route.steps:
-            vp = self.db.query(VisitProgress).filter(VisitProgress.id == st.visit_progress_id).first()
+            vp = (
+                self.db.query(VisitProgress)
+                .filter(VisitProgress.id == st.visit_progress_id)
+                .first()
+            )
             exam_serv = vp.exam_service if vp else None
             sp = vp.service_point if vp else None
             steps_out.append(
@@ -308,7 +361,7 @@ class RouteService:
                     room_number=sp.room_number if sp else "",
                     status=vp.status if vp else "NOT_STARTED",
                     estimated_wait_seconds=st.estimated_wait_seconds,
-                    estimated_service_seconds=st.estimated_service_seconds
+                    estimated_service_seconds=st.estimated_service_seconds,
                 )
             )
         return RouteResponse(
@@ -324,5 +377,5 @@ class RouteService:
             created_at=route.created_at,
             steps=steps_out,
             is_better=is_better,
-            message=message
+            message=message,
         )

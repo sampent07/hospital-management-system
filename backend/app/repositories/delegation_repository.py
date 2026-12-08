@@ -9,7 +9,13 @@ class DelegationRepository:
         self.db = db
 
     def active_coordinators(self):
-        return self.db.query(Account).filter_by(role="COORDINATOR", status="ACTIVE").order_by(Account.full_name, Account.id).limit(100).all()
+        return (
+            self.db.query(Account)
+            .filter_by(role="COORDINATOR", status="ACTIVE")
+            .order_by(Account.full_name, Account.id)
+            .limit(100)
+            .all()
+        )
 
     def active_for_coordinator(self, coordinator_id):
         doctor = aliased(Account)

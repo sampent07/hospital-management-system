@@ -1,5 +1,3 @@
-from typing import List, Optional
-
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import ConstraintViolation, ResourceNotFound
@@ -85,11 +83,11 @@ class AppointmentService:
 
     def list_appointments(
         self,
-        status: Optional[str] = None,
-        patient_id: Optional[str] = None,
+        status: str | None = None,
+        patient_id: str | None = None,
         limit: int = 100,
-        appointment_id: Optional[str] = None,
-    ) -> List[AppointmentResponse]:
+        appointment_id: str | None = None,
+    ) -> list[AppointmentResponse]:
         q = self.db.query(Appointment)
         if appointment_id:
             q = q.filter(Appointment.id == appointment_id)

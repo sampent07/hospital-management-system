@@ -1,20 +1,20 @@
 from datetime import date, datetime
-from typing import List, Optional
+
 from pydantic import BaseModel, Field
 
 
 class MedicalRecordCreate(BaseModel):
-    medical_history: Optional[str] = Field(None, description="Tiền sử bệnh lý bản thân")
-    family_history: Optional[str] = Field(None, description="Tiền sử gia đình")
-    allergies: Optional[str] = Field(None, description="Dị ứng thuốc / thực phẩm")
+    medical_history: str | None = Field(None, description="Tiền sử bệnh lý bản thân")
+    family_history: str | None = Field(None, description="Tiền sử gia đình")
+    allergies: str | None = Field(None, description="Dị ứng thuốc / thực phẩm")
 
 
 class MedicalRecordResponse(BaseModel):
     id: str
     patient_id: str
-    medical_history: Optional[str] = None
-    family_history: Optional[str] = None
-    allergies: Optional[str] = Field(None)
+    medical_history: str | None = None
+    family_history: str | None = None
+    allergies: str | None = Field(None)
     created_at: datetime
 
     class Config:
@@ -26,19 +26,19 @@ class PatientCreate(BaseModel):
     date_of_birth: date = Field(..., description="Ngày tháng năm sinh")
     gender: str = Field(..., description="MALE, FEMALE hoặc OTHER")
     phone_number: str = Field(..., description="Số điện thoại liên hệ")
-    email: Optional[str] = None
-    address: Optional[str] = None
-    id_card_number: Optional[str] = None
-    marital_status: Optional[str] = "SINGLE"
+    email: str | None = None
+    address: str | None = None
+    id_card_number: str | None = None
+    marital_status: str | None = "SINGLE"
 
 
 class PatientUpdate(BaseModel):
-    full_name: Optional[str] = None
-    phone_number: Optional[str] = None
-    email: Optional[str] = None
-    address: Optional[str] = None
-    id_card_number: Optional[str] = None
-    marital_status: Optional[str] = None
+    full_name: str | None = None
+    phone_number: str | None = None
+    email: str | None = None
+    address: str | None = None
+    id_card_number: str | None = None
+    marital_status: str | None = None
 
 
 class PatientResponse(BaseModel):
@@ -46,13 +46,13 @@ class PatientResponse(BaseModel):
     full_name: str
     date_of_birth: date
     gender: str
-    marital_status: Optional[str] = None
+    marital_status: str | None = None
     phone_number: str
-    email: Optional[str] = None
-    address: Optional[str] = None
-    id_card_number: Optional[str] = None
+    email: str | None = None
+    address: str | None = None
+    id_card_number: str | None = None
     created_at: datetime
-    medical_records: List[MedicalRecordResponse] = []
+    medical_records: list[MedicalRecordResponse] = []
 
     class Config:
         from_attributes = True

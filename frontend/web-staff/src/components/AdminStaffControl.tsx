@@ -19,7 +19,10 @@ export function AdminStaffControl({ queues }: { queues: ServicePointQueueSummary
     } catch (e) { setError(e instanceof Error ? e.message : 'Lỗi tải dữ liệu.'); }
     finally { setLoading(false); }
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const timer = window.setTimeout(load, 0);
+    return () => window.clearTimeout(timer);
+  }, [load]);
   const mutate = async (url: string, method: string, body: object) => {
     setBusy(true); setError('');
     try {

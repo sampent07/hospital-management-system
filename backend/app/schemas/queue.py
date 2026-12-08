@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import List, Optional
+
 from pydantic import BaseModel
 
 
@@ -19,7 +19,7 @@ class ServicePointQueueSummary(BaseModel):
     service_point_id: str
     service_point_code: str
     service_point_name: str
-    room_number: Optional[str] = None
+    room_number: str | None = None
     resource_count: int
     avg_service_duration_seconds: int
     queue_capacity: int
@@ -27,6 +27,6 @@ class ServicePointQueueSummary(BaseModel):
     in_progress_count: int
     estimated_wait_seconds: int
     is_full: bool
-    waiting_patients: List[QueuePatientItem] = []
-    in_progress_patients: List[QueuePatientItem] = []
-    recently_completed_patients: List[QueuePatientItem] = []
+    waiting_patients: list[QueuePatientItem] = []
+    in_progress_patients: list[QueuePatientItem] = []
+    recently_completed_patients: list[QueuePatientItem] = []

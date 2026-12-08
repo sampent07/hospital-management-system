@@ -1,17 +1,18 @@
-from typing import List, Optional
-from sqlalchemy.orm import Session
 from sqlalchemy import or_
-from app.models.customer import Patient, MedicalRecord
-from app.models.visit import Visit
+from sqlalchemy.orm import Session
+
 from app.core.exceptions import ResourceNotFound
-from app.schemas.patient import PatientCreate, PatientUpdate, MedicalRecordCreate
+from app.models.customer import MedicalRecord, Patient
+from app.schemas.patient import MedicalRecordCreate, PatientCreate, PatientUpdate
 
 
 class PatientService:
     def __init__(self, db: Session):
         self.db = db
 
-    def search_patients(self, query: Optional[str] = None, limit: int = 50) -> List[Patient]:
+    def search_patients(
+        self, query: str | None = None, limit: int = 50
+    ) -> list[Patient]:
         """Tìm kiếm bệnh nhân theo tên, số điện thoại hoặc CCCD."""
         q = self.db.query(Patient)
         if query:
@@ -21,7 +22,7 @@ class PatientService:
                     Patient.full_name.ilike(search_pattern),
                     Patient.phone_number.ilike(search_pattern),
                     Patient.id_card_number.ilike(search_pattern),
-                    Patient.id.ilike(search_pattern)
+                    Patient.id.ilike(search_pattern),
                 )
             )
         return q.order_by(Patient.created_at.desc()).limit(limit).all()
@@ -43,7 +44,7 @@ class PatientService:
             email=req.email,
             address=req.address,
             id_card_number=req.id_card_number,
-            marital_status=req.marital_status
+            marital_status=req.marital_status,
         )
         self.db.add(patient)
         self.db.commit()
@@ -70,14 +71,16 @@ class PatientService:
         self.db.refresh(patient)
         return patient
 
-    def add_medical_record(self, patient_id: str, req: MedicalRecordCreate) -> MedicalRecord:
+    def add_medical_record(
+        self, patient_id: str, req: MedicalRecordCreate
+    ) -> MedicalRecord:
         """Thêm/cập nhật tiền sử bệnh lý của bệnh nhân."""
         patient = self.get_patient_by_id(patient_id)
         record = MedicalRecord(
             patient_id=patient.id,
             medical_history=req.medical_history,
             family_history=req.family_history,
-            allergies=req.allergies
+            allergies=req.allergies,
         )
         self.db.add(record)
         self.db.commit()

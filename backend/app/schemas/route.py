@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import List, Optional
+
 from pydantic import BaseModel, Field
 
 
@@ -11,7 +11,7 @@ class RouteStepResponse(BaseModel):
     service_name: str
     service_point_id: str
     service_point_name: str
-    room_number: Optional[str] = None
+    room_number: str | None = None
     status: str
     estimated_wait_seconds: int
     estimated_service_seconds: int
@@ -27,14 +27,14 @@ class RouteResponse(BaseModel):
     creation_reason: str
     status: str
     suggestion_source: str
-    confidence: Optional[float] = None
-    latency_ms: Optional[int] = None
+    confidence: float | None = None
+    latency_ms: int | None = None
     estimated_total_duration_seconds: int
     created_at: datetime
-    steps: List[RouteStepResponse] = []
+    steps: list[RouteStepResponse] = []
     is_better: bool = True
     improvement_minutes: int = 0
-    message: Optional[str] = None
+    message: str | None = None
 
     class Config:
         from_attributes = True
@@ -42,7 +42,7 @@ class RouteResponse(BaseModel):
 
 class RouteRecalculateRequest(BaseModel):
     force_fallback: bool = False
-    requested_by_id: Optional[str] = None
+    requested_by_id: str | None = None
     is_proxy_action: bool = False
 
 

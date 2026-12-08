@@ -8,7 +8,27 @@ interface AuthorizationPageProps {
   currentAccount: Account;
 }
 
-function normalizeAuthorization(a: any): Authorization {
+interface AuthorizationPayload {
+  id: Authorization['id'];
+  doctorId?: Authorization['doctorId'];
+  doctor_id: Authorization['doctorId'];
+  doctorName?: Authorization['doctorName'];
+  doctor_name?: Authorization['doctorName'];
+  coordinatorId?: Authorization['coordinatorId'];
+  coordinator_id: Authorization['coordinatorId'];
+  coordinatorName?: Authorization['coordinatorName'];
+  coordinator_name?: Authorization['coordinatorName'];
+  scope: Authorization['scope'];
+  startedAt?: Authorization['startedAt'];
+  started_at: Authorization['startedAt'];
+  endedAt?: Authorization['endedAt'];
+  ended_at: Authorization['endedAt'];
+  acceptedAt?: Authorization['acceptedAt'];
+  accepted_at: Authorization['acceptedAt'];
+  status?: Authorization['status'];
+}
+
+function normalizeAuthorization(a: AuthorizationPayload): Authorization {
   return {
     id: a.id,
     doctorId: a.doctorId || a.doctor_id,
@@ -38,7 +58,7 @@ export const AuthorizationPage: React.FC<AuthorizationPageProps> = ({ currentAcc
   const [coordinators, setCoordinators] = useState<{ id: string; full_name: string }[]>([]);
   const scope = 'FULL_DOCTOR_REPRESENTATION';
   const [endedAt, setEndedAt] = useState<string>(
-    new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 16)
+    () => new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 16)
   );
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
@@ -50,7 +70,7 @@ export const AuthorizationPage: React.FC<AuthorizationPageProps> = ({ currentAcc
         headers: { Authorization: `Bearer mock-token:${currentAccount.role}:${currentAccount.id}` }
       });
       if (!res.ok) throw new Error('Không thể tải danh sách ủy quyền.');
-      const data: any[] = await res.json();
+      const data: AuthorizationPayload[] = await res.json();
       setAuthorizations(data.map(normalizeAuthorization));
       if (isDoctor) {
         const response = await fetch('/api/v1/authorizations/coordinators');
@@ -62,10 +82,11 @@ export const AuthorizationPage: React.FC<AuthorizationPageProps> = ({ currentAcc
     } finally {
       setIsLoading(false);
     }
-  }, [currentAccount]);
+  }, [currentAccount, isDoctor]);
 
   useEffect(() => {
-    fetchAuthorizations();
+    const timer = window.setTimeout(fetchAuthorizations, 0);
+    return () => window.clearTimeout(timer);
   }, [fetchAuthorizations]);
 
   const handleCreateAuthorization = async (e: React.FormEvent) => {

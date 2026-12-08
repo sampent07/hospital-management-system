@@ -1,6 +1,8 @@
 import logging
-from typing import Any, Dict, Iterable, List, Optional
+from collections.abc import Iterable
+from typing import Any
 
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_utc_now
@@ -29,7 +31,7 @@ class NotificationsService:
         self,
         account_id: str,
         unread_only: bool = False,
-        notification_type: Optional[str] = None,
+        notification_type: str | None = None,
         limit: int = 20,
         offset: int = 0,
     ) -> NotificationListResponse:
@@ -115,10 +117,10 @@ class NotificationsService:
         content: str,
         severity: str = "INFO",
         channel: str = "IN_APP",
-        related_entity_type: Optional[str] = None,
-        related_entity_id: Optional[str] = None,
-        metadata: Optional[Dict[str, Any]] = None,
-    ) -> List[Notification]:
+        related_entity_type: str | None = None,
+        related_entity_id: str | None = None,
+        metadata: dict[str, Any] | None = None,
+    ) -> list[Notification]:
         """Tạo thông báo sau khi nghiệp vụ chính đã commit và phát sự kiện WebSocket.
 
         Lỗi phát thông báo được ghi log và không làm hỏng nghiệp vụ chính (backend/AGENTS.md).
@@ -129,7 +131,7 @@ class NotificationsService:
         if not unique_recipients:
             return []
 
-        created_items: List[Notification] = []
+        created_items: list[Notification] = []
         try:
             for recipient_id in unique_recipients:
                 created_items.append(
@@ -148,10 +150,10 @@ class NotificationsService:
             self.db.commit()
             for item in created_items:
                 self.db.refresh(item)
-        except Exception as exc:
+        except SQLAlchemyError as exc:
             self.db.rollback()
             logger.warning(
-                "Không thể lưu thông báo %s: %s", notification_type, exc
+                "Không thể lưu thông báo %s: %s", notification_type, type(exc).__name__
             )
             return []
 
@@ -169,14 +171,18 @@ class NotificationsService:
                         "created_at": item.created_at.isoformat(),
                     },
                 )
-            except Exception as exc:
+            except RuntimeError as exc:
                 logger.warning(
-                    "Không thể phát WebSocket thông báo %s: %s", item.id, exc
+                    "Không thể phát WebSocket thông báo %s: %s",
+                    item.id,
+                    type(exc).__name__,
                 )
 
         return created_items
 
-    def role_recipients(self, roles: List[str], exclude_ids: Optional[List[str]] = None) -> List[str]:
+    def role_recipients(
+        self, roles: list[str], exclude_ids: list[str] | None = None
+    ) -> list[str]:
         """Lấy danh sách tài khoản đang hoạt động theo vai trò, loại trừ danh sách chỉ định."""
         excluded = set(exclude_ids or [])
         return [
@@ -186,8 +192,8 @@ class NotificationsService:
         ]
 
     def service_point_staff_recipients(
-        self, service_point_id: Optional[str], exclude_ids: Optional[List[str]] = None
-    ) -> List[str]:
+        self, service_point_id: str | None, exclude_ids: list[str] | None = None
+    ) -> list[str]:
         """Lấy nhân viên phụ trách điểm dịch vụ, loại trừ người tự thao tác nếu cần."""
         if not service_point_id:
             return []

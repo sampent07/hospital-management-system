@@ -10,7 +10,41 @@ interface PatientDetailModalProps {
   onUpdated?: () => void;
 }
 
-function normalizeMedicalRecord(m: any): MedicalRecord {
+interface MedicalRecordPayload {
+  id: MedicalRecord['id'];
+  patientId?: MedicalRecord['patientId'];
+  patient_id: MedicalRecord['patientId'];
+  medicalHistory?: MedicalRecord['medicalHistory'];
+  medical_history: MedicalRecord['medicalHistory'];
+  familyHistory?: MedicalRecord['familyHistory'];
+  family_history: MedicalRecord['familyHistory'];
+  allergies: MedicalRecord['allergies'];
+  createdAt?: MedicalRecord['createdAt'];
+  created_at?: MedicalRecord['createdAt'];
+}
+
+interface PatientPayload {
+  id: Patient['id'];
+  fullName?: Patient['fullName'];
+  full_name?: Patient['fullName'];
+  dateOfBirth?: Patient['dateOfBirth'];
+  date_of_birth?: Patient['dateOfBirth'];
+  gender?: Patient['gender'];
+  maritalStatus?: Patient['maritalStatus'];
+  marital_status?: Patient['maritalStatus'];
+  phoneNumber?: Patient['phoneNumber'];
+  phone_number?: Patient['phoneNumber'];
+  email?: Patient['email'];
+  address?: Patient['address'];
+  idCardNumber?: Patient['idCardNumber'];
+  id_card_number?: Patient['idCardNumber'];
+  createdAt?: Patient['createdAt'];
+  created_at?: Patient['createdAt'];
+  medicalRecords?: MedicalRecordPayload[];
+  medical_records?: MedicalRecordPayload[];
+}
+
+function normalizeMedicalRecord(m: MedicalRecordPayload): MedicalRecord {
   return {
     id: m.id,
     patientId: m.patientId || m.patient_id,
@@ -21,7 +55,7 @@ function normalizeMedicalRecord(m: any): MedicalRecord {
   };
 }
 
-function normalizePatient(data: any): Patient {
+function normalizePatient(data: PatientPayload): Patient {
   return {
     id: data.id,
     fullName: data.fullName || data.full_name || 'Bệnh nhân',
@@ -62,17 +96,21 @@ export const PatientDetailModal: React.FC<PatientDetailModalProps> = ({
   const [allergies, setAllergies] = useState('');
 
   useEffect(() => {
-    if (isOpen && patientId) {
+    if (!isOpen || !patientId) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
       setIsLoading(true);
       setErrorMsg(null);
       fetch(`/api/v1/patients/${patientId}`, {
+        signal: controller.signal,
         headers: { Authorization: 'Bearer mock-token' }
       })
         .then((r) => {
           if (!r.ok) throw new Error('Không thể tải thông tin bệnh nhân.');
           return r.json();
         })
-        .then((data: any) => {
+        .then((data: PatientPayload) => {
+          if (controller.signal.aborted) return;
           const norm = normalizePatient(data);
           setPatient(norm);
           setPhoneNumber(norm.phoneNumber || '');
@@ -80,9 +118,13 @@ export const PatientDetailModal: React.FC<PatientDetailModalProps> = ({
           setAddress(norm.address || '');
           setMaritalStatus(norm.maritalStatus || 'SINGLE');
         })
-        .catch((err) => setErrorMsg(err.message))
-        .finally(() => setIsLoading(false));
-    }
+        .catch((err) => { if (!controller.signal.aborted) setErrorMsg(err.message); })
+        .finally(() => { if (!controller.signal.aborted) setIsLoading(false); });
+    }, 0);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [isOpen, patientId]);
 
   if (!isOpen) return null;

@@ -21,15 +21,27 @@ from app.services.visit_service import VisitService
 
 
 def test_coordinator_options_use_current_database_name(db_session):
-    coordinator = Account(id="name-test", username="name-test", full_name="Updated coordinator name",
-        role="COORDINATOR", status="ACTIVE", hashed_password="unused")
+    coordinator = Account(
+        id="name-test",
+        username="name-test",
+        full_name="Updated coordinator name",
+        role="COORDINATOR",
+        status="ACTIVE",
+        hashed_password="unused",
+    )
     db_session.add(coordinator)
     db_session.commit()
     service = AuthorizationService(db_session)
-    assert {"id": coordinator.id, "full_name": "Updated coordinator name"} in service.coordinator_options()
+    assert {
+        "id": coordinator.id,
+        "full_name": "Updated coordinator name",
+    } in service.coordinator_options()
     coordinator.full_name = "Renamed coordinator"
     db_session.commit()
-    assert {"id": coordinator.id, "full_name": "Renamed coordinator"} in service.coordinator_options()
+    assert {
+        "id": coordinator.id,
+        "full_name": "Renamed coordinator",
+    } in service.coordinator_options()
     coordinator.status = "DISABLED"
     db_session.commit()
     assert all(item["id"] != coordinator.id for item in service.coordinator_options())

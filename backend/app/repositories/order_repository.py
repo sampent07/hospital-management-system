@@ -35,6 +35,10 @@ class OrderRepository:
                 action_type="ORDER_SERVICES",
                 target_type="VISIT",
                 target_id=visit_id,
-                details={"package_id": package_id, "service_ids": service_ids, **delegation},
+                details={
+                    "package_id": package_id,
+                    "service_ids": service_ids,
+                    **delegation,
+                },
             )
         )

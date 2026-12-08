@@ -1,23 +1,23 @@
-import pytest
-from datetime import datetime, date
-from app.services.patient_service import PatientService
-from app.services.clinical_service import ClinicalService
-from app.services.appointment_service import AppointmentService
-from app.services.authorization_service import AuthorizationService
-from app.services.visit_service import VisitService
-from app.schemas.patient import PatientCreate, PatientUpdate, MedicalRecordCreate
+from datetime import date, datetime
+
+from app.models.visit import VisitProgress
+from app.schemas.appointment import AppointmentCreate
+from app.schemas.authorization import AuthorizationCreate
 from app.schemas.clinical import (
-    ExamResultCreate,
+    ConclusionCreate,
     DiagnosisCreate,
+    ExamResultCreate,
     PrescriptionCreate,
     PrescriptionItemCreate,
     TreatmentPlanCreate,
-    ConclusionCreate,
 )
-from app.schemas.appointment import AppointmentCreate
-from app.schemas.authorization import AuthorizationCreate
+from app.schemas.patient import MedicalRecordCreate, PatientCreate, PatientUpdate
 from app.schemas.visit import VisitCreateRequest
-from app.models.visit import VisitProgress
+from app.services.appointment_service import AppointmentService
+from app.services.authorization_service import AuthorizationService
+from app.services.clinical_service import ClinicalService
+from app.services.patient_service import PatientService
+from app.services.visit_service import VisitService
 
 
 def test_patient_management(db_session):
@@ -32,7 +32,7 @@ def test_patient_management(db_session):
         phone_number="0911223344",
         email="test@example.com",
         address="123 Đường Y Tế",
-        id_card_number="079195000123"
+        id_card_number="079195000123",
     )
     pat = service.create_patient(req)
     assert pat.id is not None
@@ -53,7 +53,7 @@ def test_patient_management(db_session):
     med_req = MedicalRecordCreate(
         medical_history="Viêm dạ dày mạn tính",
         family_history="Bố có tiền sử tăng huyết áp",
-        allergies="Dị ứng Penicillin"
+        allergies="Dị ứng Penicillin",
     )
     rec = service.add_medical_record(pat.id, med_req)
     assert rec.id is not None
@@ -72,12 +72,12 @@ def test_clinical_examination_and_treatment(db_session):
             full_name="Bệnh Nhân Lâm Sàng",
             date_of_birth=date(1988, 3, 10),
             gender="FEMALE",
-            phone_number="0909090909"
+            phone_number="0909090909",
         )
     )
     visit = visit_svc.create_visit(
         VisitCreateRequest(patient_id=pat.id, visit_type="SYMPTOM_ORDER"),
-        creator_id="acc-admin-01"
+        creator_id="acc-admin-01",
     )
 
     # Tạo 1 tiến độ dịch vụ xét nghiệm máu
@@ -86,7 +86,7 @@ def test_clinical_examination_and_treatment(db_session):
         exam_service_id="es-kham-noi",
         service_point_id="sp-internal",
         status="COMPLETED",
-        version=1
+        version=1,
     )
     db_session.add(progress)
     db_session.commit()
@@ -95,7 +95,7 @@ def test_clinical_examination_and_treatment(db_session):
     # 2. Ghi nhận kết quả cận lâm sàng (STAFF-09)
     result_req = ExamResultCreate(
         visit_progress_id=progress.id,
-        result_content="Hồng cầu bình thường, bạch cầu hơi tăng nhẹ."
+        result_content="Hồng cầu bình thường, bạch cầu hơi tăng nhẹ.",
     )
     exam_res = clinical_svc.record_exam_result(result_req, actor_id="acc-doctor-01")
     assert exam_res.id is not None
@@ -105,7 +105,7 @@ def test_clinical_examination_and_treatment(db_session):
     diag_req = DiagnosisCreate(
         visit_id=visit.id,
         icd10_code="J00",
-        diagnosis_description="Viêm mũi họng cấp (Cảm lạnh)"
+        diagnosis_description="Viêm mũi họng cấp (Cảm lạnh)",
     )
     diag = clinical_svc.record_diagnosis(diag_req, doctor_account_id="acc-doctor-01")
     assert diag.id is not None
@@ -121,25 +121,29 @@ def test_clinical_examination_and_treatment(db_session):
                 dosage="500mg",
                 unit="viên",
                 quantity=10,
-                usage_instructions="Uống 1 viên khi sốt trên 38.5 độ C"
+                usage_instructions="Uống 1 viên khi sốt trên 38.5 độ C",
             ),
             PrescriptionItemCreate(
                 drug_name="Vitamin C 1000mg",
                 dosage="1000mg",
                 unit="viên sủi",
                 quantity=10,
-                usage_instructions="Hòa tan 1 viên vào 200ml nước mỗi sáng"
+                usage_instructions="Hòa tan 1 viên vào 200ml nước mỗi sáng",
             ),
-            PrescriptionItemCreate.model_validate({
-                "drugName": "Augmentin 1g",
-                "dosage": "1000mg",
-                "unit": "viên",
-                "quantity": 14,
-                "usageInstructions": "Uống 1 viên x 2 lần/ngày sau ăn"
-            })
-        ]
+            PrescriptionItemCreate.model_validate(
+                {
+                    "drugName": "Augmentin 1g",
+                    "dosage": "1000mg",
+                    "unit": "viên",
+                    "quantity": 14,
+                    "usageInstructions": "Uống 1 viên x 2 lần/ngày sau ăn",
+                }
+            ),
+        ],
     )
-    presc = clinical_svc.create_prescription(presc_req, doctor_account_id="acc-doctor-01")
+    presc = clinical_svc.create_prescription(
+        presc_req, doctor_account_id="acc-doctor-01"
+    )
     assert presc.id is not None
     assert len(presc.items) == 3
 
@@ -147,9 +151,11 @@ def test_clinical_examination_and_treatment(db_session):
     plan_req = TreatmentPlanCreate(
         visit_id=visit.id,
         plan_content="Điều trị triệu chứng trong 5 ngày, tái khám nếu còn sốt cao.",
-        estimated_duration_days=5
+        estimated_duration_days=5,
     )
-    plan = clinical_svc.create_treatment_plan(plan_req, doctor_account_id="acc-doctor-01")
+    plan = clinical_svc.create_treatment_plan(
+        plan_req, doctor_account_id="acc-doctor-01"
+    )
     assert plan.id is not None
     assert plan.estimated_duration_days == 5
 
@@ -157,7 +163,7 @@ def test_clinical_examination_and_treatment(db_session):
     concl_req = ConclusionCreate(
         visit_id=visit.id,
         conclusion_text="Bệnh nhân đáp ứng tốt, theo dõi tại nhà.",
-        doctor_recommendation="Giữ ấm cơ thể, ăn uống đầy đủ dinh dưỡng."
+        doctor_recommendation="Giữ ấm cơ thể, ăn uống đầy đủ dinh dưỡng.",
     )
     concl = clinical_svc.create_conclusion(concl_req, doctor_account_id="acc-doctor-01")
     assert concl.id is not None
@@ -181,7 +187,7 @@ def test_appointment_and_followup(db_session):
             full_name="Người Hẹn Tái Khám",
             date_of_birth=date(1992, 1, 1),
             gender="MALE",
-            phone_number="0933445566"
+            phone_number="0933445566",
         )
     )
 
@@ -190,7 +196,7 @@ def test_appointment_and_followup(db_session):
         patient_id=pat.id,
         appointment_time=now,
         appointment_type="FOLLOW_UP",
-        notes="Tái khám kiểm tra họng sau 5 ngày"
+        notes="Tái khám kiểm tra họng sau 5 ngày",
     )
     appt = appt_svc.create_appointment(appt_req)
     assert appt.id is not None
@@ -204,8 +210,8 @@ def test_appointment_and_followup(db_session):
 
 def test_authorization_workflow(db_session):
     """STAFF-14 & STAFF-15: Bác sĩ ủy quyền cho Thư ký và Thư ký tiếp nhận ủy quyền."""
-    from app.models.account import Account
     from app.core.security import get_password_hash
+    from app.models.account import Account
 
     # Tạo tài khoản Thư ký
     coord = Account(
@@ -214,7 +220,7 @@ def test_authorization_workflow(db_session):
         hashed_password=get_password_hash("Coord@123"),
         full_name="Thư Ký Phạm Thị C",
         role="COORDINATOR",
-        status="ACTIVE"
+        status="ACTIVE",
     )
     db_session.add(coord)
     db_session.commit()
@@ -224,9 +230,11 @@ def test_authorization_workflow(db_session):
     # 1. Bác sĩ tạo ủy quyền
     auth_req = AuthorizationCreate(
         coordinator_id=coord.id,
-        scope="Hỗ trợ tiếp nhận bệnh nhân & Quyết định lộ trình khám hộ"
+        scope="Hỗ trợ tiếp nhận bệnh nhân & Quyết định lộ trình khám hộ",
     )
-    auth = auth_svc.create_authorization(doctor_account_id="acc-doctor-01", req=auth_req)
+    auth = auth_svc.create_authorization(
+        doctor_account_id="acc-doctor-01", req=auth_req
+    )
     assert auth.id is not None
     assert auth.status == "PENDING"
     assert auth.coordinator_name == "Thư Ký Phạm Thị C"

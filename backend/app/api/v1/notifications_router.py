@@ -1,5 +1,3 @@
-from typing import Optional
-
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
@@ -23,7 +21,9 @@ router = APIRouter(prefix="/notifications", tags=["Thông báo (Notifications)"]
 )
 def list_my_notifications(
     unread_only: bool = Query(False, description="Chỉ lấy thông báo chưa đọc"),
-    notification_type: Optional[str] = Query(None, description="Lọc theo mã loại thông báo"),
+    notification_type: str | None = Query(
+        None, description="Lọc theo mã loại thông báo"
+    ),
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
     payload: dict = Depends(

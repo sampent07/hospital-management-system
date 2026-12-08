@@ -1,4 +1,3 @@
-from typing import List, Optional
 from pydantic import BaseModel, Field
 
 
@@ -9,7 +8,7 @@ class ExamServiceItemResponse(BaseModel):
     category: str
     has_result_waiting: bool
     default_service_point_id: str
-    service_point_name: Optional[str] = None
+    service_point_name: str | None = None
 
     class Config:
         from_attributes = True
@@ -20,11 +19,11 @@ class PackageResponse(BaseModel):
     code: str
     name: str
     package_type: str
-    target_group: Optional[str] = None
-    description: Optional[str] = None
+    target_group: str | None = None
+    description: str | None = None
     base_price: float
-    tier_name: Optional[str] = None
-    services: List[ExamServiceItemResponse] = []
+    tier_name: str | None = None
+    services: list[ExamServiceItemResponse] = []
 
     class Config:
         from_attributes = True
@@ -33,14 +32,16 @@ class PackageResponse(BaseModel):
 class PackageAdvisorRequest(BaseModel):
     age: int = Field(..., ge=0, le=120)
     gender: str = Field(..., description="MALE, FEMALE, OTHER")
-    marital_status: Optional[str] = "SINGLE"
-    symptoms: List[str] = []
-    examination_purpose: Optional[str] = "GENERAL_CHECKUP"  # GENERAL_CHECKUP, PRE_EMPLOYMENT, SCREENING
+    marital_status: str | None = "SINGLE"
+    symptoms: list[str] = []
+    examination_purpose: str | None = (
+        "GENERAL_CHECKUP"  # GENERAL_CHECKUP, PRE_EMPLOYMENT, SCREENING
+    )
 
 
 class PackageAdvisorResponse(BaseModel):
-    recommended_package: Optional[PackageResponse] = None
-    alternative_packages: List[PackageResponse] = []
+    recommended_package: PackageResponse | None = None
+    alternative_packages: list[PackageResponse] = []
     explanation: str
     warning_disclaimer: str = (
         "LƯU Ý QUAN TRỌNG: Kết quả gợi ý chỉ mang tính chất tham khảo dựa trên quy tắc thống kê, "

@@ -1,7 +1,7 @@
 import { apiFetch as fetch } from '../session';
 import React, { useState } from 'react';
 import { UserCheck, Sparkles, CheckCircle2, Search, Plus, User, FileText, HeartPulse } from 'lucide-react';
-import { Package, Patient, Account } from '../types';
+import { Package, Patient, Account, MedicalRecord } from '../types';
 import { PatientDetailModal } from '../components/PatientDetailModal';
 import { RouteSupportModal } from '../components/RouteSupportModal';
 
@@ -11,7 +11,41 @@ interface ReceptionProps {
   currentAccount?: Account;
 }
 
-function normalizePatient(p: any): Patient {
+interface PatientPayload {
+  id: Patient['id'];
+  fullName?: Patient['fullName'];
+  full_name?: Patient['fullName'];
+  dateOfBirth?: Patient['dateOfBirth'];
+  date_of_birth?: Patient['dateOfBirth'];
+  gender?: Patient['gender'];
+  maritalStatus?: Patient['maritalStatus'];
+  marital_status?: Patient['maritalStatus'];
+  phoneNumber?: Patient['phoneNumber'];
+  phone_number?: Patient['phoneNumber'];
+  email: Patient['email'];
+  address: Patient['address'];
+  idCardNumber?: Patient['idCardNumber'];
+  id_card_number: Patient['idCardNumber'];
+  createdAt?: Patient['createdAt'];
+  created_at?: Patient['createdAt'];
+  medicalRecords?: MedicalRecordPayload[];
+  medical_records?: MedicalRecordPayload[];
+}
+
+interface MedicalRecordPayload {
+  id: MedicalRecord['id'];
+  patientId?: MedicalRecord['patientId'];
+  patient_id: MedicalRecord['patientId'];
+  medicalHistory?: MedicalRecord['medicalHistory'];
+  medical_history: MedicalRecord['medicalHistory'];
+  familyHistory?: MedicalRecord['familyHistory'];
+  family_history: MedicalRecord['familyHistory'];
+  allergies: MedicalRecord['allergies'];
+  createdAt?: MedicalRecord['createdAt'];
+  created_at?: MedicalRecord['createdAt'];
+}
+
+function normalizePatient(p: PatientPayload): Patient {
   return {
     id: p.id,
     fullName: p.fullName || p.full_name || 'Bệnh nhân',
@@ -23,7 +57,7 @@ function normalizePatient(p: any): Patient {
     address: p.address,
     idCardNumber: p.idCardNumber || p.id_card_number,
     createdAt: p.createdAt || p.created_at || '',
-    medicalRecords: (p.medicalRecords || p.medical_records || []).map((m: any) => ({
+    medicalRecords: (p.medicalRecords || p.medical_records || []).map((m) => ({
       id: m.id,
       patientId: m.patientId || m.patient_id,
       medicalHistory: m.medicalHistory || m.medical_history,
@@ -73,7 +107,7 @@ export const Reception: React.FC<ReceptionProps> = ({ packages, onCreateVisit, c
         headers: { Authorization: authHeaderStr }
       });
       if (res.ok) {
-        const rawData: any[] = await res.json();
+        const rawData: PatientPayload[] = await res.json();
         const data = rawData.map(normalizePatient);
         setSearchResults(data);
         if (data.length > 0) {
@@ -117,7 +151,7 @@ export const Reception: React.FC<ReceptionProps> = ({ packages, onCreateVisit, c
       });
 
       if (!res.ok) throw new Error('Không thể tạo hồ sơ bệnh nhân mới.');
-      const rawCreated: any = await res.json();
+      const rawCreated: PatientPayload = await res.json();
       const createdPatient = normalizePatient(rawCreated);
       setPatientId(createdPatient.id);
       setPatientName(createdPatient.fullName);

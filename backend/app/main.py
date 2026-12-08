@@ -1,10 +1,11 @@
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+
+from app.api.v1.api import api_router
 from app.core.config import settings
-from app.core.database import engine, Base
+from app.core.database import Base, engine
 from app.core.exceptions import AppException, app_exception_handler
 from app.core.websocket import ws_manager
-from app.api.v1.api import api_router
 
 # Tự động tạo bảng nếu đang chạy thử nghiệm
 Base.metadata.create_all(bind=engine)
@@ -15,7 +16,7 @@ app = FastAPI(
     docs_url=f"{settings.API_V1_STR}/docs",
     redoc_url=f"{settings.API_V1_STR}/redoc",
     description="Hệ thống điều phối khám chữa bệnh thông minh (Smart OPD Orchestration Platform)",
-    version="1.0.0"
+    version="1.0.0",
 )
 
 # Cấu hình CORS
@@ -44,8 +45,8 @@ async def websocket_endpoint(websocket: WebSocket):
             # Nhận ping/heartbeat từ client
             await websocket.receive_text()
     except WebSocketDisconnect:
-        ws_manager.disconnect(websocket)
-    except Exception:
+        pass
+    finally:
         ws_manager.disconnect(websocket)
 
 
@@ -54,5 +55,5 @@ def root():
     return {
         "message": "Chào mừng đến với Smart OPD Orchestration Platform API",
         "docs": f"{settings.API_V1_STR}/docs",
-        "health": f"{settings.API_V1_STR}/health"
+        "health": f"{settings.API_V1_STR}/health",
     }

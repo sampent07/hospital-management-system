@@ -1,23 +1,26 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+from unittest.mock import AsyncMock
 
 import pytest
 
-from app.models.visit import VisitProgress
-from app.models.account import SystemLog
-from app.services.visit_service import VisitService
-from app.services.clinical_service import ClinicalService
-from app.schemas.visit import VisitCreateRequest
-from app.schemas.clinical import ConclusionCreate
 from app.core.exceptions import VisitAlreadyCompleted
-from unittest.mock import AsyncMock
+from app.models.account import SystemLog
+from app.models.visit import VisitProgress
+from app.schemas.clinical import ConclusionCreate
+from app.schemas.visit import VisitCreateRequest
+from app.services.clinical_service import ClinicalService
+from app.services.visit_service import VisitService
 
 
 @pytest.mark.asyncio
 async def test_undo_sqlite_timestamp_records_actor_and_audit(db_session):
     progress = VisitProgress(
-        visit_id="dummy-visit", exam_service_id="es-kham-noi",
-        service_point_id="sp-internal", status="COMPLETED", version=3,
-        completed_at=datetime.now(timezone.utc),
+        visit_id="dummy-visit",
+        exam_service_id="es-kham-noi",
+        service_point_id="sp-internal",
+        status="COMPLETED",
+        version=3,
+        completed_at=datetime.now(UTC),
     )
     db_session.add(progress)
     db_session.commit()
@@ -42,9 +45,12 @@ async def test_cannot_undo_service_after_visit_conclusion(db_session, monkeypatc
         creator_id="acc-doctor-01",
     )
     progress = VisitProgress(
-        visit_id=visit.id, exam_service_id="es-kham-noi",
-        service_point_id="sp-internal", status="COMPLETED", version=3,
-        completed_at=datetime.now(timezone.utc),
+        visit_id=visit.id,
+        exam_service_id="es-kham-noi",
+        service_point_id="sp-internal",
+        status="COMPLETED",
+        version=3,
+        completed_at=datetime.now(UTC),
     )
     db_session.add(progress)
     db_session.commit()
@@ -55,7 +61,9 @@ async def test_cannot_undo_service_after_visit_conclusion(db_session, monkeypatc
     completed_at = progress.completed_at
     visit_completed_at = visit.completed_at
     broadcast = AsyncMock()
-    monkeypatch.setattr("app.services.visit_service.ws_manager.broadcast_event", broadcast)
+    monkeypatch.setattr(
+        "app.services.visit_service.ws_manager.broadcast_event", broadcast
+    )
 
     with pytest.raises(VisitAlreadyCompleted) as error:
         await service.undo_status_transition(progress.id, actor_id="acc-doctor-01")

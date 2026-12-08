@@ -13,7 +13,27 @@ interface AppointmentsProps {
   currentAccount?: Account;
 }
 
-function normalizeAppointment(a: any): Appointment {
+interface AppointmentPayload {
+  id: Appointment['id'];
+  patientId?: Appointment['patientId'];
+  patient_id: Appointment['patientId'];
+  patientName?: Appointment['patientName'];
+  patient_name?: Appointment['patientName'];
+  patientPhone?: Appointment['patientPhone'];
+  patient_phone?: Appointment['patientPhone'];
+  packageId?: Appointment['packageId'];
+  package_id: Appointment['packageId'];
+  packageName?: Appointment['packageName'];
+  package_name: Appointment['packageName'];
+  appointmentTime?: Appointment['appointmentTime'];
+  appointment_time?: Appointment['appointmentTime'];
+  appointmentType?: Appointment['appointmentType'];
+  appointment_type?: Appointment['appointmentType'];
+  notes: Appointment['notes'];
+  status?: Appointment['status'];
+}
+
+function normalizeAppointment(a: AppointmentPayload): Appointment {
   return {
     id: a.id,
     patientId: a.patientId || a.patient_id,
@@ -43,17 +63,27 @@ export const Appointments: React.FC<AppointmentsProps> = ({ packages, currentAcc
   const [patientId, setPatientId] = useState<string>('pat-01-hung');
   const [packageId, setPackageId] = useState<string>('');
   const [appointmentTime, setAppointmentTime] = useState<string>(
-    new Date(Date.now() + 86400000).toISOString().slice(0, 16)
+    () => new Date(Date.now() + 86400000).toISOString().slice(0, 16)
   );
   const [appointmentType, setAppointmentType] = useState<'FIRST_VISIT' | 'FOLLOW_UP' | 'PERIODIC'>('FIRST_VISIT');
   const [notes, setNotes] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [receivingId, setReceivingId] = useState<string | null>(null);
 
+  const [previousVisitId, setPreviousVisitId] = useState<string>();
+  if (previousVisitId !== currentVisitId) {
+    setPreviousVisitId(currentVisitId);
+    setCurrentPatientName('');
+    if (currentVisitId) {
+      setPackageId('');
+      setNotes('');
+      setShowCreateModal(false);
+    }
+  }
+
   useEffect(() => {
+    if (!currentVisitId) return;
     let cancelled = false;
-    if (!currentVisitId) { setCurrentPatientName(''); return; }
-    setCurrentPatientName(''); setPackageId(''); setNotes(''); setShowCreateModal(false);
     void fetch(`/api/v1/visits/${currentVisitId}`).then(async response => {
       if (!response.ok) throw new Error('Không thể tải bệnh nhân đang khám.');
       const visit = await response.json();
@@ -73,7 +103,7 @@ export const Appointments: React.FC<AppointmentsProps> = ({ packages, currentAcc
         headers: { Authorization: authHeaderStr }
       });
       if (!res.ok) throw new Error('Không thể tải danh sách lịch hẹn.');
-      const data: any[] = await res.json();
+      const data: AppointmentPayload[] = await res.json();
       setAppointments(data.map(normalizeAppointment));
     } catch (err: unknown) {
       if (err instanceof Error) setErrorMsg(err.message);
@@ -83,7 +113,8 @@ export const Appointments: React.FC<AppointmentsProps> = ({ packages, currentAcc
   }, [statusFilter, authHeaderStr]);
 
   useEffect(() => {
-    fetchAppointments();
+    const timer = window.setTimeout(fetchAppointments, 0);
+    return () => window.clearTimeout(timer);
   }, [fetchAppointments]);
 
   const handleUpdateStatus = async (id: string, newStatus: string) => {

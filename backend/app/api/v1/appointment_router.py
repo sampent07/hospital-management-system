@@ -1,5 +1,3 @@
-from typing import List, Optional
-
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
@@ -16,14 +14,14 @@ router = APIRouter(prefix="/appointments", tags=["Quản lý Lịch hẹn & Tái
 
 
 @router.get(
-    "", response_model=List[AppointmentResponse], summary="Xem danh sách lịch hẹn khám"
+    "", response_model=list[AppointmentResponse], summary="Xem danh sách lịch hẹn khám"
 )
 def list_appointments(
-    status: Optional[str] = Query(
+    status: str | None = Query(
         None,
         description="Lọc theo trạng thái: SCHEDULED, CONFIRMED, CHECKED_IN, CANCELLED",
     ),
-    patient_id: Optional[str] = Query(None, description="Lọc theo ID bệnh nhân"),
+    patient_id: str | None = Query(None, description="Lọc theo ID bệnh nhân"),
     payload: dict = Depends(require_permission("appointment:manage")),
     db: Session = Depends(get_db),
 ):

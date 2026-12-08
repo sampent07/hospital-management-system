@@ -9,9 +9,62 @@ import { NotificationDetailModal } from './components/NotificationDetailModal';
 import { usePatientNotifications } from './hooks/usePatientNotifications';
 import { Route } from './types';
 
+function createMockRoute(visitId: string): Route {
+  return {
+    id: 'route-initial-01',
+    visitId,
+    version: 1,
+    creationReason: 'INITIAL',
+    status: 'ACTIVE',
+    suggestionSource: 'AI_RL',
+    estimatedTotalDurationSeconds: 3120, // 52 phút
+    steps: [
+      {
+        id: 'step-01',
+        stepOrder: 1,
+        serviceId: 'es-01-kham-noi',
+        serviceName: 'Khám Nội Tổng Quát',
+        servicePointId: 'sp-02-internal',
+        servicePointName: 'Phòng Khám Nội',
+        roomNumber: 'Phòng 101',
+        status: 'IN_PROGRESS',
+        estimatedWaitSeconds: 300,
+        estimatedServiceSeconds: 600
+      },
+      {
+        id: 'step-02',
+        stepOrder: 2,
+        serviceId: 'es-05-xn-mau',
+        serviceName: 'Tổng Phân Tích Tế Bào Máu (CBC)',
+        servicePointId: 'sp-06-lab',
+        servicePointName: 'Phòng Lấy Mẫu Xét Nghiệm',
+        roomNumber: 'Phòng XN-02',
+        status: 'NOT_STARTED',
+        estimatedWaitSeconds: 480,
+        estimatedServiceSeconds: 240
+      },
+      {
+        id: 'step-03',
+        stepOrder: 3,
+        serviceId: 'es-04-xq-nguc',
+        serviceName: 'Chụp X-Quang Ngực Thẳng',
+        servicePointId: 'sp-05-xray',
+        servicePointName: 'Phòng Chụp X-Quang',
+        roomNumber: 'Phòng CĐHA-01',
+        status: 'NOT_STARTED',
+        estimatedWaitSeconds: 900,
+        estimatedServiceSeconds: 360
+      }
+    ]
+  };
+}
+
 export const App: React.FC = () => {
+  // Mẫu lượt khám ban đầu để demo mượt mà
+  const visitId = 'VK-20261111-001';
+
   const [activeTab, setActiveTab] = useState<'journey' | 'advisor' | 'queues'>('journey');
-  const [currentRoute, setCurrentRoute] = useState<Route | null>(null);
+  const [currentRoute, setCurrentRoute] = useState<Route | null>(() => createMockRoute(visitId));
   const [proposedRoute, setProposedRoute] = useState<Route | null>(null);
   const [isRecalculating, setIsRecalculating] = useState<boolean>(false);
   const [toastNotice, setToastNotice] = useState<{ title: string; message: string } | null>(null);
@@ -28,9 +81,6 @@ export const App: React.FC = () => {
     setToastNotice({ title, message });
   };
 
-  // Mẫu lượt khám ban đầu để demo mượt mà
-  const visitId = 'VK-20261111-001';
-
   // Tự động đóng thông báo sau 3 giây
   useEffect(() => {
     if (toastNotice) {
@@ -40,59 +90,6 @@ export const App: React.FC = () => {
       return () => clearTimeout(timer);
     }
   }, [toastNotice]);
-
-  // Khởi tạo lộ trình mẫu
-  useEffect(() => {
-    // Tạo lộ trình mẫu ban đầu
-    const mockRoute: Route = {
-      id: 'route-initial-01',
-      visitId: visitId,
-      version: 1,
-      creationReason: 'INITIAL',
-      status: 'ACTIVE',
-      suggestionSource: 'AI_RL',
-      estimatedTotalDurationSeconds: 3120, // 52 phút
-      steps: [
-        {
-          id: 'step-01',
-          stepOrder: 1,
-          serviceId: 'es-01-kham-noi',
-          serviceName: 'Khám Nội Tổng Quát',
-          servicePointId: 'sp-02-internal',
-          servicePointName: 'Phòng Khám Nội',
-          roomNumber: 'Phòng 101',
-          status: 'IN_PROGRESS',
-          estimatedWaitSeconds: 300,
-          estimatedServiceSeconds: 600
-        },
-        {
-          id: 'step-02',
-          stepOrder: 2,
-          serviceId: 'es-05-xn-mau',
-          serviceName: 'Tổng Phân Tích Tế Bào Máu (CBC)',
-          servicePointId: 'sp-06-lab',
-          servicePointName: 'Phòng Lấy Mẫu Xét Nghiệm',
-          roomNumber: 'Phòng XN-02',
-          status: 'NOT_STARTED',
-          estimatedWaitSeconds: 480,
-          estimatedServiceSeconds: 240
-        },
-        {
-          id: 'step-03',
-          stepOrder: 3,
-          serviceId: 'es-04-xq-nguc',
-          serviceName: 'Chụp X-Quang Ngực Thẳng',
-          servicePointId: 'sp-05-xray',
-          servicePointName: 'Phòng Chụp X-Quang',
-          roomNumber: 'Phòng CĐHA-01',
-          status: 'NOT_STARTED',
-          estimatedWaitSeconds: 900,
-          estimatedServiceSeconds: 360
-        }
-      ]
-    };
-    setCurrentRoute(mockRoute);
-  }, []);
 
   // Yêu cầu tính lại lộ trình
   const handleRecalculate = async () => {
@@ -122,7 +119,7 @@ export const App: React.FC = () => {
         setTimeout(() => {
           const improvedRoute: Route = {
             id: 'route-recalc-02',
-            visitId: visitId,
+            visitId,
             version: (currentRoute?.version || 1) + 1,
             creationReason: 'RECALC_REQUEST',
             status: 'ACTIVE',

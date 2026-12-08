@@ -1,18 +1,19 @@
 from fastapi import APIRouter
+
 from app.api.v1 import (
+    admin_router,
+    appointment_router,
     auth_router,
-    visit_router,
+    authorization_router,
+    clinical_router,
+    health_router,
+    notifications_router,
+    package_router,
+    patient_router,
     queue_router,
     route_router,
     service_order_router,
-    package_router,
-    admin_router,
-    health_router,
-    patient_router,
-    clinical_router,
-    appointment_router,
-    authorization_router,
-    notifications_router,
+    visit_router,
 )
 
 api_router = APIRouter()

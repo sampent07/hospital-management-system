@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from sqlalchemy.orm import Session
 
@@ -17,10 +17,10 @@ class NotificationsRepository:
         self,
         account_id: str,
         unread_only: bool = False,
-        notification_type: Optional[str] = None,
+        notification_type: str | None = None,
         limit: int = 20,
         offset: int = 0,
-    ) -> List[Notification]:
+    ) -> list[Notification]:
         """Lấy danh sách thông báo của một tài khoản theo thứ tự mới nhất trước."""
         query = self.db.query(Notification).filter(
             Notification.recipient_account_id == account_id
@@ -40,7 +40,7 @@ class NotificationsRepository:
         self,
         account_id: str,
         unread_only: bool = False,
-        notification_type: Optional[str] = None,
+        notification_type: str | None = None,
     ) -> int:
         """Đếm tổng số thông báo khớp bộ lọc của một tài khoản."""
         query = self.db.query(Notification).filter(
@@ -65,7 +65,7 @@ class NotificationsRepository:
 
     def get_by_id_for_account(
         self, notification_id: str, account_id: str
-    ) -> Optional[Notification]:
+    ) -> Notification | None:
         """Lấy chi tiết thông báo theo ID, luôn lọc theo chủ sở hữu."""
         return (
             self.db.query(Notification)
@@ -99,9 +99,9 @@ class NotificationsRepository:
         content: str,
         severity: str = "INFO",
         channel: str = "IN_APP",
-        related_entity_type: Optional[str] = None,
-        related_entity_id: Optional[str] = None,
-        metadata_json: Optional[Dict[str, Any]] = None,
+        related_entity_type: str | None = None,
+        related_entity_id: str | None = None,
+        metadata_json: dict[str, Any] | None = None,
     ) -> Notification:
         """Tạo bản ghi thông báo mới trong session."""
         item = Notification(
@@ -120,7 +120,7 @@ class NotificationsRepository:
         self.db.add(item)
         return item
 
-    def get_active_account_ids_by_roles(self, roles: List[str]) -> List[str]:
+    def get_active_account_ids_by_roles(self, roles: list[str]) -> list[str]:
         """Tìm danh sách ID tài khoản đang hoạt động theo vai trò."""
         rows = (
             self.db.query(Account.id)
@@ -129,7 +129,7 @@ class NotificationsRepository:
         )
         return [row[0] for row in rows]
 
-    def get_staff_ids_for_service_point(self, service_point_id: str) -> List[str]:
+    def get_staff_ids_for_service_point(self, service_point_id: str) -> list[str]:
         """Tìm nhân viên đang hoạt động được phân công tại điểm dịch vụ."""
         rows = (
             self.db.query(Account.id)

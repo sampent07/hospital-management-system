@@ -1,8 +1,8 @@
 # DANH SÁCH TÍNH NĂNG HỆ THỐNG (SYSTEM FEATURES)
 ## Smart OPD Orchestration Platform — Hệ thống điều phối khám chữa bệnh thông minh
 
-> **Tài liệu tham chiếu:** `docs/USE_CASES.md`, `docs/DOMAIN_RULES.md`, `docs/ERD.md`, `AGENTS.md`.  
-> **Phiên bản:** 1.0  
+> **Tài liệu tham chiếu:** `docs/USE_CASES.md`, `docs/DOMAIN_RULES.md`, `docs/ERD.md`, `AGENTS.md`.\
+> **Phiên bản:** 1.0\
 > **Cập nhật:** Tháng 11/2026
 
 ---

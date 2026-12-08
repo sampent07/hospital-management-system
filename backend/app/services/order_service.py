@@ -84,8 +84,13 @@ class OrderService:
     def _notify_service_order(self, visit, created, actor_id):
         """Thông báo chỉ định dịch vụ bổ sung tới bệnh nhân và điều phối viên."""
         doctor = self.db.query(Account).filter(Account.id == actor_id).first()
-        service_map = {s.id: s.name for s in self.repo.services({p.exam_service_id for p in created})}
-        service_names = [service_map.get(p.exam_service_id, p.exam_service_id) for p in created]
+        service_map = {
+            s.id: s.name
+            for s in self.repo.services({p.exam_service_id for p in created})
+        }
+        service_names = [
+            service_map.get(p.exam_service_id, p.exam_service_id) for p in created
+        ]
         names_preview = ", ".join(service_names)
         notif = NotificationsService(self.db)
         meta = {

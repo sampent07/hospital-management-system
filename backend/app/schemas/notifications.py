@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -18,17 +18,19 @@ class NotificationResponse(BaseModel):
     channel: str
     status: str
     is_read: bool
-    read_at: Optional[datetime] = None
-    related_entity_type: Optional[str] = None
-    related_entity_id: Optional[str] = None
-    metadata: Dict[str, Any] = Field(default_factory=dict, validation_alias="metadata_json")
+    read_at: datetime | None = None
+    related_entity_type: str | None = None
+    related_entity_id: str | None = None
+    metadata: dict[str, Any] = Field(
+        default_factory=dict, validation_alias="metadata_json"
+    )
     created_at: datetime
 
 
 class NotificationListResponse(BaseModel):
     """Danh sách thông báo có phân trang và số lượng chưa đọc."""
 
-    items: List[NotificationResponse]
+    items: list[NotificationResponse]
     total: int
     unread_count: int
     limit: int

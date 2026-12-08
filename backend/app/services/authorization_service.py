@@ -1,8 +1,10 @@
-from typing import List, Optional
+from datetime import UTC
+
 from sqlalchemy.orm import Session
-from app.models.account import Authorization, Account, Doctor, StaffMember
-from app.core.exceptions import ResourceNotFound, AppException
+
 from app.core.database import get_utc_now
+from app.core.exceptions import AppException, ResourceNotFound
+from app.models.account import Account, Authorization, Doctor, StaffMember
 from app.schemas.authorization import AuthorizationCreate, AuthorizationResponse
 from app.services.notifications_service import NotificationsService
 
@@ -14,22 +16,38 @@ class AuthorizationService:
     def coordinator_options(self):
         """Trả ID và tên hiện tại của thư ký hoạt động để bác sĩ chọn ủy quyền."""
         from app.repositories.delegation_repository import DelegationRepository
-        return [{"id": account.id, "full_name": account.full_name}
-                for account in DelegationRepository(self.db).active_coordinators()]
+
+        return [
+            {"id": account.id, "full_name": account.full_name}
+            for account in DelegationRepository(self.db).active_coordinators()
+        ]
 
     def _audit(self, action, authorization, actor_id):
         from app.models.account import SystemLog
+
         self.db.flush()
-        self.db.add(SystemLog(actor_id=actor_id, action_type=action, target_type="AUTHORIZATION",
-            target_id=authorization.id, details={"doctor_id": authorization.doctor_id,
-            "coordinator_id": authorization.coordinator_id, "status": authorization.status}))
+        self.db.add(
+            SystemLog(
+                actor_id=actor_id,
+                action_type=action,
+                target_type="AUTHORIZATION",
+                target_id=authorization.id,
+                details={
+                    "doctor_id": authorization.doctor_id,
+                    "coordinator_id": authorization.coordinator_id,
+                    "status": authorization.status,
+                },
+            )
+        )
 
     def _get_or_ensure_doctor_id(self, account_id: str) -> str:
         doc = self.db.query(Doctor).filter(Doctor.id == account_id).first()
         if not doc:
             acc = self.db.query(Account).filter(Account.id == account_id).first()
             if acc:
-                doc = Doctor(id=account_id, specialty="Đa khoa", license_number="CCHN-DOC")
+                doc = Doctor(
+                    id=account_id, specialty="Đa khoa", license_number="CCHN-DOC"
+                )
                 self.db.add(doc)
                 self.db.flush()
         return account_id
@@ -44,7 +62,9 @@ class AuthorizationService:
                 self.db.flush()
         return account_id
 
-    def list_authorizations(self, current_user_id: str, role: str) -> List[AuthorizationResponse]:
+    def list_authorizations(
+        self, current_user_id: str, role: str
+    ) -> list[AuthorizationResponse]:
         q = self.db.query(Authorization)
         if role == "DOCTOR":
             q = q.filter(Authorization.doctor_id == current_user_id)
@@ -54,8 +74,12 @@ class AuthorizationService:
         items = q.order_by(Authorization.started_at.desc()).all()
         result = []
         for item in items:
-            doc_acc = self.db.query(Account).filter(Account.id == item.doctor_id).first()
-            coord_acc = self.db.query(Account).filter(Account.id == item.coordinator_id).first()
+            doc_acc = (
+                self.db.query(Account).filter(Account.id == item.doctor_id).first()
+            )
+            coord_acc = (
+                self.db.query(Account).filter(Account.id == item.coordinator_id).first()
+            )
             result.append(
                 AuthorizationResponse(
                     id=item.id,
@@ -67,20 +91,30 @@ class AuthorizationService:
                     started_at=item.started_at,
                     ended_at=item.ended_at,
                     accepted_at=item.accepted_at,
-                    status=item.status
+                    status=item.status,
                 )
             )
         return result
 
-    def create_authorization(self, doctor_account_id: str, req: AuthorizationCreate) -> AuthorizationResponse:
-        doctor_acc = self.db.query(Account).filter(Account.id == doctor_account_id).first()
-        if not doctor_acc or doctor_acc.role != "DOCTOR" or doctor_acc.status != "ACTIVE":
+    def create_authorization(
+        self, doctor_account_id: str, req: AuthorizationCreate
+    ) -> AuthorizationResponse:
+        doctor_acc = (
+            self.db.query(Account).filter(Account.id == doctor_account_id).first()
+        )
+        if (
+            not doctor_acc
+            or doctor_acc.role != "DOCTOR"
+            or doctor_acc.status != "ACTIVE"
+        ):
             raise AppException(
                 code="INVALID_DOCTOR",
                 message="Chỉ bác sĩ đang hoạt động mới được tạo ủy quyền.",
                 status_code=403,
             )
-        coord_acc = self.db.query(Account).filter(Account.id == req.coordinator_id).first()
+        coord_acc = (
+            self.db.query(Account).filter(Account.id == req.coordinator_id).first()
+        )
         if not coord_acc:
             raise ResourceNotFound("Coordinator Account", req.coordinator_id)
         if coord_acc.role != "COORDINATOR" or coord_acc.status != "ACTIVE":
@@ -99,7 +133,7 @@ class AuthorizationService:
             scope="FULL_DOCTOR_REPRESENTATION",
             started_at=get_utc_now(),
             ended_at=req.ended_at,
-            status="PENDING"
+            status="PENDING",
         )
         self.db.add(auth)
         self._audit("AUTHORIZATION_CREATED", auth, doctor_account_id)
@@ -135,16 +169,22 @@ class AuthorizationService:
             started_at=auth.started_at,
             ended_at=auth.ended_at,
             accepted_at=auth.accepted_at,
-            status=auth.status
+            status=auth.status,
         )
 
-    def accept_authorization(self, auth_id: str, coordinator_account_id: str) -> AuthorizationResponse:
+    def accept_authorization(
+        self, auth_id: str, coordinator_account_id: str
+    ) -> AuthorizationResponse:
         auth = self.db.query(Authorization).filter(Authorization.id == auth_id).first()
         if not auth:
             raise ResourceNotFound("Authorization", auth_id)
 
         if auth.coordinator_id != coordinator_account_id:
-            raise AppException(code="FORBIDDEN_AUTH", message="Bạn không phải thư ký được chỉ định cho ủy quyền này.", status_code=403)
+            raise AppException(
+                code="FORBIDDEN_AUTH",
+                message="Bạn không phải thư ký được chỉ định cho ủy quyền này.",
+                status_code=403,
+            )
         if auth.status != "PENDING":
             raise AppException(
                 code="INVALID_AUTHORIZATION_STATUS",
@@ -152,19 +192,32 @@ class AuthorizationService:
                 status_code=409,
             )
 
-        from datetime import timezone
         from app.repositories.delegation_repository import DelegationRepository
+
         repo = DelegationRepository(self.db)
         now = get_utc_now()
         ends = auth.ended_at
         if ends and ends.tzinfo is None:
-            ends = ends.replace(tzinfo=timezone.utc)
+            ends = ends.replace(tzinfo=UTC)
         doctor = repo.account(auth.doctor_id)
-        if (ends and ends <= now) or not doctor or doctor.status != "ACTIVE" or doctor.role != "DOCTOR":
-            raise AppException(code="AUTHORIZATION_EXPIRED", message="Ủy quyền đã hết hạn hoặc bác sĩ không hoạt động.", status_code=409)
+        if (
+            (ends and ends <= now)
+            or not doctor
+            or doctor.status != "ACTIVE"
+            or doctor.role != "DOCTOR"
+        ):
+            raise AppException(
+                code="AUTHORIZATION_EXPIRED",
+                message="Ủy quyền đã hết hạn hoặc bác sĩ không hoạt động.",
+                status_code=409,
+            )
         for previous in repo.other_active(coordinator_account_id, auth.id):
             if previous.doctor_id != auth.doctor_id:
-                raise AppException(code="ALREADY_REPRESENTING_DOCTOR", message="Thư ký đang đại diện bác sĩ khác.", status_code=409)
+                raise AppException(
+                    code="ALREADY_REPRESENTING_DOCTOR",
+                    message="Thư ký đang đại diện bác sĩ khác.",
+                    status_code=409,
+                )
             previous.status = "REVOKED"
             self._audit("AUTHORIZATION_REPLACED", previous, coordinator_account_id)
         auth.scope = "FULL_DOCTOR_REPRESENTATION"
@@ -176,7 +229,9 @@ class AuthorizationService:
         self.db.refresh(auth)
 
         doc_acc = self.db.query(Account).filter(Account.id == auth.doctor_id).first()
-        coord_acc = self.db.query(Account).filter(Account.id == auth.coordinator_id).first()
+        coord_acc = (
+            self.db.query(Account).filter(Account.id == auth.coordinator_id).first()
+        )
         NotificationsService(self.db).dispatch_notifications(
             recipient_account_ids=[auth.doctor_id],
             notification_type="AUTHORIZATION_ACCEPTED",
@@ -190,7 +245,9 @@ class AuthorizationService:
                 "doctor_name": doc_acc.full_name if doc_acc else "Bác sĩ",
                 "coordinator_name": coord_acc.full_name if coord_acc else "Thư ký",
                 "scope": auth.scope,
-                "accepted_at": auth.accepted_at.isoformat() if auth.accepted_at else None,
+                "accepted_at": auth.accepted_at.isoformat()
+                if auth.accepted_at
+                else None,
                 "recommended_tab": "authorization",
             },
         )
@@ -204,10 +261,12 @@ class AuthorizationService:
             started_at=auth.started_at,
             ended_at=auth.ended_at,
             accepted_at=auth.accepted_at,
-            status=auth.status
+            status=auth.status,
         )
 
-    def revoke_authorization(self, auth_id: str, doctor_account_id: str) -> AuthorizationResponse:
+    def revoke_authorization(
+        self, auth_id: str, doctor_account_id: str
+    ) -> AuthorizationResponse:
         auth = self.db.query(Authorization).filter(Authorization.id == auth_id).first()
         if not auth:
             raise ResourceNotFound("Authorization", auth_id)
@@ -231,7 +290,9 @@ class AuthorizationService:
         self.db.refresh(auth)
 
         doc_acc = self.db.query(Account).filter(Account.id == auth.doctor_id).first()
-        coord_acc = self.db.query(Account).filter(Account.id == auth.coordinator_id).first()
+        coord_acc = (
+            self.db.query(Account).filter(Account.id == auth.coordinator_id).first()
+        )
         NotificationsService(self.db).dispatch_notifications(
             recipient_account_ids=[auth.coordinator_id],
             notification_type="AUTHORIZATION_REVOKED",
@@ -258,5 +319,5 @@ class AuthorizationService:
             started_at=auth.started_at,
             ended_at=auth.ended_at,
             accepted_at=auth.accepted_at,
-            status=auth.status
+            status=auth.status,
         )

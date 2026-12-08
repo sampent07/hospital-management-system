@@ -1,13 +1,12 @@
-from typing import Any, Dict, Generic, List, Optional, TypeVar
-from pydantic import BaseModel
+from typing import Any
 
-T = TypeVar("T")
+from pydantic import BaseModel
 
 
 class StandardErrorResponse(BaseModel):
     code: str
     message: str
-    details: Dict[str, Any] = {}
+    details: dict[str, Any] = {}
 
 
 class MessageResponse(BaseModel):
@@ -15,8 +14,8 @@ class MessageResponse(BaseModel):
     message: str
 
 
-class PaginatedResponse(BaseModel, Generic[T]):
-    items: List[T]
+class PaginatedResponse[T](BaseModel):
+    items: list[T]
     total: int
     page: int
     page_size: int

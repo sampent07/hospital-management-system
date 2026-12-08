@@ -1,20 +1,22 @@
-from datetime import datetime, date
-from typing import List, Optional
-from pydantic import BaseModel, Field, ConfigDict
+from datetime import date, datetime
+
+from pydantic import BaseModel, ConfigDict, Field
 
 
 # 1. Kết quả cận lâm sàng
 class ExamResultCreate(BaseModel):
     visit_progress_id: str = Field(..., description="ID tiến độ dịch vụ tương ứng")
-    result_content: str = Field(..., description="Nội dung kết luận kết quả xét nghiệm / chẩn đoán hình ảnh")
-    attachment_url: Optional[str] = None
+    result_content: str = Field(
+        ..., description="Nội dung kết luận kết quả xét nghiệm / chẩn đoán hình ảnh"
+    )
+    attachment_url: str | None = None
 
 
 class ExamResultResponse(BaseModel):
     id: str
     visit_progress_id: str
     result_content: str
-    attachment_url: Optional[str] = None
+    attachment_url: str | None = None
     recorded_by_id: str
     recorded_at: datetime
 
@@ -25,15 +27,17 @@ class ExamResultResponse(BaseModel):
 # 2. Chẩn đoán bệnh của Bác sĩ
 class DiagnosisCreate(BaseModel):
     visit_id: str = Field(..., description="ID lượt khám")
-    icd10_code: Optional[str] = Field(None, description="Mã phân loại bệnh quốc tế ICD-10")
-    diagnosis_description: str = Field(..., description="Mô tả chẩn đoán xác định hoặc sơ bộ")
+    icd10_code: str | None = Field(None, description="Mã phân loại bệnh quốc tế ICD-10")
+    diagnosis_description: str = Field(
+        ..., description="Mô tả chẩn đoán xác định hoặc sơ bộ"
+    )
 
 
 class DiagnosisResponse(BaseModel):
     id: str
     visit_id: str
     doctor_id: str
-    icd10_code: Optional[str] = None
+    icd10_code: str | None = None
     diagnosis_description: str
     diagnosed_at: datetime
 
@@ -49,7 +53,11 @@ class PrescriptionItemCreate(BaseModel):
     dosage: str = Field(..., description="Hàm lượng / liều dùng (e.g. 500mg)")
     unit: str = Field(..., description="Đơn vị tính (viên, chai, tuýp)")
     quantity: int = Field(..., ge=1, description="Số lượng")
-    usage_instructions: str = Field(..., alias="usageInstructions", description="Cách dùng (uống sáng 1 viên sau ăn...)")
+    usage_instructions: str = Field(
+        ...,
+        alias="usageInstructions",
+        description="Cách dùng (uống sáng 1 viên sau ăn...)",
+    )
 
 
 class PrescriptionItemResponse(BaseModel):
@@ -67,8 +75,10 @@ class PrescriptionItemResponse(BaseModel):
 
 class PrescriptionCreate(BaseModel):
     visit_id: str = Field(..., description="ID lượt khám")
-    doctor_advice: Optional[str] = Field(None, description="Lời dặn của bác sĩ")
-    items: List[PrescriptionItemCreate] = Field(..., min_length=1, description="Danh sách thuốc")
+    doctor_advice: str | None = Field(None, description="Lời dặn của bác sĩ")
+    items: list[PrescriptionItemCreate] = Field(
+        ..., min_length=1, description="Danh sách thuốc"
+    )
 
 
 class PrescriptionResponse(BaseModel):
@@ -76,8 +86,8 @@ class PrescriptionResponse(BaseModel):
     visit_id: str
     doctor_id: str
     prescribed_at: datetime
-    doctor_advice: Optional[str] = None
-    items: List[PrescriptionItemResponse] = []
+    doctor_advice: str | None = None
+    items: list[PrescriptionItemResponse] = []
 
     class Config:
         from_attributes = True
@@ -87,7 +97,9 @@ class PrescriptionResponse(BaseModel):
 class TreatmentPlanCreate(BaseModel):
     visit_id: str = Field(..., description="ID lượt khám")
     plan_content: str = Field(..., description="Nội dung kế hoạch / phác đồ điều trị")
-    estimated_duration_days: Optional[int] = Field(None, description="Số ngày dự kiến điều trị")
+    estimated_duration_days: int | None = Field(
+        None, description="Số ngày dự kiến điều trị"
+    )
 
 
 class TreatmentPlanResponse(BaseModel):
@@ -96,7 +108,7 @@ class TreatmentPlanResponse(BaseModel):
     doctor_id: str
     plan_content: str
     started_at: datetime
-    estimated_duration_days: Optional[int] = None
+    estimated_duration_days: int | None = None
     status: str
 
     class Config:
@@ -106,8 +118,12 @@ class TreatmentPlanResponse(BaseModel):
 # 5. Kết luận lượt khám
 class ConclusionCreate(BaseModel):
     visit_id: str = Field(..., description="ID lượt khám")
-    conclusion_text: str = Field(..., description="Kết luận bệnh và tình trạng sức khỏe chung")
-    doctor_recommendation: Optional[str] = Field(None, description="Khuyến nghị theo dõi / chế độ sinh hoạt")
+    conclusion_text: str = Field(
+        ..., description="Kết luận bệnh và tình trạng sức khỏe chung"
+    )
+    doctor_recommendation: str | None = Field(
+        None, description="Khuyến nghị theo dõi / chế độ sinh hoạt"
+    )
 
 
 class ConclusionResponse(BaseModel):
@@ -115,7 +131,7 @@ class ConclusionResponse(BaseModel):
     visit_id: str
     doctor_id: str
     conclusion_text: str
-    doctor_recommendation: Optional[str] = None
+    doctor_recommendation: str | None = None
     concluded_at: datetime
 
     class Config:
@@ -129,24 +145,24 @@ class VisitSummaryServiceItem(BaseModel):
     service_name: str
     category: str
     status: str
-    result_content: Optional[str] = None
-    attachment_url: Optional[str] = None
+    result_content: str | None = None
+    attachment_url: str | None = None
 
 
 class VisitSummaryResponse(BaseModel):
     visit_id: str
     visit_code: str
     check_in_at: datetime
-    completed_at: Optional[datetime] = None
+    completed_at: datetime | None = None
     patient_name: str
     patient_dob: date
     patient_gender: str
     patient_phone: str
-    patient_address: Optional[str] = None
-    package_name: Optional[str] = None
-    doctor_name: Optional[str] = None
-    services: List[VisitSummaryServiceItem] = []
-    diagnoses: List[DiagnosisResponse] = []
-    prescriptions: List[PrescriptionResponse] = []
-    treatment_plans: List[TreatmentPlanResponse] = []
-    conclusion: Optional[ConclusionResponse] = None
+    patient_address: str | None = None
+    package_name: str | None = None
+    doctor_name: str | None = None
+    services: list[VisitSummaryServiceItem] = []
+    diagnoses: list[DiagnosisResponse] = []
+    prescriptions: list[PrescriptionResponse] = []
+    treatment_plans: list[TreatmentPlanResponse] = []
+    conclusion: ConclusionResponse | None = None

@@ -1,7 +1,7 @@
 import { apiFetch as fetch } from '../session';
 import React, { useState, useEffect } from 'react';
 import { X, Sparkles, CheckCircle2, RotateCcw, Clock, AlertTriangle, ShieldCheck, HeartPulse } from 'lucide-react';
-import { Route } from '../types';
+import { Route, RouteStep } from '../types';
 import { formatDurationMinutes } from '../utils/formatTime';
 
 interface RouteSupportModalProps {
@@ -12,7 +12,50 @@ interface RouteSupportModalProps {
   onSuccessRefresh?: () => void;
 }
 
-function normalizeRoute(r: any): Route {
+interface RoutePayload {
+  id: Route['id'];
+  visitId?: Route['visitId'];
+  visit_id: Route['visitId'];
+  version: Route['version'];
+  creationReason?: Route['creationReason'];
+  creation_reason: Route['creationReason'];
+  status: Route['status'];
+  suggestionSource?: Route['suggestionSource'];
+  suggestion_source: Route['suggestionSource'];
+  estimatedTotalDurationSeconds?: Route['estimatedTotalDurationSeconds'];
+  estimated_total_duration_seconds?: Route['estimatedTotalDurationSeconds'];
+  isBetter?: Route['isBetter'];
+  is_better: Route['isBetter'];
+  improvementMinutes?: Route['improvementMinutes'];
+  improvement_minutes?: Route['improvementMinutes'];
+  message: Route['message'];
+  steps?: RouteStepPayload[];
+}
+
+interface RouteStepPayload {
+  id: RouteStep['id'];
+  visitProgressId?: string;
+  visit_progress_id: string;
+  stepOrder?: RouteStep['stepOrder'];
+  step_order: RouteStep['stepOrder'];
+  serviceId?: string;
+  service_id: string;
+  serviceName?: RouteStep['serviceName'];
+  service_name: RouteStep['serviceName'];
+  servicePointId?: string;
+  service_point_id: string;
+  servicePointName?: RouteStep['servicePointName'];
+  service_point_name: RouteStep['servicePointName'];
+  roomNumber?: RouteStep['roomNumber'];
+  room_number: RouteStep['roomNumber'];
+  status: RouteStep['status'];
+  estimatedWaitSeconds?: RouteStep['estimatedWaitSeconds'];
+  estimated_wait_seconds?: RouteStep['estimatedWaitSeconds'];
+  estimatedServiceSeconds?: RouteStep['estimatedServiceSeconds'];
+  estimated_service_seconds?: RouteStep['estimatedServiceSeconds'];
+}
+
+function normalizeRoute(r: RoutePayload): Route {
   return {
     id: r.id,
     visitId: r.visitId || r.visit_id,
@@ -24,7 +67,7 @@ function normalizeRoute(r: any): Route {
     isBetter: r.isBetter !== undefined ? r.isBetter : (r.is_better !== undefined ? r.is_better : true),
     improvementMinutes: r.improvementMinutes ?? r.improvement_minutes ?? 0,
     message: r.message,
-    steps: (r.steps || []).map((s: any) => ({
+    steps: (r.steps || []).map((s: RouteStepPayload) => ({
       id: s.id,
       visitProgressId: s.visitProgressId || s.visit_progress_id,
       stepOrder: s.stepOrder ?? s.step_order,
@@ -55,9 +98,18 @@ export const RouteSupportModal: React.FC<RouteSupportModalProps> = ({
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const [previousOpen, setPreviousOpen] = useState(isOpen);
+  const [previousVisitId, setPreviousVisitId] = useState(visitId);
+  if (previousOpen !== isOpen || previousVisitId !== visitId) {
+    setPreviousOpen(isOpen);
+    setPreviousVisitId(visitId);
+    setProposedRoute(null);
+    setCurrentRoute(null);
+    setDecided(false);
+  }
+
   useEffect(() => {
     let cancelled = false;
-    setProposedRoute(null); setCurrentRoute(null); setDecided(false);
     if (isOpen) void fetch(`/api/v1/routes/visits/${visitId}/current`).then(async response => {
       if (!response.ok) throw new Error('Không thể tải lộ trình hiện tại.');
       const data = await response.json();

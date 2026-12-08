@@ -1,7 +1,7 @@
 import pytest
 
-from app.core.permissions import ROLE_PERMISSIONS
 from app.core.exceptions import AppException, ConstraintViolation
+from app.core.permissions import ROLE_PERMISSIONS
 from app.models.account import Account
 from app.schemas.authorization import AuthorizationCreate
 from app.schemas.visit import VisitCreateRequest
@@ -54,4 +54,3 @@ def test_visit_validation_rejects_inconsistent_visit_type(db_session):
             VisitCreateRequest(patient_id="pat-01", visit_type="PACKAGE"),
             creator_id="acc-coordinator-role-test",
         )
-
