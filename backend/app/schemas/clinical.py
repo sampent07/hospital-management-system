@@ -1,6 +1,6 @@
 from datetime import datetime, date
 from typing import List, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 
 
 # 1. Kết quả cận lâm sàng
@@ -43,11 +43,13 @@ class DiagnosisResponse(BaseModel):
 
 # 3. Kê đơn thuốc
 class PrescriptionItemCreate(BaseModel):
-    drug_name: str = Field(..., description="Tên thuốc")
+    model_config = ConfigDict(populate_by_name=True)
+
+    drug_name: str = Field(..., alias="drugName", description="Tên thuốc")
     dosage: str = Field(..., description="Hàm lượng / liều dùng (e.g. 500mg)")
     unit: str = Field(..., description="Đơn vị tính (viên, chai, tuýp)")
     quantity: int = Field(..., ge=1, description="Số lượng")
-    usage_instructions: str = Field(..., description="Cách dùng (uống sáng 1 viên sau ăn...)")
+    usage_instructions: str = Field(..., alias="usageInstructions", description="Cách dùng (uống sáng 1 viên sau ăn...)")
 
 
 class PrescriptionItemResponse(BaseModel):
@@ -66,7 +68,7 @@ class PrescriptionItemResponse(BaseModel):
 class PrescriptionCreate(BaseModel):
     visit_id: str = Field(..., description="ID lượt khám")
     doctor_advice: Optional[str] = Field(None, description="Lời dặn của bác sĩ")
-    items: List[PrescriptionItemCreate] = Field(..., min_items=1, description="Danh sách thuốc")
+    items: List[PrescriptionItemCreate] = Field(..., min_length=1, description="Danh sách thuốc")
 
 
 class PrescriptionResponse(BaseModel):

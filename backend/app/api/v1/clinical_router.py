@@ -1,3 +1,4 @@
+from app.core.permissions import effective_doctor
 from typing import List, Optional
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
@@ -20,6 +21,27 @@ from app.schemas.clinical import (
 
 router = APIRouter(prefix="/clinical", tags=["Khám lâm sàng, Chẩn đoán & Điều trị"])
 
+from app.schemas.consultation import ConsultationDraft, ConsultationSheet
+from app.services.consultation_service import ConsultationService
+
+
+@router.post("/visits/{visit_id}/consultation/preview", response_model=ConsultationSheet)
+def preview_consultation(visit_id: str, req: ConsultationDraft,
+    payload: dict = Depends(require_permission("clinical:diagnose")), db: Session = Depends(get_db)):
+    """Dựng phiếu từ bản nháp để kiểm tra, chưa lưu hay hoàn tất ca."""
+    return ConsultationService(db).preview(visit_id, req, effective_doctor(payload))
+
+
+@router.post("/visits/{visit_id}/consultation/print", response_model=ConsultationSheet)
+def save_consultation_for_print(visit_id: str, req: ConsultationDraft,
+    payload: dict = Depends(require_permission("clinical:diagnose")), db: Session = Depends(get_db)):
+    """Lưu đồng bộ và đóng ca một lần, trả đúng phiếu đã lưu để in."""
+    result = ConsultationService(db).finalize(visit_id, req, effective_doctor(payload))
+    from app.core.websocket import ws_manager
+    ws_manager.schedule_broadcast("visit_progress.status_changed", {"visit_id": result.summary.visit_id, "progress_id": req.progress_id, "status": "COMPLETED"})
+    ws_manager.schedule_broadcast("queue.updated", {"visit_id": result.summary.visit_id})
+    return result
+
 
 # 1. Ghi nhận & Xem kết quả cận lâm sàng
 @router.post("/exam-results", response_model=ExamResultResponse, summary="Ghi nhận kết quả cận lâm sàng / xét nghiệm")
@@ -35,7 +57,7 @@ def record_exam_result(
 @router.get("/exam-results/progress/{progress_id}", response_model=Optional[ExamResultResponse], summary="Xem kết quả khám theo tiến độ dịch vụ")
 def get_exam_result(
     progress_id: str,
-    payload: dict = Depends(get_current_user_payload),
+    payload: dict = Depends(require_permission("clinical:view")),
     db: Session = Depends(get_db)
 ):
     service = ClinicalService(db)
@@ -50,13 +72,14 @@ def record_diagnosis(
     db: Session = Depends(get_db)
 ):
     service = ClinicalService(db)
-    return service.record_diagnosis(req, doctor_account_id=payload.get("sub"))
+    service.require_current_consultation(req.visit_id, effective_doctor(payload))
+    return service.record_diagnosis(req, doctor_account_id=effective_doctor(payload))
 
 
 @router.get("/visits/{visit_id}/diagnoses", response_model=List[DiagnosisResponse], summary="Lấy danh sách chẩn đoán của lượt khám")
 def get_diagnoses(
     visit_id: str,
-    payload: dict = Depends(get_current_user_payload),
+    payload: dict = Depends(require_permission("clinical:view")),
     db: Session = Depends(get_db)
 ):
     service = ClinicalService(db)
@@ -71,13 +94,14 @@ def create_prescription(
     db: Session = Depends(get_db)
 ):
     service = ClinicalService(db)
-    return service.create_prescription(req, doctor_account_id=payload.get("sub"))
+    service.require_current_consultation(req.visit_id, effective_doctor(payload))
+    return service.create_prescription(req, doctor_account_id=effective_doctor(payload))
 
 
 @router.get("/visits/{visit_id}/prescriptions", response_model=List[PrescriptionResponse], summary="Xem đơn thuốc của lượt khám")
 def get_prescriptions(
     visit_id: str,
-    payload: dict = Depends(get_current_user_payload),
+    payload: dict = Depends(require_permission("clinical:view")),
     db: Session = Depends(get_db)
 ):
     service = ClinicalService(db)
@@ -92,13 +116,14 @@ def create_treatment_plan(
     db: Session = Depends(get_db)
 ):
     service = ClinicalService(db)
-    return service.create_treatment_plan(req, doctor_account_id=payload.get("sub"))
+    service.require_current_consultation(req.visit_id, effective_doctor(payload))
+    return service.create_treatment_plan(req, doctor_account_id=effective_doctor(payload))
 
 
 @router.get("/visits/{visit_id}/treatment-plans", response_model=List[TreatmentPlanResponse], summary="Xem kế hoạch điều trị")
 def get_treatment_plans(
     visit_id: str,
-    payload: dict = Depends(get_current_user_payload),
+    payload: dict = Depends(require_permission("clinical:view")),
     db: Session = Depends(get_db)
 ):
     service = ClinicalService(db)
@@ -113,13 +138,14 @@ def create_conclusion(
     db: Session = Depends(get_db)
 ):
     service = ClinicalService(db)
-    return service.create_conclusion(req, doctor_account_id=payload.get("sub"))
+    current = service.require_current_consultation(req.visit_id, effective_doctor(payload))
+    return service.create_conclusion(req, doctor_account_id=effective_doctor(payload), current_progress=current)
 
 
 @router.get("/visits/{visit_id}/conclusion", response_model=Optional[ConclusionResponse], summary="Xem kết luận của lượt khám")
 def get_conclusion(
     visit_id: str,
-    payload: dict = Depends(get_current_user_payload),
+    payload: dict = Depends(require_permission("clinical:view")),
     db: Session = Depends(get_db)
 ):
     service = ClinicalService(db)
@@ -130,7 +156,7 @@ def get_conclusion(
 @router.get("/visits/{visit_id}/summary", response_model=VisitSummaryResponse, summary="Lấy tóm tắt toàn bộ hồ sơ lượt khám để in phiếu khám")
 def get_visit_summary(
     visit_id: str,
-    payload: dict = Depends(get_current_user_payload),
+    payload: dict = Depends(require_permission("clinical:view")),
     db: Session = Depends(get_db)
 ):
     service = ClinicalService(db)

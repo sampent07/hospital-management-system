@@ -1,3 +1,4 @@
+import { apiFetch as fetch } from '../session';
 import React, { useState, useEffect, useCallback } from 'react';
 import { ShieldCheck, Plus, CheckCircle2, AlertCircle, Clock, XCircle, Key } from 'lucide-react';
 import { Authorization, Account } from '../types';
@@ -5,6 +6,21 @@ import { formatFacilityDateTime } from '../utils/formatTime';
 
 interface AuthorizationPageProps {
   currentAccount: Account;
+}
+
+function normalizeAuthorization(a: any): Authorization {
+  return {
+    id: a.id,
+    doctorId: a.doctorId || a.doctor_id,
+    doctorName: a.doctorName || a.doctor_name || 'Bác sĩ',
+    coordinatorId: a.coordinatorId || a.coordinator_id,
+    coordinatorName: a.coordinatorName || a.coordinator_name || 'Thư ký',
+    scope: a.scope,
+    startedAt: a.startedAt || a.started_at,
+    endedAt: a.endedAt || a.ended_at,
+    acceptedAt: a.acceptedAt || a.accepted_at,
+    status: a.status || 'PENDING',
+  };
 }
 
 export const AuthorizationPage: React.FC<AuthorizationPageProps> = ({ currentAccount }) => {
@@ -18,10 +34,9 @@ export const AuthorizationPage: React.FC<AuthorizationPageProps> = ({ currentAcc
 
   // Form tạo ủy quyền
   const [showCreateModal, setShowCreateModal] = useState<boolean>(false);
-  const [coordinatorId, setCoordinatorId] = useState<string>('acc-02-coord');
-  const [scope, setScope] = useState<string>(
-    'Hỗ trợ tiếp nhận bệnh nhân & Quyết định lộ trình khám thay mặt bác sĩ'
-  );
+  const [coordinatorId, setCoordinatorId] = useState<string>('');
+  const [coordinators, setCoordinators] = useState<{ id: string; full_name: string }[]>([]);
+  const scope = 'FULL_DOCTOR_REPRESENTATION';
   const [endedAt, setEndedAt] = useState<string>(
     new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 16)
   );
@@ -32,17 +47,22 @@ export const AuthorizationPage: React.FC<AuthorizationPageProps> = ({ currentAcc
     setErrorMsg(null);
     try {
       const res = await fetch('/api/v1/authorizations', {
-        headers: { Authorization: 'Bearer mock-token' }
+        headers: { Authorization: `Bearer mock-token:${currentAccount.role}:${currentAccount.id}` }
       });
       if (!res.ok) throw new Error('Không thể tải danh sách ủy quyền.');
-      const data: Authorization[] = await res.json();
-      setAuthorizations(data);
+      const data: any[] = await res.json();
+      setAuthorizations(data.map(normalizeAuthorization));
+      if (isDoctor) {
+        const response = await fetch('/api/v1/authorizations/coordinators');
+        if (!response.ok) throw new Error('Không thể tải danh sách thư ký.');
+        setCoordinators(await response.json());
+      }
     } catch (err: unknown) {
       if (err instanceof Error) setErrorMsg(err.message);
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [currentAccount]);
 
   useEffect(() => {
     fetchAuthorizations();
@@ -57,7 +77,7 @@ export const AuthorizationPage: React.FC<AuthorizationPageProps> = ({ currentAcc
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: 'Bearer mock-token'
+          Authorization: `Bearer mock-token:${currentAccount.role}:${currentAccount.id}`
         },
         body: JSON.stringify({
           coordinator_id: coordinatorId,
@@ -88,10 +108,11 @@ export const AuthorizationPage: React.FC<AuthorizationPageProps> = ({ currentAcc
       const res = await fetch(`/api/v1/authorizations/${authId}/accept`, {
         method: 'PUT',
         headers: {
-          Authorization: 'Bearer mock-token'
+          Authorization: `Bearer mock-token:${currentAccount.role}:${currentAccount.id}`
         }
       });
       if (!res.ok) throw new Error('Không thể tiếp nhận ủy quyền.');
+      window.dispatchEvent(new Event('authorization-changed'));
       setSuccessMsg('Bạn đã xác nhận tiếp nhận ủy quyền thành công!');
       setTimeout(() => setSuccessMsg(null), 3000);
       fetchAuthorizations();
@@ -106,10 +127,11 @@ export const AuthorizationPage: React.FC<AuthorizationPageProps> = ({ currentAcc
       const res = await fetch(`/api/v1/authorizations/${authId}/revoke`, {
         method: 'PUT',
         headers: {
-          Authorization: 'Bearer mock-token'
+          Authorization: `Bearer mock-token:${currentAccount.role}:${currentAccount.id}`
         }
       });
       if (!res.ok) throw new Error('Không thể thu hồi ủy quyền.');
+      window.dispatchEvent(new Event('authorization-changed'));
       setSuccessMsg('Đã thu hồi giấy ủy quyền!');
       setTimeout(() => setSuccessMsg(null), 3000);
       fetchAuthorizations();
@@ -186,7 +208,7 @@ export const AuthorizationPage: React.FC<AuthorizationPageProps> = ({ currentAcc
                   <tr key={auth.id} className="hover:bg-slate-50/70 transition-colors">
                     <td className="p-3.5 font-bold text-slate-800">{auth.doctorName}</td>
                     <td className="p-3.5 font-semibold text-slate-700">{auth.coordinatorName}</td>
-                    <td className="p-3.5 text-slate-600 max-w-sm">{auth.scope}</td>
+                    <td className="p-3.5 text-slate-600 max-w-sm">Toàn quyền đại diện bác sĩ</td>
                     <td className="p-3.5 text-slate-500">{formatFacilityDateTime(auth.startedAt)}</td>
                     <td className="p-3.5 text-slate-500">
                       {auth.endedAt ? formatFacilityDateTime(auth.endedAt) : 'Vô thời hạn'}
@@ -244,23 +266,19 @@ export const AuthorizationPage: React.FC<AuthorizationPageProps> = ({ currentAcc
               <div>
                 <label className="text-xs font-semibold text-slate-700 block mb-1">Chọn Thư ký phòng khám</label>
                 <select
+                  required
                   value={coordinatorId}
                   onChange={(e) => setCoordinatorId(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:border-indigo-500 bg-white"
                 >
-                  <option value="acc-02-coord">Nguyễn Thị Mai (Điều phối / Thư ký)</option>
+                  <option value="">Chọn thư ký</option>
+                  {coordinators.map(account => <option key={account.id} value={account.id}>{account.full_name}</option>)}
                 </select>
               </div>
 
               <div>
                 <label className="text-xs font-semibold text-slate-700 block mb-1">Phạm vi ủy quyền</label>
-                <textarea
-                  rows={3}
-                  value={scope}
-                  onChange={(e) => setScope(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none focus:border-indigo-500"
-                  required
-                />
+                <p>Toàn quyền thao tác và nhập hồ sơ thay bác sĩ.</p>
               </div>
 
               <div>

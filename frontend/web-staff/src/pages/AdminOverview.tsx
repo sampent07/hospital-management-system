@@ -1,4 +1,5 @@
 import React from 'react';
+import { AdminStaffControl } from '../components/AdminStaffControl';
 import { Users, Clock, Building2, CheckCircle2 } from 'lucide-react';
 import { ServicePointQueueSummary } from '../types';
 import { formatDurationMinutes } from '../utils/formatTime';
@@ -13,6 +14,7 @@ export const AdminOverview: React.FC<AdminOverviewProps> = ({ allQueues }) => {
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
+      <AdminStaffControl queues={allQueues} />
       {/* 4 Thẻ KPI Tổng Thể Bệnh Viện */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">

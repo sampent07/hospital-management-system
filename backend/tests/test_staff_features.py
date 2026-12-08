@@ -129,12 +129,19 @@ def test_clinical_examination_and_treatment(db_session):
                 unit="viên sủi",
                 quantity=10,
                 usage_instructions="Hòa tan 1 viên vào 200ml nước mỗi sáng"
-            )
+            ),
+            PrescriptionItemCreate.model_validate({
+                "drugName": "Augmentin 1g",
+                "dosage": "1000mg",
+                "unit": "viên",
+                "quantity": 14,
+                "usageInstructions": "Uống 1 viên x 2 lần/ngày sau ăn"
+            })
         ]
     )
     presc = clinical_svc.create_prescription(presc_req, doctor_account_id="acc-doctor-01")
     assert presc.id is not None
-    assert len(presc.items) == 2
+    assert len(presc.items) == 3
 
     # 5. Lập kế hoạch điều trị (STAFF-10)
     plan_req = TreatmentPlanCreate(

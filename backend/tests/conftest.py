@@ -36,6 +36,7 @@ def db_session():
         hashed_password=get_password_hash("Doctor@123"),
         full_name="Bác Sĩ Nguyễn Văn A",
         role="DOCTOR",
+        assigned_service_point_id="sp-internal",
         status="ACTIVE"
     )
     db.add(admin)

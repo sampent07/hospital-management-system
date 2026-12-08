@@ -9,13 +9,13 @@
 | Khóa cấu hình | Mặc định | Ý nghĩa |
 |---|---|---|
 | `AI_INFERENCE_TIMEOUT_MS` | 500 | Thời gian tối đa cho **một lần** suy luận (đề cương) |
-| `ROUTE_COMPUTE_TIMEOUT_MS` | [CHỜ CHỐT] | Thời gian tối đa tính cả lộ trình nhiều bước (cần lớn hơn một lần suy luận) |
+| `ROUTE_COMPUTE_TIMEOUT_MS` | 3000 | Thời gian tối đa tính cả lộ trình nhiều bước (đã chốt) |
 | `REALTIME_PROPAGATION_SECONDS` | 2 | Mục tiêu cập nhật hàng đợi và trạng thái tới giao diện (đề cương) |
-| `ROUTE_MIN_IMPROVEMENT_MINUTES` | 3 [ĐỀ XUẤT] | Chỉ đề xuất lộ trình mới khi tiết kiệm từ ngưỡng này trở lên |
-| `ROUTE_RECALC_COOLDOWN_SECONDS` | [CHỜ CHỐT] | Giãn cách giữa hai lần yêu cầu tính lại (tránh dao động) |
-| `WAIT_RETRY_SECONDS` | 60 [ĐỀ XUẤT] | Thử lại sau gợi ý «Chờ thêm» khi mọi hàng đợi đầy |
-| `STATUS_UNDO_WINDOW_SECONDS` | 60 [ĐỀ XUẤT] | Thời gian cho phép hoàn tác thao tác trạng thái |
-| `OVERDUE_FACTOR` | 1.5 [ĐỀ XUẤT] | Dịch vụ quá hạn khi thời gian thực hiện vượt hệ số này nhân thời gian phục vụ trung bình |
+| `ROUTE_MIN_IMPROVEMENT_MINUTES` | 3 | Chỉ đề xuất lộ trình mới khi tiết kiệm từ 3 phút trở lên (đã chốt) |
+| `ROUTE_RECALC_COOLDOWN_SECONDS` | 30 | Giãn cách giữa hai lần yêu cầu tính lại, tránh rung lắc (đã chốt) |
+| `WAIT_RETRY_SECONDS` | 60 | Thử lại sau gợi ý «Chờ thêm» khi mọi hàng đợi đầy (đã chốt) |
+| `STATUS_UNDO_WINDOW_SECONDS` | 60 | Thời gian cho phép hoàn tác thao tác trạng thái (đã chốt) |
+| `OVERDUE_FACTOR` | 1.5 | Dịch vụ quá hạn khi thời gian thực hiện vượt hệ số này nhân thời gian TB (đã chốt) |
 
 ## 2. Quy tắc thời gian (UTC)
 
@@ -37,6 +37,7 @@
 
 ## 4. Hàng đợi
 
+- **STT là số đã cấp cho lượt khám (`Visit.queue_number`), giữ nguyên khi đổi phòng, bắt đầu, hoàn thành, hoàn tác hoặc tải lại trang.** Không dùng vị trí hiện tại trong hàng đợi để thay STT. Người đến sau nhận số kế tiếp; số đã cấp không được đánh lại khi hàng chờ thay đổi.
 - **Không có bảng hàng đợi riêng.** Hàng đợi của một điểm là các bản ghi `WAITING`, xếp theo ưu tiên rồi thời điểm vào hàng.
 - Độ dài hàng đợi, số đang thực hiện, thời gian chờ ước tính là **giá trị dẫn xuất**, tính từ dữ liệu, không lưu trùng.
 - Sức chứa hàng đợi lấy từ cấu hình điểm dịch vụ. Đầy thì không xếp thêm.
@@ -66,7 +67,7 @@
 - **Không có lộ trình tốt hơn** thì trả «lộ trình hiện tại đã tối ưu», không tạo lộ trình mới.
 - **Mọi hàng đợi hợp lệ đều đầy:** trả «Chờ thêm», thông báo nhân viên, thử lại sau `WAIT_RETRY_SECONDS`.
 - **Dự phòng:** AI quá `AI_INFERENCE_TIMEOUT_MS` hoặc lỗi thì dùng phương án không dùng AI (chọn hoạt động hợp lệ có thời gian chờ ngắn nhất), gắn nhãn «Dự phòng». Không trả lỗi 500 cho người dùng.
-- Dịch vụ nằm ngoài tập hoạt động của mô hình: **[CHỜ CHỐT]**, không tự suy diễn.
+- **Dịch vụ nằm ngoài tập hoạt động của mô hình:** [ĐÃ CHỐT] Áp dụng phương án Heuristic Rule-based Fallback: dịch vụ khám lâm sàng ban đầu ưu tiên làm trước; các dịch vụ cận lâm sàng phân bổ theo điểm dịch vụ có hàng đợi và thời gian chờ ước tính ngắn nhất; dịch vụ kết luận khám làm cuối cùng khi đã hoàn thành các bước khám trước. Lộ trình gắn nhãn nguồn `suggestion_source: FALLBACK_HEURISTIC`.
 - Thời gian dự kiến trên lộ trình luôn là **ước lượng**, hiển thị như vậy.
 
 ## 7. Chỉ định của bác sĩ (khám theo triệu chứng)
@@ -110,7 +111,7 @@
 
 - Phân quyền **luôn kiểm tra ở backend**, theo **tên quyền** (ví dụ `progress:update_status`), gán quyền cho vai trò ở **một chỗ duy nhất**. Không rải `if role == ...`.
 - Bệnh nhân chỉ truy cập dữ liệu của chính mình; mọi truy vấn dữ liệu bệnh nhân lọc theo chủ sở hữu.
-- **[CHỜ CHỐT]** Bác sĩ có bị giới hạn theo điểm phụ trách. Mặc định: điểm phụ trách chỉ làm mặc định hiển thị, không giới hạn quyền.
+- **[ĐÃ CHỐT] Bác sĩ và Thư ký theo điểm phụ trách:** Điểm phụ trách (`assigned_service_point_id`) làm bộ lọc mặc định khi đăng nhập ca trực để tiện thao tác ngay. Nhân viên có quyền linh hoạt chuyển đổi giữa các phòng khám trên thanh điều hướng hoặc thực hiện nghiệp vụ toàn viện khi được phân công / ủy quyền.
 
 ## 12. Bảng thuật ngữ Việt–Anh (đồng bộ với ERD)
 

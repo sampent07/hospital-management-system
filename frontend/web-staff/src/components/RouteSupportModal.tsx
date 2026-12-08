@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { apiFetch as fetch } from '../session';
+import React, { useState, useEffect } from 'react';
 import { X, Sparkles, CheckCircle2, RotateCcw, Clock, AlertTriangle, ShieldCheck, HeartPulse } from 'lucide-react';
 import { Route } from '../types';
 import { formatDurationMinutes } from '../utils/formatTime';
@@ -11,6 +12,34 @@ interface RouteSupportModalProps {
   onSuccessRefresh?: () => void;
 }
 
+function normalizeRoute(r: any): Route {
+  return {
+    id: r.id,
+    visitId: r.visitId || r.visit_id,
+    version: r.version,
+    creationReason: r.creationReason || r.creation_reason,
+    status: r.status,
+    suggestionSource: r.suggestionSource || r.suggestion_source,
+    estimatedTotalDurationSeconds: r.estimatedTotalDurationSeconds ?? r.estimated_total_duration_seconds ?? 0,
+    isBetter: r.isBetter !== undefined ? r.isBetter : (r.is_better !== undefined ? r.is_better : true),
+    improvementMinutes: r.improvementMinutes ?? r.improvement_minutes ?? 0,
+    message: r.message,
+    steps: (r.steps || []).map((s: any) => ({
+      id: s.id,
+      visitProgressId: s.visitProgressId || s.visit_progress_id,
+      stepOrder: s.stepOrder ?? s.step_order,
+      serviceId: s.serviceId || s.service_id,
+      serviceName: s.serviceName || s.service_name,
+      servicePointId: s.servicePointId || s.service_point_id,
+      servicePointName: s.servicePointName || s.service_point_name,
+      roomNumber: s.roomNumber || s.room_number,
+      status: s.status,
+      estimatedWaitSeconds: s.estimatedWaitSeconds ?? s.estimated_wait_seconds ?? 0,
+      estimatedServiceSeconds: s.estimatedServiceSeconds ?? s.estimated_service_seconds ?? 0
+    }))
+  };
+}
+
 export const RouteSupportModal: React.FC<RouteSupportModalProps> = ({
   isOpen,
   onClose,
@@ -18,11 +47,24 @@ export const RouteSupportModal: React.FC<RouteSupportModalProps> = ({
   patientName,
   onSuccessRefresh,
 }) => {
+  const [currentRoute, setCurrentRoute] = useState<Route | null>(null);
+  const [isDeciding, setIsDeciding] = useState(false);
+  const [decided, setDecided] = useState(false);
   const [isCalculating, setIsCalculating] = useState(false);
   const [proposedRoute, setProposedRoute] = useState<Route | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  useEffect(() => {
+    let cancelled = false;
+    setProposedRoute(null); setCurrentRoute(null); setDecided(false);
+    if (isOpen) void fetch(`/api/v1/routes/visits/${visitId}/current`).then(async response => {
+      if (!response.ok) throw new Error('Không thể tải lộ trình hiện tại.');
+      const data = await response.json();
+      if (!cancelled) setCurrentRoute(data ? normalizeRoute(data) : null);
+    }).catch(error => { if (!cancelled) setErrorMsg(error.message); });
+    return () => { cancelled = true; };
+  }, [isOpen, visitId]);
   if (!isOpen) return null;
 
   const handleRequestRecalculate = async () => {
@@ -48,10 +90,11 @@ export const RouteSupportModal: React.FC<RouteSupportModalProps> = ({
       }
 
       const routeData = await res.json();
-      setProposedRoute(routeData);
+      const norm = normalizeRoute(routeData);
+      setProposedRoute(norm);
 
-      if (!routeData.is_better) {
-        setActionMessage(routeData.message || 'Lộ trình hiện tại của bệnh nhân đã là tối ưu nhất.');
+      if (!norm.isBetter) {
+        setActionMessage(norm.message || 'Lộ trình hiện tại của bệnh nhân đã là tối ưu nhất.');
       }
     } catch (err: unknown) {
       if (err instanceof Error) setErrorMsg(err.message);
@@ -62,7 +105,8 @@ export const RouteSupportModal: React.FC<RouteSupportModalProps> = ({
   };
 
   const handleDecision = async (decisionType: 'ACCEPTED_NEW' | 'KEPT_EXISTING') => {
-    if (!proposedRoute) return;
+    if (!proposedRoute || isDeciding || decided || !proposedRoute.isBetter) return;
+    setIsDeciding(true);
     try {
       const res = await fetch(`/api/v1/routes/${proposedRoute.id}/decision`, {
         method: 'POST',
@@ -81,6 +125,7 @@ export const RouteSupportModal: React.FC<RouteSupportModalProps> = ({
         throw new Error(err.message || 'Không thể ghi nhận quyết định.');
       }
 
+      setDecided(true);
       setActionMessage(
         decisionType === 'ACCEPTED_NEW'
           ? 'Đã áp dụng lộ trình mới cho bệnh nhân thành công (Ghi nhận Thao tác hộ)!'
@@ -94,12 +139,12 @@ export const RouteSupportModal: React.FC<RouteSupportModalProps> = ({
       }, 2500);
     } catch (err: unknown) {
       if (err instanceof Error) setErrorMsg(err.message);
-    }
+    } finally { setIsDeciding(false); }
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-5xl max-h-[90dvh] overflow-y-auto border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-primary-600 to-indigo-600 text-white">
           <div className="flex items-center gap-2">
             <HeartPulse className="w-5 h-5 text-primary-200" />
@@ -138,6 +183,13 @@ export const RouteSupportModal: React.FC<RouteSupportModalProps> = ({
             </div>
           )}
 
+          <section className="border rounded-xl p-4 space-y-2">
+            <h4 className="font-bold">Lộ trình hiện tại (đang áp dụng)</h4>
+            {currentRoute ? <>
+              <p>Thời gian ước lượng: {formatDurationMinutes(currentRoute.estimatedTotalDurationSeconds)}</p>
+              <ol>{currentRoute.steps.map((step, index) => <li key={step.id}>{index + 1}. {step.serviceName} — {step.servicePointName} — Chờ ước lượng {formatDurationMinutes(step.estimatedWaitSeconds)}</li>)}</ol>
+            </> : <p>Chưa có lộ trình được xác nhận.</p>}
+          </section>
           {!proposedRoute ? (
             <div className="text-center py-8 space-y-4">
               <Clock className="w-12 h-12 text-primary-400 mx-auto" />
@@ -170,7 +222,7 @@ export const RouteSupportModal: React.FC<RouteSupportModalProps> = ({
                   <span className="text-xs text-slate-500 block">Đánh giá cải thiện</span>
                   {proposedRoute.isBetter ? (
                     <span className="text-sm font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
-                      Tiết kiệm ~{proposedRoute.improvementMinutes || 3} phút
+                      Tiết kiệm ~{currentRoute ? Math.max(0, Math.floor((currentRoute.estimatedTotalDurationSeconds - proposedRoute.estimatedTotalDurationSeconds) / 60)) : 0} phút
                     </span>
                   ) : (
                     <span className="text-xs font-semibold text-slate-600 bg-slate-200 px-2.5 py-1 rounded-full">
@@ -212,6 +264,7 @@ export const RouteSupportModal: React.FC<RouteSupportModalProps> = ({
               <div className="grid grid-cols-2 gap-3 pt-2">
                 <button
                   type="button"
+                  disabled={isDeciding || decided || !proposedRoute.isBetter || proposedRoute.status !== 'PROPOSED'}
                   onClick={() => handleDecision('KEPT_EXISTING')}
                   className="py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-xs transition-all flex items-center justify-center gap-2"
                 >
@@ -221,6 +274,7 @@ export const RouteSupportModal: React.FC<RouteSupportModalProps> = ({
 
                 <button
                   type="button"
+                  disabled={isDeciding || decided || !proposedRoute.isBetter || proposedRoute.status !== 'PROPOSED'}
                   onClick={() => handleDecision('ACCEPTED_NEW')}
                   className="py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition-all shadow-md flex items-center justify-center gap-2"
                 >

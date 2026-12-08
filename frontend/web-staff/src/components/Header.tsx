@@ -1,25 +1,46 @@
 import React from 'react';
 import { Activity, Wifi, WifiOff, User, Building2 } from 'lucide-react';
-import { Account, ServicePoint } from '../types';
+import { Account, NotificationItem, ServicePoint } from '../types';
+import { NotificationBell } from './NotificationBell';
 
 interface HeaderProps {
   currentAccount: Account;
-  onRoleSwitch: (role: Account['role']) => void;
+  onLogout: () => void;
   servicePoints: ServicePoint[];
   selectedServicePointId: string;
   onSelectServicePoint: (id: string) => void;
   isWsConnected: boolean;
   onOpenProfile?: () => void;
+  notifications: NotificationItem[];
+  unreadNotificationCount: number;
+  totalNotifications: number;
+  notificationFilter: 'all' | 'unread';
+  onNotificationFilterChange: (filter: 'all' | 'unread') => void;
+  isNotificationsLoading: boolean;
+  notificationsError: string | null;
+  onRefreshNotifications: () => void;
+  onMarkAllNotificationsRead: () => void;
+  onSelectNotification: (item: NotificationItem) => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   currentAccount,
-  onRoleSwitch,
+  onLogout,
   servicePoints,
   selectedServicePointId,
   onSelectServicePoint,
   isWsConnected,
   onOpenProfile,
+  notifications,
+  unreadNotificationCount,
+  totalNotifications,
+  notificationFilter,
+  onNotificationFilterChange,
+  isNotificationsLoading,
+  notificationsError,
+  onRefreshNotifications,
+  onMarkAllNotificationsRead,
+  onSelectNotification,
 }) => {
   return (
     <header className="bg-white border-b border-slate-200 sticky top-0 z-30 px-6 py-3 flex items-center justify-between shadow-sm">
@@ -44,6 +65,7 @@ export const Header: React.FC<HeaderProps> = ({
           <Building2 className="w-4 h-4 text-slate-500" />
           <span className="text-xs text-slate-500 font-medium">Bàn khám:</span>
           <select
+            disabled={currentAccount.role === 'DOCTOR' || currentAccount.role === 'COORDINATOR'}
             value={selectedServicePointId}
             onChange={(e) => onSelectServicePoint(e.target.value)}
             className="bg-transparent font-semibold text-slate-700 outline-none text-xs cursor-pointer"
@@ -90,15 +112,7 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
             <div className="text-[11px] text-slate-500 flex items-center justify-end gap-1">
               <span>Vai trò:</span>
-              <select
-                value={currentAccount.role}
-                onChange={(e) => onRoleSwitch(e.target.value as Account['role'])}
-                className="font-semibold text-primary-600 bg-transparent outline-none cursor-pointer"
-              >
-                <option value="DOCTOR">DOCTOR (Bác sĩ)</option>
-                <option value="COORDINATOR">COORDINATOR (Thư ký/Điều phối)</option>
-                <option value="ADMIN">ADMIN (Quản trị)</option>
-              </select>
+              <span>{currentAccount.role}</span><button onClick={onLogout}>Logout</button>
             </div>
           </div>
           <button
@@ -110,6 +124,20 @@ export const Header: React.FC<HeaderProps> = ({
             <User className="w-5 h-5 text-slate-600" />
           </button>
         </div>
+
+        {/* Nút chuông thông báo trên góc phải */}
+        <NotificationBell
+          notifications={notifications}
+          unreadCount={unreadNotificationCount}
+          total={totalNotifications}
+          filter={notificationFilter}
+          onFilterChange={onNotificationFilterChange}
+          isLoading={isNotificationsLoading}
+          error={notificationsError}
+          onRefresh={onRefreshNotifications}
+          onMarkAllRead={onMarkAllNotificationsRead}
+          onSelectNotification={onSelectNotification}
+        />
       </div>
     </header>
   );

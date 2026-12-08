@@ -36,3 +36,22 @@ export interface PackageAdvisorResult {
   explanation: string;
   warning_disclaimer: string;
 }
+
+export type NotificationSeverity = 'INFO' | 'SUCCESS' | 'WARNING' | 'URGENT';
+
+export interface NotificationItem {
+  id: string;
+  recipientAccountId: string;
+  notificationType: string;
+  title: string;
+  content: string;
+  severity: NotificationSeverity;
+  channel: string;
+  status: string;
+  isRead: boolean;
+  readAt?: string | null;
+  relatedEntityType?: string | null;
+  relatedEntityId?: string | null;
+  metadata: Record<string, unknown>;
+  createdAt: string;
+}

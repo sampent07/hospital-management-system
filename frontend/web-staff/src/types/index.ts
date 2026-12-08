@@ -1,6 +1,18 @@
 export type Role = 'ADMIN' | 'COORDINATOR' | 'DOCTOR' | 'PATIENT';
 
+export interface FollowUpDraft {
+  appointment_time: string;
+  appointment_type: 'FOLLOW_UP' | 'FIRST_VISIT' | 'PERIODIC';
+  package_id: string | null;
+  notes: string;
+}
+
 export interface Account {
+  actingDoctorId?: string;
+  actingDoctorName?: string;
+  authorizationId?: string;
+  effectiveServicePointId?: string;
+  delegationExpiresAt?: string;
   id: string;
   username: string;
   fullName: string;
@@ -87,6 +99,7 @@ export interface Route {
   id: string;
   visitId?: string;
   version: number;
+  creationReason?: string;
   status: string;
   suggestionSource: string;
   estimatedTotalDurationSeconds: number;
@@ -227,4 +240,31 @@ export interface Authorization {
   endedAt?: string;
   acceptedAt?: string;
   status: 'PENDING' | 'ACTIVE' | 'EXPIRED' | 'REVOKED';
+}
+
+export type NotificationSeverity = 'INFO' | 'SUCCESS' | 'WARNING' | 'URGENT';
+
+export interface NotificationItem {
+  id: string;
+  recipientAccountId: string;
+  notificationType: string;
+  title: string;
+  content: string;
+  severity: NotificationSeverity;
+  channel: string;
+  status: string;
+  isRead: boolean;
+  readAt?: string | null;
+  relatedEntityType?: string | null;
+  relatedEntityId?: string | null;
+  metadata: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface NotificationListResponse {
+  items: NotificationItem[];
+  total: number;
+  unreadCount: number;
+  limit: number;
+  offset: number;
 }

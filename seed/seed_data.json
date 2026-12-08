@@ -2,99 +2,97 @@
   "service_points": [
     {
       "id": "sp-01-reception",
-      "code": "SP-REC",
+      "code": "PK-TIEP-NHAN",
       "name": "Quầy Lễ Tân & Tiếp Nhận",
       "room_number": "Sảnh Tầng 1",
       "resource_count": 3,
       "avg_service_duration_seconds": 180,
-      "queue_capacity": 100
+      "queue_capacity": 50
     },
     {
       "id": "sp-02-internal",
-      "code": "SP-INT",
+      "code": "PK-NOI-TONG-QUAT",
       "name": "Phòng Khám Nội Tổng Quát",
       "room_number": "Phòng 101",
       "resource_count": 2,
       "avg_service_duration_seconds": 600,
-      "queue_capacity": 30
+      "queue_capacity": 20
     },
     {
       "id": "sp-03-eye",
-      "code": "SP-EYE",
+      "code": "PK-MAT",
       "name": "Phòng Khám Mắt",
       "room_number": "Phòng 102",
       "resource_count": 1,
       "avg_service_duration_seconds": 480,
-      "queue_capacity": 20
+      "queue_capacity": 15
     },
     {
       "id": "sp-04-ent",
-      "code": "SP-ENT",
+      "code": "PK-TAI-MUI-HONG",
       "name": "Phòng Khám Tai Mũi Họng",
       "room_number": "Phòng 103",
       "resource_count": 1,
       "avg_service_duration_seconds": 480,
-      "queue_capacity": 20
+      "queue_capacity": 15
     },
     {
       "id": "sp-05-xray",
-      "code": "SP-XRAY",
+      "code": "CDHA-X-QUANG",
       "name": "Phòng Chụp X-Quang",
       "room_number": "Phòng CĐHA-01",
       "resource_count": 1,
       "avg_service_duration_seconds": 360,
-      "queue_capacity": 25,
-      "result_wait_duration_seconds": 600
+      "queue_capacity": 20
     },
     {
       "id": "sp-06-lab",
-      "code": "SP-LAB",
+      "code": "XN-MAU-NUOC-TIEU",
       "name": "Phòng Lấy Mẫu Xét Nghiệm",
       "room_number": "Phòng XN-02",
       "resource_count": 2,
       "avg_service_duration_seconds": 240,
-      "queue_capacity": 40,
-      "result_wait_duration_seconds": 1200
+      "queue_capacity": 30
     },
     {
       "id": "sp-07-ultrasound",
-      "code": "SP-US",
+      "code": "CDHA-SIEU-AM",
       "name": "Phòng Siêu Âm Tổng Quát",
       "room_number": "Phòng CĐHA-02",
       "resource_count": 1,
       "avg_service_duration_seconds": 600,
-      "queue_capacity": 25
+      "queue_capacity": 15
     }
   ],
   "exam_services": [
     {
       "id": "es-01-kham-noi",
-      "code": "DV-NOI",
-      "name": "Khám Nội Tổng Quát",
-      "category": "Lâm sàng",
+      "code": "DV-KHAM-NOI",
+      "name": "Khám Nội Tổng Quát Chuyên Sâu",
+      "category": "Khám lâm sàng",
       "has_result_waiting": false,
       "default_service_point_id": "sp-02-internal"
     },
     {
       "id": "es-02-kham-mat",
-      "code": "DV-MAT",
-      "name": "Khám Chuyên Khoa Mắt",
-      "category": "Lâm sàng",
+      "code": "DV-KHAM-MAT",
+      "name": "Khám Chuyên Khoa Mắt & Đo Thị Lực",
+      "category": "Khám lâm sàng",
       "has_result_waiting": false,
       "default_service_point_id": "sp-03-eye"
     },
     {
       "id": "es-03-kham-tmh",
-      "code": "DV-TMH",
-      "name": "Khám Tai Mũi Họng",
-      "category": "Lâm sàng",
+      "code": "DV-KHAM-TMH",
+      "name": "Nội Soi Khám Tai Mũi Họng",
+      "category": "Khám lâm sàng",
       "has_result_waiting": false,
       "default_service_point_id": "sp-04-ent"
     },
     {
       "id": "es-04-xq-nguc",
       "code": "DV-XQ-NGUC",
-      "name": "Chụp X-Quang Ngực Thẳng",
+      "name": "Chụp X-Quang Tim Phổi Thẳng (KTS)",
       "category": "Chẩn đoán hình ảnh",
       "has_result_waiting": true,
       "default_service_point_id": "sp-05-xray"
@@ -102,7 +100,7 @@
     {
       "id": "es-05-xn-mau",
       "code": "DV-XN-MAU",
-      "name": "Tổng Phân Tích Tế Bào Máu (CBC)",
+      "name": "Xét Nghiệm Tổng Phân Tích Tế Bào Máu (24 Chỉ Số)",
       "category": "Xét nghiệm",
       "has_result_waiting": true,
       "default_service_point_id": "sp-06-lab"
@@ -110,7 +108,7 @@
     {
       "id": "es-06-sieu-am",
       "code": "DV-SA-BUNG",
-      "name": "Siêu Âm Ổ Bụng Tổng Quát",
+      "name": "Siêu Âm Ổ Bụng Tổng Quát Màu Doppler",
       "category": "Chẩn đoán hình ảnh",
       "has_result_waiting": false,
       "default_service_point_id": "sp-07-ultrasound"
@@ -128,7 +126,7 @@
       "code": "GOI-CO-BAN",
       "name": "Gói Khám Sức Khỏe Cơ Bản",
       "package_type": "INDIVIDUAL",
-      "target_group": "Mọi đối tượng",
+      "target_group": "Mọi đối tượng khám định kỳ",
       "base_price": 1200000,
       "package_tier_id": "tier-01",
       "services": ["es-01-kham-noi", "es-05-xn-mau", "es-04-xq-nguc"]
@@ -138,7 +136,7 @@
       "code": "GOI-TIEU-CHUAN",
       "name": "Gói Khám Tiêu Chuẩn Toàn Diện",
       "package_type": "INDIVIDUAL",
-      "target_group": "Người trưởng thành",
+      "target_group": "Người trưởng thành, nhân viên văn phòng",
       "base_price": 2500000,
       "package_tier_id": "tier-02",
       "services": ["es-01-kham-noi", "es-02-kham-mat", "es-03-kham-tmh", "es-05-xn-mau", "es-04-xq-nguc", "es-06-sieu-am"]
@@ -148,7 +146,7 @@
       "code": "GOI-VIP",
       "name": "Gói Khám Sức Khỏe Chuyên Sâu VIP",
       "package_type": "INDIVIDUAL",
-      "target_group": "Doanh nhân & Người cao tuổi",
+      "target_group": "Doanh nhân, người cao tuổi cần tầm soát tổng thể",
       "base_price": 5000000,
       "package_tier_id": "tier-04",
       "services": ["es-01-kham-noi", "es-02-kham-mat", "es-03-kham-tmh", "es-05-xn-mau", "es-04-xq-nguc", "es-06-sieu-am"]
@@ -158,37 +156,37 @@
     {
       "id": "acc-01-admin",
       "username": "admin",
-      "password": "Admin@123",
       "full_name": "Quản Trị Viên Hệ Thống",
       "role": "ADMIN",
-      "employee_code": "NV-ADMIN-01"
+      "employee_code": "NV-ADM-01",
+      "password": "admin"
     },
     {
       "id": "acc-02-coord",
       "username": "coordinator",
-      "password": "Coord@123",
-      "full_name": "Nguyễn Thị Mai (Điều phối / Thư ký)",
+      "full_name": "Trần Thị Bích (Thư ký / Điều phối)",
       "role": "COORDINATOR",
-      "employee_code": "NV-COORD-01",
-      "assigned_service_point_id": "sp-01-reception"
+      "employee_code": "NV-SEC-01",
+      "password": "coord",
+      "assigned_service_point_id": "sp-02-internal"
     },
     {
       "id": "acc-03-doctor",
       "username": "doctor",
-      "password": "Doctor@123",
       "full_name": "BS. CK1 Nguyễn Văn An",
       "role": "DOCTOR",
       "employee_code": "NV-DOC-01",
+      "password": "doctor",
       "assigned_service_point_id": "sp-02-internal",
       "specialty": "Nội Tổng Quát",
-      "license_number": "CCHN-001234/BYT"
+      "license_number": "CCHN-00123/HCM"
     },
     {
       "id": "acc-04-patient",
       "username": "patient",
-      "password": "Patient@123",
       "full_name": "Lê Văn Hùng",
-      "role": "PATIENT"
+      "role": "PATIENT",
+      "password": "patient"
     }
   ],
   "patients": [
@@ -196,12 +194,13 @@
       "id": "pat-01-hung",
       "account_id": "acc-04-patient",
       "full_name": "Lê Văn Hùng",
-      "date_of_birth": "1991-08-20",
+      "date_of_birth": "1985-05-20",
       "gender": "MALE",
       "marital_status": "MARRIED",
-      "phone_number": "0912345678",
+      "phone_number": "0903112233",
       "email": "hung.le@example.com",
-      "address": "123 Đường Nguyễn Huệ, Quận 1, TP.HCM"
+      "address": "123 Đường Nguyễn Trãi, Phường Bến Thành, Quận 1, TP.HCM",
+      "id_card_number": "079085001234"
     },
     {
       "id": "pat-02-lan",
@@ -211,7 +210,526 @@
       "marital_status": "SINGLE",
       "phone_number": "0987654321",
       "email": "lan.pham@example.com",
-      "address": "456 Đường Lê Lợi, Quận 1, TP.HCM"
+      "address": "456 Đường Lê Lợi, Quận 1, TP.HCM",
+      "id_card_number": "079198005678"
+    },
+    {
+      "id": "pat-03-bac-tam",
+      "full_name": "Nguyễn Thị Tám (Cụ Tám)",
+      "date_of_birth": "1948-11-05",
+      "gender": "FEMALE",
+      "marital_status": "MARRIED",
+      "phone_number": "0912345678",
+      "email": "bac.tam@example.com",
+      "address": "78 Đường Cách Mạng Tháng 8, Quận 3, TP.HCM",
+      "id_card_number": "079048003344"
+    },
+    {
+      "id": "pat-04-hoa",
+      "full_name": "Đặng Thị Hoa",
+      "date_of_birth": "1984-06-18",
+      "gender": "FEMALE",
+      "marital_status": "MARRIED",
+      "phone_number": "0934567890",
+      "email": "hoa.dang@example.com",
+      "address": "250 Hai Bà Trưng, Quận 3, TP.HCM",
+      "id_card_number": "079184007890"
+    },
+    {
+      "id": "pat-05-be-minh",
+      "full_name": "Nguyễn Quang Minh (Bé Minh)",
+      "date_of_birth": "2018-09-10",
+      "gender": "MALE",
+      "marital_status": "SINGLE",
+      "phone_number": "0977889900",
+      "email": "phuhuynh.minh@example.com",
+      "address": "12 Lê Thánh Tôn, Quận 1, TP.HCM",
+      "id_card_number": "079218001122"
+    },
+    {
+      "id": "pat-06-thanh",
+      "full_name": "Lê Đức Thành",
+      "date_of_birth": "1979-02-14",
+      "gender": "MALE",
+      "marital_status": "MARRIED",
+      "phone_number": "0908889911",
+      "email": "thanh.le@example.com",
+      "address": "88 Võ Văn Tần, Phường 6, Quận 3, TP.HCM",
+      "id_card_number": "079079008899"
+    },
+    {
+      "id": "pat-07-phuong",
+      "full_name": "Trần Thu Phương",
+      "date_of_birth": "1996-10-25",
+      "gender": "FEMALE",
+      "marital_status": "SINGLE",
+      "phone_number": "0918776655",
+      "email": "phuong.tran@example.com",
+      "address": "34 Hoàng Diệu, Phường 12, Quận 4, TP.HCM",
+      "id_card_number": "079196004455"
+    },
+    {
+      "id": "pat-08-nam",
+      "full_name": "Hoàng Văn Nam (Cụ Nam)",
+      "date_of_birth": "1945-07-08",
+      "gender": "MALE",
+      "marital_status": "MARRIED",
+      "phone_number": "0909112255",
+      "email": "nam.hoang@example.com",
+      "address": "15 Điện Biên Phủ, Phường Đa Kao, Quận 1, TP.HCM",
+      "id_card_number": "079045009911"
+    },
+    {
+      "id": "pat-09-tuan",
+      "full_name": "Đỗ Minh Tuấn",
+      "date_of_birth": "1992-12-04",
+      "gender": "MALE",
+      "marital_status": "MARRIED",
+      "phone_number": "0933221100",
+      "email": "tuan.do@example.com",
+      "address": "210 Nguyễn Thị Minh Khai, Quận 3, TP.HCM",
+      "id_card_number": "079192003322"
+    },
+    {
+      "id": "pat-10-nga",
+      "full_name": "Vũ Thị Nga",
+      "date_of_birth": "1958-04-16",
+      "gender": "FEMALE",
+      "marital_status": "MARRIED",
+      "phone_number": "0944332211",
+      "email": "nga.vu@example.com",
+      "address": "40 Trương Định, Quận 3, TP.HCM",
+      "id_card_number": "079058002211"
+    }
+  ],
+  "medical_records": [
+    {
+      "id": "med-01",
+      "patient_id": "pat-01-hung",
+      "medical_history": "Viêm loét dạ dày tá tràng mạn tính 3 năm (HP dương tính đã tiệt trừ 2024)",
+      "family_history": "Bố ruột có tiền sử đái tháo đường type 2",
+      "allergies": "Dị ứng thuốc kháng sinh nhóm Penicillin (nổi mề đay, khó thở)"
+    },
+    {
+      "id": "med-02",
+      "patient_id": "pat-02-lan",
+      "medical_history": "Viêm xoang dị ứng thời tiết theo mùa, huyết áp thấp (90/60 mmHg)",
+      "family_history": "Không ghi nhận tiền sử bệnh gia đình đặc biệt",
+      "allergies": "Không có tiền sử dị ứng thuốc hay thực phẩm"
+    },
+    {
+      "id": "med-03",
+      "patient_id": "pat-03-bac-tam",
+      "medical_history": "Tăng huyết áp độ 2 (10 năm, đang uống Amlodipine 5mg), Đái tháo đường type 2 (5 năm)",
+      "family_history": "Mẹ có tiền sử đột quỵ não sớm",
+      "allergies": "CỰC KỲ QUAN TRỌNG: Dị ứng Aspirin & NSAID (gây co thắt phế quản)"
+    },
+    {
+      "id": "med-04",
+      "patient_id": "pat-04-hoa",
+      "medical_history": "Tiền sử sinh mổ năm 2015, sức khỏe ổn định",
+      "family_history": "Gia đình khỏe mạnh",
+      "allergies": "Dị ứng hải sản (tôm, cua)"
+    },
+    {
+      "id": "med-05",
+      "patient_id": "pat-08-nam",
+      "medical_history": "Thoái hóa cột sống thắt lưng, bệnh mạch vành đã đặt stent năm 2021",
+      "family_history": "Tiền sử tim mạch gia đình",
+      "allergies": "Dị ứng phấn hoa và Paracetamol liều cao"
+    }
+  ],
+  "visits": [
+    {
+      "id": "visit-01-hung",
+      "visit_code": "VK-20261118-001",
+      "patient_id": "pat-01-hung",
+      "package_id": "pkg-02-std",
+      "visit_type": "PACKAGE",
+      "reception_channel": "COUNTER",
+      "is_priority": false,
+      "queue_number": 1,
+      "status": "IN_PROGRESS"
+    },
+    {
+      "id": "visit-02-bac-tam",
+      "visit_code": "VK-20261118-002",
+      "patient_id": "pat-03-bac-tam",
+      "package_id": "pkg-03-vip",
+      "visit_type": "PACKAGE",
+      "reception_channel": "COUNTER",
+      "is_priority": true,
+      "queue_number": 2,
+      "status": "IN_PROGRESS"
+    },
+    {
+      "id": "visit-03-lan",
+      "visit_code": "VK-20261118-003",
+      "patient_id": "pat-02-lan",
+      "package_id": "pkg-01-basic",
+      "visit_type": "PACKAGE",
+      "reception_channel": "KIOSK",
+      "is_priority": false,
+      "queue_number": 3,
+      "status": "IN_PROGRESS"
+    },
+    {
+      "id": "visit-04-hoa",
+      "visit_code": "VK-20261118-004",
+      "patient_id": "pat-04-hoa",
+      "package_id": "pkg-02-std",
+      "visit_type": "PACKAGE",
+      "reception_channel": "COUNTER",
+      "is_priority": false,
+      "queue_number": 4,
+      "status": "IN_PROGRESS"
+    },
+    {
+      "id": "visit-05-be-minh",
+      "visit_code": "VK-20261118-005",
+      "patient_id": "pat-05-be-minh",
+      "package_id": null,
+      "visit_type": "SYMPTOM_ORDER",
+      "reception_channel": "COUNTER",
+      "is_priority": true,
+      "queue_number": 5,
+      "status": "IN_PROGRESS"
+    },
+    {
+      "id": "visit-06-thanh",
+      "visit_code": "VK-20261118-006",
+      "patient_id": "pat-06-thanh",
+      "package_id": "pkg-02-std",
+      "visit_type": "PACKAGE",
+      "reception_channel": "COUNTER",
+      "is_priority": false,
+      "queue_number": 6,
+      "status": "IN_PROGRESS"
+    },
+    {
+      "id": "visit-07-phuong",
+      "visit_code": "VK-20261118-007",
+      "patient_id": "pat-07-phuong",
+      "package_id": "pkg-03-vip",
+      "visit_type": "PACKAGE",
+      "reception_channel": "COUNTER",
+      "is_priority": false,
+      "queue_number": 7,
+      "status": "IN_PROGRESS"
+    },
+    {
+      "id": "visit-08-nam",
+      "visit_code": "VK-20261118-008",
+      "patient_id": "pat-08-nam",
+      "package_id": "pkg-03-vip",
+      "visit_type": "PACKAGE",
+      "reception_channel": "COUNTER",
+      "is_priority": true,
+      "queue_number": 8,
+      "status": "IN_PROGRESS"
+    },
+    {
+      "id": "visit-09-tuan",
+      "visit_code": "VK-20261118-009",
+      "patient_id": "pat-09-tuan",
+      "package_id": "pkg-01-basic",
+      "visit_type": "PACKAGE",
+      "reception_channel": "KIOSK",
+      "is_priority": false,
+      "queue_number": 9,
+      "status": "IN_PROGRESS"
+    },
+    {
+      "id": "visit-10-nga",
+      "visit_code": "VK-20261118-010",
+      "patient_id": "pat-10-nga",
+      "package_id": "pkg-02-std",
+      "visit_type": "PACKAGE",
+      "reception_channel": "COUNTER",
+      "is_priority": true,
+      "queue_number": 10,
+      "status": "IN_PROGRESS"
+    }
+  ],
+  "visit_progress": [
+    {
+      "id": "prog-01-hung-internal",
+      "visit_id": "visit-01-hung",
+      "exam_service_id": "es-01-kham-noi",
+      "service_point_id": "sp-02-internal",
+      "service_source": "PACKAGE",
+      "status": "IN_PROGRESS",
+      "version": 2
+    },
+    {
+      "id": "prog-02-bac-tam-internal",
+      "visit_id": "visit-02-bac-tam",
+      "exam_service_id": "es-01-kham-noi",
+      "service_point_id": "sp-02-internal",
+      "service_source": "PACKAGE",
+      "status": "WAITING",
+      "version": 1
+    },
+    {
+      "id": "prog-03-lan-internal",
+      "visit_id": "visit-03-lan",
+      "exam_service_id": "es-01-kham-noi",
+      "service_point_id": "sp-02-internal",
+      "service_source": "PACKAGE",
+      "status": "WAITING",
+      "version": 1
+    },
+    {
+      "id": "prog-04-hung-done",
+      "visit_id": "visit-01-hung",
+      "exam_service_id": "es-01-kham-noi",
+      "service_point_id": "sp-02-internal",
+      "service_source": "PACKAGE",
+      "status": "COMPLETED",
+      "version": 3
+    },
+    {
+      "id": "prog-05-hoa-eye",
+      "visit_id": "visit-04-hoa",
+      "exam_service_id": "es-02-kham-mat",
+      "service_point_id": "sp-03-eye",
+      "service_source": "PACKAGE",
+      "status": "IN_PROGRESS",
+      "version": 2
+    },
+    {
+      "id": "prog-06-phuong-eye",
+      "visit_id": "visit-07-phuong",
+      "exam_service_id": "es-02-kham-mat",
+      "service_point_id": "sp-03-eye",
+      "service_source": "PACKAGE",
+      "status": "WAITING",
+      "version": 1
+    },
+    {
+      "id": "prog-07-thanh-ent",
+      "visit_id": "visit-06-thanh",
+      "exam_service_id": "es-03-kham-tmh",
+      "service_point_id": "sp-04-ent",
+      "service_source": "PACKAGE",
+      "status": "IN_PROGRESS",
+      "version": 2
+    },
+    {
+      "id": "prog-08-hoa-ent",
+      "visit_id": "visit-04-hoa",
+      "exam_service_id": "es-03-kham-tmh",
+      "service_point_id": "sp-04-ent",
+      "service_source": "PACKAGE",
+      "status": "WAITING",
+      "version": 1
+    },
+    {
+      "id": "prog-09-nam-xray",
+      "visit_id": "visit-08-nam",
+      "exam_service_id": "es-04-xq-nguc",
+      "service_point_id": "sp-05-xray",
+      "service_source": "PACKAGE",
+      "status": "IN_PROGRESS",
+      "version": 2
+    },
+    {
+      "id": "prog-10-thanh-xray",
+      "visit_id": "visit-06-thanh",
+      "exam_service_id": "es-04-xq-nguc",
+      "service_point_id": "sp-05-xray",
+      "service_source": "PACKAGE",
+      "status": "WAITING",
+      "version": 1
+    },
+    {
+      "id": "prog-11-hung-xray-done",
+      "visit_id": "visit-01-hung",
+      "exam_service_id": "es-04-xq-nguc",
+      "service_point_id": "sp-05-xray",
+      "service_source": "PACKAGE",
+      "status": "COMPLETED",
+      "version": 3
+    },
+    {
+      "id": "prog-12-tuan-lab",
+      "visit_id": "visit-09-tuan",
+      "exam_service_id": "es-05-xn-mau",
+      "service_point_id": "sp-06-lab",
+      "service_source": "PACKAGE",
+      "status": "IN_PROGRESS",
+      "version": 2
+    },
+    {
+      "id": "prog-13-minh-lab",
+      "visit_id": "visit-05-be-minh",
+      "exam_service_id": "es-05-xn-mau",
+      "service_point_id": "sp-06-lab",
+      "service_source": "PACKAGE",
+      "status": "WAITING",
+      "version": 1
+    },
+    {
+      "id": "prog-14-lan-lab",
+      "visit_id": "visit-03-lan",
+      "exam_service_id": "es-05-xn-mau",
+      "service_point_id": "sp-06-lab",
+      "service_source": "PACKAGE",
+      "status": "WAITING",
+      "version": 1
+    },
+    {
+      "id": "prog-15-hung-lab-done",
+      "visit_id": "visit-01-hung",
+      "exam_service_id": "es-05-xn-mau",
+      "service_point_id": "sp-06-lab",
+      "service_source": "PACKAGE",
+      "status": "COMPLETED",
+      "version": 3
+    },
+    {
+      "id": "prog-16-phuong-us",
+      "visit_id": "visit-07-phuong",
+      "exam_service_id": "es-06-sieu-am",
+      "service_point_id": "sp-07-ultrasound",
+      "service_source": "PACKAGE",
+      "status": "IN_PROGRESS",
+      "version": 2
+    },
+    {
+      "id": "prog-17-nam-us",
+      "visit_id": "visit-08-nam",
+      "exam_service_id": "es-06-sieu-am",
+      "service_point_id": "sp-07-ultrasound",
+      "service_source": "PACKAGE",
+      "status": "WAITING",
+      "version": 1
+    },
+    {
+      "id": "prog-18-nga-reception",
+      "visit_id": "visit-10-nga",
+      "exam_service_id": "es-01-kham-noi",
+      "service_point_id": "sp-01-reception",
+      "service_source": "PACKAGE",
+      "status": "IN_PROGRESS",
+      "version": 1
+    }
+  ],
+  "exam_results": [
+    {
+      "id": "res-01-xray",
+      "visit_progress_id": "prog-11-hung-xray-done",
+      "result_content": "Hình ảnh tim phổi bình thường: Rốn phổi 2 bên không ứ huyết, bóng tim trong giới hạn bình thường, không thấy hình ảnh thâm nhiễm phế nang hay tràn dịch màng phổi.",
+      "attachment_url": "https://example.com/medical-xray-001.jpg",
+      "recorded_by_id": "acc-03-doctor"
+    },
+    {
+      "id": "res-02-lab",
+      "visit_progress_id": "prog-15-hung-lab-done",
+      "result_content": "Công thức máu toàn phần: WBC: 6.8 G/L (Bình thường), RBC: 4.85 T/L, HGB: 146 g/L, PLT: 230 G/L. Đường huyết đói (Glucose): 5.2 mmol/L. Chức năng thận Urea/Creatinine bình thường.",
+      "attachment_url": null,
+      "recorded_by_id": "acc-02-coord"
+    }
+  ],
+  "routes": [
+    {
+      "id": "route-01-hung",
+      "visit_id": "visit-01-hung",
+      "version": 1,
+      "creation_reason": "INITIAL",
+      "status": "ACTIVE",
+      "suggestion_source": "AI_RL",
+      "confidence": 0.94,
+      "latency_ms": 180,
+      "estimated_total_duration_seconds": 2400,
+      "steps": [
+        {
+          "id": "step-01",
+          "visit_progress_id": "prog-15-hung-lab-done",
+          "step_order": 1,
+          "estimated_wait_seconds": 120,
+          "estimated_service_seconds": 240
+        },
+        {
+          "id": "step-02",
+          "visit_progress_id": "prog-11-hung-xray-done",
+          "step_order": 2,
+          "estimated_wait_seconds": 180,
+          "estimated_service_seconds": 360
+        },
+        {
+          "id": "step-03",
+          "visit_progress_id": "prog-01-hung-internal",
+          "step_order": 3,
+          "estimated_wait_seconds": 300,
+          "estimated_service_seconds": 600
+        }
+      ]
+    }
+  ],
+  "appointments": [
+    {
+      "id": "appt-01-hung",
+      "patient_id": "pat-01-hung",
+      "package_id": "pkg-02-std",
+      "appointment_time_offset_days": 7,
+      "appointment_type": "FOLLOW_UP",
+      "notes": "Hẹn tái khám dạ dày và kiểm tra lại đáp ứng thuốc sau 7 ngày",
+      "status": "CONFIRMED"
+    },
+    {
+      "id": "appt-02-bac-tam",
+      "patient_id": "pat-03-bac-tam",
+      "package_id": "pkg-03-vip",
+      "appointment_time_offset_days": 1,
+      "appointment_type": "PERIODIC",
+      "notes": "Bệnh nhân cao tuổi hẹn khám chuyên sâu tim mạch & huyết áp",
+      "status": "SCHEDULED"
+    },
+    {
+      "id": "appt-03-lan",
+      "patient_id": "pat-02-lan",
+      "package_id": "pkg-01-basic",
+      "appointment_time_offset_days": -1,
+      "appointment_type": "FIRST_VISIT",
+      "notes": "Khám sức khỏe tổng quát cá nhân đi làm",
+      "status": "CHECKED_IN"
+    },
+    {
+      "id": "appt-04-hoa",
+      "patient_id": "pat-04-hoa",
+      "package_id": null,
+      "appointment_time_offset_days": 3,
+      "appointment_type": "FIRST_VISIT",
+      "notes": "Khám mắt theo triệu chứng mờ mắt",
+      "status": "CANCELLED"
+    },
+    {
+      "id": "appt-05-nga",
+      "patient_id": "pat-10-nga",
+      "package_id": "pkg-02-std",
+      "appointment_time_offset_days": 2,
+      "appointment_type": "PERIODIC",
+      "notes": "Khám tầm soát tim mạch & tiểu đường",
+      "status": "SCHEDULED"
+    }
+  ],
+  "authorizations": [
+    {
+      "id": "auth-01-active",
+      "doctor_id": "acc-03-doctor",
+      "coordinator_id": "acc-02-coord",
+      "scope": "Tiếp nhận bệnh nhân, hỗ trợ cập nhật kết quả cận lâm sàng và tối ưu lộ trình khám hộ bệnh nhân",
+      "status": "ACTIVE",
+      "days_valid": 30
+    },
+    {
+      "id": "auth-02-pending",
+      "doctor_id": "acc-03-doctor",
+      "coordinator_id": "acc-02-coord",
+      "scope": "Hỗ trợ ghi nhận thông tin hồ sơ bệnh án & Đặt lịch tái khám chuyên khoa",
+      "status": "PENDING",
+      "days_valid": 14
     }
   ]
 }

@@ -36,6 +36,11 @@ class ProfileUpdateRequest(BaseModel):
 
 
 class AccountResponse(BaseModel):
+    acting_doctor_id: Optional[str] = None
+    acting_doctor_name: Optional[str] = None
+    authorization_id: Optional[str] = None
+    effective_service_point_id: Optional[str] = None
+    delegation_expires_at: Optional[datetime] = None
     id: str
     username: str
     full_name: str

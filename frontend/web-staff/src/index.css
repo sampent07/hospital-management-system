@@ -6,3 +6,29 @@ body {
   margin: 0;
   min-height: 100vh;
 }
+
+@page { size: A4; margin: 12mm; }
+@media print {
+  body:has(.visit-print-overlay) * { visibility: hidden; }
+  .visit-print-overlay, .visit-print-overlay * { visibility: visible !important; }
+  .visit-print-overlay {
+    position: absolute !important;
+    inset: 0 !important;
+    display: block !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: white !important;
+    backdrop-filter: none !important;
+  }
+  .visit-print-overlay [role="dialog"] {
+    display: block !important;
+    max-height: none !important;
+    max-width: none !important;
+    overflow: visible !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+  #printable-visit-sheet { overflow: visible !important; padding: 0 !important; }
+  #printable-visit-sheet tr { break-inside: avoid; }
+  #printable-visit-sheet thead { display: table-header-group; }
+}

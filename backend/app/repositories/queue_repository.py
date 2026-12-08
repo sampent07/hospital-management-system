@@ -31,13 +31,14 @@ class QueueRepository:
 
     def get_queue_patients_for_service_point(self, service_point_id: str) -> Dict[str, List[Dict[str, Any]]]:
         """Lấy danh sách chi tiết bệnh nhân: Đang thực hiện, Đang chờ (theo ưu tiên + giờ vào hàng), Vừa hoàn thành."""
+        ordering = (Visit.is_priority.desc(), Visit.queue_number.asc(), VisitProgress.queued_at.asc(), VisitProgress.id.asc())
         records = (
             self.db.query(VisitProgress, Visit, Patient)
             .join(Visit, VisitProgress.visit_id == Visit.id)
             .join(Patient, Visit.patient_id == Patient.id)
             .filter(VisitProgress.service_point_id == service_point_id)
             .filter(VisitProgress.status.in_(["WAITING", "IN_PROGRESS", "COMPLETED"]))
-            .order_by(Visit.is_priority.desc(), VisitProgress.queued_at.asc(), VisitProgress.completed_at.desc())
+            .order_by(*ordering)
             .all()
         )
 

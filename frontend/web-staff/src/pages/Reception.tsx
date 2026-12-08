@@ -1,15 +1,41 @@
+import { apiFetch as fetch } from '../session';
 import React, { useState } from 'react';
 import { UserCheck, Sparkles, CheckCircle2, Search, Plus, User, FileText, HeartPulse } from 'lucide-react';
-import { Package, Patient } from '../types';
+import { Package, Patient, Account } from '../types';
 import { PatientDetailModal } from '../components/PatientDetailModal';
 import { RouteSupportModal } from '../components/RouteSupportModal';
 
 interface ReceptionProps {
   packages: Package[];
   onCreateVisit: (patientId: string, packageId?: string, isPriority?: boolean) => Promise<void>;
+  currentAccount?: Account;
 }
 
-export const Reception: React.FC<ReceptionProps> = ({ packages, onCreateVisit }) => {
+function normalizePatient(p: any): Patient {
+  return {
+    id: p.id,
+    fullName: p.fullName || p.full_name || 'Bệnh nhân',
+    dateOfBirth: p.dateOfBirth || p.date_of_birth || '',
+    gender: p.gender || 'MALE',
+    maritalStatus: p.maritalStatus || p.marital_status || 'SINGLE',
+    phoneNumber: p.phoneNumber || p.phone_number || '',
+    email: p.email,
+    address: p.address,
+    idCardNumber: p.idCardNumber || p.id_card_number,
+    createdAt: p.createdAt || p.created_at || '',
+    medicalRecords: (p.medicalRecords || p.medical_records || []).map((m: any) => ({
+      id: m.id,
+      patientId: m.patientId || m.patient_id,
+      medicalHistory: m.medicalHistory || m.medical_history,
+      familyHistory: m.familyHistory || m.family_history,
+      allergies: m.allergies,
+      createdAt: m.createdAt || m.created_at || '',
+    })),
+  };
+}
+
+export const Reception: React.FC<ReceptionProps> = ({ packages, onCreateVisit, currentAccount }) => {
+  const authHeaderStr = `Bearer mock-token:${currentAccount?.role || 'COORDINATOR'}:${currentAccount?.id || 'acc-02-coord'}`;
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [patientId, setPatientId] = useState<string>('pat-01-hung');
   const [patientName, setPatientName] = useState<string>('Lê Văn Hùng');
@@ -44,10 +70,11 @@ export const Reception: React.FC<ReceptionProps> = ({ packages, onCreateVisit })
     setIsSearching(true);
     try {
       const res = await fetch(`/api/v1/patients?q=${encodeURIComponent(searchQuery)}`, {
-        headers: { Authorization: 'Bearer mock-token' }
+        headers: { Authorization: authHeaderStr }
       });
       if (res.ok) {
-        const data: Patient[] = await res.json();
+        const rawData: any[] = await res.json();
+        const data = rawData.map(normalizePatient);
         setSearchResults(data);
         if (data.length > 0) {
           setPatientId(data[0].id);
@@ -76,7 +103,7 @@ export const Reception: React.FC<ReceptionProps> = ({ packages, onCreateVisit })
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: 'Bearer mock-token'
+          Authorization: authHeaderStr
         },
         body: JSON.stringify({
           full_name: newFullName,
@@ -90,7 +117,8 @@ export const Reception: React.FC<ReceptionProps> = ({ packages, onCreateVisit })
       });
 
       if (!res.ok) throw new Error('Không thể tạo hồ sơ bệnh nhân mới.');
-      const createdPatient: Patient = await res.json();
+      const rawCreated: any = await res.json();
+      const createdPatient = normalizePatient(rawCreated);
       setPatientId(createdPatient.id);
       setPatientName(createdPatient.fullName);
       setShowNewPatientForm(false);

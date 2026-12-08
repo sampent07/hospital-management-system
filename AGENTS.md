@@ -147,12 +147,18 @@ Trả lời gồm: giả định, kế hoạch ngắn, code, test, cách chạy.
 
 Khi AI vi phạm quy tắc, nhắc: «Vi phạm AGENTS.md mục X, sửa lại». Người commit chịu trách nhiệm: đọc, chạy test và hiểu code trước khi merge.
 
-## 9. Điểm đang chờ chốt
+## 9. Điểm đã chốt toàn diện (Finalized Architecture & Domain Decisions)
 
-1. Backend: FastAPI hay Node.js (hiện viết theo FastAPI).
-2. Công nghệ ứng dụng di động của bệnh nhân và cách dùng chung mã với web.
-3. Nhà cung cấp tin nhắn thông báo (hoặc giả lập khi demo).
-4. Bác sĩ có bị giới hạn theo điểm phụ trách hay không.
-5. Cách xử lý dịch vụ nằm ngoài tập hoạt động của mô hình AI.
-6. Ngưỡng cải thiện tối thiểu và giới hạn tần suất tính lại lộ trình.
-7. Tên thực thể cuối cùng sau khi chốt ERD (cập nhật bảng thuật ngữ).
+1. **Backend:** Chốt FastAPI (Python 3.12, Pydantic v2, SQLAlchemy, uvicorn), kiến trúc phân lớp chuẩn REST API và WebSocket real-time.
+2. **Giao diện & Ứng dụng bệnh nhân:**
+   - Web Staff (`frontend/web-staff`): React 18, TypeScript, Tailwind CSS, Lucide icons (dành cho Bác sĩ, Thư ký, Lễ tân và Quản trị viên).
+   - Patient App (`frontend/patient-app`): React 18, TypeScript, Tailwind CSS PWA / Mobile-responsive Web (dành cho Bệnh nhân Kiosk và di động).
+   - Dùng chung OpenAPI/Swagger schemas và real-time WebSocket luồng hàng đợi từ Backend.
+3. **Nhà cung cấp tin nhắn thông báo:** Chốt cơ chế WebSocket thời gian thực kết hợp In-App Notification trung tâm, có Mock Gateway mô phỏng SMS/Zalo khi chạy demo/test.
+4. **Bác sĩ và Thư ký theo điểm phụ trách:** Điểm phụ trách (`assigned_service_point_id`) là bộ lọc mặc định khi mở ca trực; nhân viên có quyền chuyển đổi phòng linh hoạt trên thanh điều hướng hoặc thực hiện nghiệp vụ toàn viện khi được phân công / ủy quyền.
+5. **Cách xử lý dịch vụ nằm ngoài tập hoạt động của mô hình AI:** Chốt giải pháp Heuristic Rule-based Fallback: khám lâm sàng ban đầu ưu tiên trước -> dịch vụ cận lâm sàng phân bổ theo điểm dịch vụ có hàng đợi ngắn nhất -> kết luận khám làm cuối cùng khi đủ kết quả. Nguồn lộ trình gắn nhãn `FALLBACK_HEURISTIC`, không làm gián đoạn luồng khám.
+6. **Ngưỡng cải thiện tối thiểu và giới hạn tần suất tính lại:**
+   - `ROUTE_MIN_IMPROVEMENT_MINUTES = 3` phút (tiết kiệm >= 3 phút mới đề xuất đổi).
+   - `ROUTE_RECALC_COOLDOWN_SECONDS = 30` giây (ngăn gửi yêu cầu dồn dập).
+   - `STATUS_UNDO_WINDOW_SECONDS = 60` giây (cửa sổ hoàn tác trạng thái).
+7. **Tên thực thể đồng bộ 100% với ERD:** `Account`, `StaffMember`, `Doctor`, `ServicePoint`, `ExamService`, `Package`, `PackageTier`, `Patient`, `MedicalRecord`, `Visit`, `VisitProgress`, `Route`, `RouteStep`, `ExamResult`, `ServiceOrder`, `Prescription`, `PrescriptionItem`, `Diagnosis`, `TreatmentPlan`, `Appointment`, `Authorization`, `SystemLog`.

@@ -1,3 +1,4 @@
+import { apiFetch as fetch } from '../session';
 import React, { useState, useEffect } from 'react';
 import { X, User, AlertCircle, FileText, PlusCircle, CheckCircle2 } from 'lucide-react';
 import { Patient, MedicalRecord } from '../types';
@@ -7,6 +8,33 @@ interface PatientDetailModalProps {
   onClose: () => void;
   patientId: string;
   onUpdated?: () => void;
+}
+
+function normalizeMedicalRecord(m: any): MedicalRecord {
+  return {
+    id: m.id,
+    patientId: m.patientId || m.patient_id,
+    medicalHistory: m.medicalHistory || m.medical_history,
+    familyHistory: m.familyHistory || m.family_history,
+    allergies: m.allergies,
+    createdAt: m.createdAt || m.created_at || '',
+  };
+}
+
+function normalizePatient(data: any): Patient {
+  return {
+    id: data.id,
+    fullName: data.fullName || data.full_name || 'Bệnh nhân',
+    dateOfBirth: data.dateOfBirth || data.date_of_birth || '',
+    gender: data.gender || 'MALE',
+    maritalStatus: data.maritalStatus || data.marital_status || 'SINGLE',
+    phoneNumber: data.phoneNumber || data.phone_number || '',
+    email: data.email || '',
+    address: data.address || '',
+    idCardNumber: data.idCardNumber || data.id_card_number || '',
+    createdAt: data.createdAt || data.created_at || '',
+    medicalRecords: (data.medicalRecords || data.medical_records || []).map(normalizeMedicalRecord),
+  };
 }
 
 export const PatientDetailModal: React.FC<PatientDetailModalProps> = ({
@@ -44,12 +72,13 @@ export const PatientDetailModal: React.FC<PatientDetailModalProps> = ({
           if (!r.ok) throw new Error('Không thể tải thông tin bệnh nhân.');
           return r.json();
         })
-        .then((data: Patient) => {
-          setPatient(data);
-          setPhoneNumber(data.phoneNumber || '');
-          setEmail(data.email || '');
-          setAddress(data.address || '');
-          setMaritalStatus(data.maritalStatus || 'SINGLE');
+        .then((data: any) => {
+          const norm = normalizePatient(data);
+          setPatient(norm);
+          setPhoneNumber(norm.phoneNumber || '');
+          setEmail(norm.email || '');
+          setAddress(norm.address || '');
+          setMaritalStatus(norm.maritalStatus || 'SINGLE');
         })
         .catch((err) => setErrorMsg(err.message))
         .finally(() => setIsLoading(false));
@@ -80,7 +109,7 @@ export const PatientDetailModal: React.FC<PatientDetailModalProps> = ({
 
       if (!res.ok) throw new Error('Cập nhật thông tin thất bại.');
       const updated = await res.json();
-      setPatient(updated);
+      setPatient(normalizePatient(updated));
       setSuccessMsg('Đã cập nhật thông tin bệnh nhân thành công!');
       if (onUpdated) onUpdated();
       setTimeout(() => setSuccessMsg(null), 3000);
@@ -111,7 +140,8 @@ export const PatientDetailModal: React.FC<PatientDetailModalProps> = ({
       });
 
       if (!res.ok) throw new Error('Không thể thêm tiền sử bệnh.');
-      const newRec: MedicalRecord = await res.json();
+      const newRecRaw = await res.json();
+      const newRec = normalizeMedicalRecord(newRecRaw);
       if (patient) {
         setPatient({
           ...patient,

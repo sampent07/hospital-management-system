@@ -185,7 +185,7 @@ export const MyServicePoint: React.FC<MyServicePointProps> = ({
                 Hàng đợi đang trống. Sẵn sàng nhận bệnh nhân mới.
               </div>
             ) : (
-              queueSummary.waitingPatients.map((p, idx) => (
+              queueSummary.waitingPatients.map((p) => (
                 <div
                   key={p.progressId}
                   className={`p-3.5 rounded-xl border transition-all space-y-2.5 ${
@@ -197,7 +197,6 @@ export const MyServicePoint: React.FC<MyServicePointProps> = ({
                   <div className="flex items-start justify-between">
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-black text-slate-400 font-mono">#{idx + 1}</span>
                         <span className="text-sm font-bold text-slate-800">{p.patientName}</span>
                         {p.isPriority && (
                           <span className="bg-amber-100 text-amber-800 text-[9px] font-bold px-1.5 py-0.2 rounded flex items-center gap-0.5">
@@ -260,6 +259,7 @@ export const MyServicePoint: React.FC<MyServicePointProps> = ({
                 <div key={p.progressId} className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between text-xs">
                   <div>
                     <div className="font-bold text-slate-800">{p.patientName}</div>
+                    <div className="font-mono">STT: #{p.queueNumber}</div>
                     <div className="text-[11px] text-slate-500 font-mono">Mã: {p.visitCode}</div>
                   </div>
                   <button

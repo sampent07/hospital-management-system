@@ -2,19 +2,25 @@ from typing import List
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from app.core.database import get_db
-from app.core.permissions import require_permission, get_current_user_payload
+from app.core.permissions import require_permission
 from app.services.authorization_service import AuthorizationService
 from app.schemas.authorization import (
     AuthorizationCreate,
     AuthorizationResponse,
+    CoordinatorOption,
 )
 
 router = APIRouter(prefix="/authorizations", tags=["Ủy quyền Bác sĩ & Thư ký"])
 
+@router.get("/coordinators", response_model=List[CoordinatorOption])
+def coordinator_options(payload: dict = Depends(require_permission("authorization:create")), db: Session = Depends(get_db)):
+    """Lấy danh sách tên thư ký từ CSDL, không dùng tên mẫu ghi cứng."""
+    return AuthorizationService(db).coordinator_options()
+
 
 @router.get("", response_model=List[AuthorizationResponse], summary="Xem danh sách ủy quyền")
 def list_authorizations(
-    payload: dict = Depends(get_current_user_payload),
+    payload: dict = Depends(require_permission("authorization:view")),
     db: Session = Depends(get_db)
 ):
     service = AuthorizationService(db)
@@ -38,6 +44,7 @@ def create_authorization(
 
 
 @router.put("/{authorization_id}/accept", response_model=AuthorizationResponse, summary="Thư ký tiếp nhận ủy quyền")
+@router.post("/{authorization_id}/accept", response_model=AuthorizationResponse, summary="Thư ký tiếp nhận ủy quyền (POST alias)")
 def accept_authorization(
     authorization_id: str,
     payload: dict = Depends(require_permission("authorization:accept")),
@@ -51,6 +58,7 @@ def accept_authorization(
 
 
 @router.put("/{authorization_id}/revoke", response_model=AuthorizationResponse, summary="Bác sĩ thu hồi ủy quyền")
+@router.post("/{authorization_id}/revoke", response_model=AuthorizationResponse, summary="Bác sĩ thu hồi ủy quyền (POST alias)")
 def revoke_authorization(
     authorization_id: str,
     payload: dict = Depends(require_permission("authorization:create")),

@@ -33,12 +33,13 @@ def get_current_user(
     return service.get_account_profile(payload.get("sub"))
 
 
-@router.put("/me", response_model=AccountResponse, summary="Cập nhật thông tin cá nhân")
+@router.put("/me", response_model=AccountResponse, summary="Gửi yêu cầu thay đổi hồ sơ; chỉ áp dụng sau khi Admin duyệt")
 def update_current_user_profile(
     req: ProfileUpdateRequest,
     payload: dict = Depends(get_current_user_payload),
     db: Session = Depends(get_db)
 ):
+    """Ghi yêu cầu chờ Admin duyệt và trả hồ sơ hiện tại chưa thay đổi."""
     service = AuthService(db)
     return service.update_profile(
         account_id=payload.get("sub"),

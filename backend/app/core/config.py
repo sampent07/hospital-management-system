@@ -1,13 +1,17 @@
+from pathlib import Path
 from pydantic_settings import BaseSettings
 from typing import List
+
+_ROOT_DIR = Path(__file__).resolve().parents[3]
+_CANONICAL_DB_PATH = (_ROOT_DIR / "hospital.db").as_posix()
 
 
 class Settings(BaseSettings):
     PROJECT_NAME: str = "Smart OPD Orchestration Platform"
     API_V1_STR: str = "/api/v1"
     
-    # Cấu hình Database (Hỗ trợ SQLite cho local dev và PostgreSQL qua psycopg2 khi chạy Docker)
-    DATABASE_URL: str = "sqlite:///./hospital.db"
+    # Cấu hình Database (Mặc định trỏ chính xác vào file hospital.db tại thư mục gốc dự án)
+    DATABASE_URL: str = f"sqlite:///{_CANONICAL_DB_PATH}"
     
     # Bảo mật JWT
     SECRET_KEY: str = "smart-opd-super-secret-key-change-in-production-2026"

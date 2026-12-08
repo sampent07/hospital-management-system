@@ -1,32 +1,58 @@
-import React from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, Printer, FileText } from 'lucide-react';
-import { VisitSummary } from '../types';
+import { VisitSummary, FollowUpDraft } from '../types';
 import { formatFacilityDateTime } from '../utils/formatTime';
 
 interface PrintVisitModalProps {
   isOpen: boolean;
   onClose: () => void;
   summary: VisitSummary | null;
+  sheetType?: 'ORDER' | 'RESULT';
+  followUp?: FollowUpDraft;
+  followUpPackageName?: string;
+  onPrint?: () => Promise<void>;
+  onAfterPrint?: () => void;
 }
 
-export const PrintVisitModal: React.FC<PrintVisitModalProps> = ({ isOpen, onClose, summary }) => {
+export const PrintVisitModal: React.FC<PrintVisitModalProps> = ({ isOpen, onClose, summary, sheetType, followUp, followUpPackageName, onPrint, onAfterPrint }) => {
+  const [printing, setPrinting] = useState(false);
+  const [printError, setPrintError] = useState('');
+  const afterPrint = useRef<(() => void) | null>(null);
+  useEffect(() => () => {
+    if (afterPrint.current) window.removeEventListener('afterprint', afterPrint.current);
+  }, []);
   if (!isOpen || !summary) return null;
 
-  const handlePrint = () => {
-    window.print();
+  const isFinal = sheetType ? sheetType === 'RESULT' : Boolean(summary.conclusion && summary.completedAt);
+
+  const handlePrint = async () => {
+    if (printing) return;
+    setPrinting(true); setPrintError('');
+    try {
+      if (onPrint) await onPrint();
+      const complete = () => { setPrinting(false); onAfterPrint?.(); };
+      afterPrint.current = complete;
+      window.addEventListener('afterprint', complete, { once: true });
+      window.print();
+      setPrinting(false);
+    } catch (error) {
+      setPrintError(error instanceof Error ? error.message : 'Không thể lưu phiếu.');
+      setPrinting(false);
+    }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl border border-slate-200 overflow-hidden my-8">
+    <div className="visit-print-overlay fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto">
+      <div role="dialog" aria-modal="true" className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[calc(100dvh-2rem)] flex flex-col border border-slate-200 overflow-hidden print:max-h-none print:overflow-visible">
         {/* Action bar (ẩn khi in) */}
-        <div className="p-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between print:hidden">
+        <div className="p-4 shrink-0 border-b border-slate-200 bg-slate-50 flex items-center justify-between print:hidden">
           <div className="flex items-center gap-2 text-slate-800 font-bold text-sm">
             <FileText className="w-4 h-4 text-primary-600" />
-            <span>Xem Trước Phiếu Kết Quả Khám & Đơn Thuốc (In Ấn)</span>
+            <span>{isFinal ? 'Xem trước phiếu kết quả khám' : 'Xem trước phiếu chỉ định khám'}</span>
           </div>
           <div className="flex items-center gap-2">
             <button
+              disabled={printing}
               onClick={handlePrint}
               className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white font-bold rounded-xl text-xs transition-all shadow-md flex items-center gap-2"
             >
@@ -34,16 +60,19 @@ export const PrintVisitModal: React.FC<PrintVisitModalProps> = ({ isOpen, onClos
               <span>In Phiếu Khám</span>
             </button>
             <button
+              disabled={printing}
               onClick={onClose}
               className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-all"
             >
               <X className="w-5 h-5" />
+              <span>Quay lại</span>
             </button>
           </div>
         </div>
+        {printError && <p role="alert" className="p-3 text-red-800 print:hidden">{printError}</p>}
 
         {/* Nội dung phiếu khám - In chuẩn khổ A4 */}
-        <div className="p-8 sm:p-12 text-slate-900 space-y-6 bg-white font-serif" id="printable-visit-sheet">
+        <div className="min-h-0 overflow-auto p-4 sm:p-12 text-slate-900 space-y-6 bg-white font-serif print:overflow-visible" id="printable-visit-sheet">
           {/* Header Bệnh Viện */}
           <div className="flex items-start justify-between border-b-2 border-slate-900 pb-4">
             <div>
@@ -63,7 +92,7 @@ export const PrintVisitModal: React.FC<PrintVisitModalProps> = ({ isOpen, onClos
 
           <div className="text-center py-2">
             <h2 className="text-2xl font-bold uppercase tracking-wide font-sans text-slate-900">
-              PHIẾU KẾT QUẢ KHÁM BỆNH &amp; ĐƠN THUỐC
+              {isFinal ? 'PHIẾU KẾT QUẢ KHÁM BỆNH & ĐƠN THUỐC' : 'PHIẾU CHỈ ĐỊNH DỊCH VỤ'}
             </h2>
             <p className="text-xs italic text-slate-500 font-sans mt-0.5">
               (Gói khám: {summary.packageName || 'Khám theo chỉ định'})
@@ -114,7 +143,7 @@ export const PrintVisitModal: React.FC<PrintVisitModalProps> = ({ isOpen, onClos
                       <th className="p-2.5 font-bold">Tên Dịch Vụ Khám</th>
                       <th className="p-2.5 font-bold">Phân Loại</th>
                       <th className="p-2.5 font-bold">Trạng Thái</th>
-                      <th className="p-2.5 font-bold">Kết Luận Chuyên Môn</th>
+                      <th className="p-2.5 font-bold">Kết quả đã có</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -139,10 +168,11 @@ export const PrintVisitModal: React.FC<PrintVisitModalProps> = ({ isOpen, onClos
             )}
           </div>
 
+          <>
           {/* 3. Chẩn đoán bệnh */}
           <div className="space-y-2">
             <h3 className="text-xs font-bold uppercase tracking-wider font-sans text-slate-800 border-b border-slate-200 pb-1">
-              II. CHẨN ĐOÁN CỦA BÁC SĨ (ICD-10)
+              {isFinal ? 'II. CHẨN ĐOÁN CỦA BÁC SĨ (ICD-10)' : 'II. NHẬN ĐỊNH SƠ BỘ CỦA BÁC SĨ'}
             </h3>
             {summary.diagnoses.length === 0 ? (
               <p className="text-xs italic text-slate-400">Chưa có chẩn đoán xác định.</p>
@@ -227,6 +257,18 @@ export const PrintVisitModal: React.FC<PrintVisitModalProps> = ({ isOpen, onClos
             </div>
           )}
 
+          </>
+          {summary.treatmentPlans.length > 0 && <section className="text-xs space-y-2">
+            <h3 className="font-bold">KẾ HOẠCH VÀ LỜI DẶN</h3>
+            {summary.treatmentPlans.map(plan => <p key={plan.id} className="whitespace-pre-wrap">{plan.planContent}</p>)}
+          </section>}
+          {followUp && <section className="text-xs space-y-2 border rounded p-3">
+            <h3 className="font-bold">LỊCH HẸN KHÁM / TÁI KHÁM</h3>
+            <p>{formatFacilityDateTime(followUp.appointment_time)}</p>
+            <p>{followUp.appointment_type === 'FOLLOW_UP' ? 'Tái khám' : followUp.appointment_type === 'FIRST_VISIT' ? 'Khám lần đầu' : 'Khám định kỳ'}</p>
+            {followUpPackageName && <p>Gói khám: {followUpPackageName}</p>}
+            <p>{followUp.notes}</p>
+          </section>}
           {/* Chữ ký Bác sĩ */}
           <div className="pt-8 flex justify-between items-start font-sans text-xs">
             <div className="text-center w-48">
@@ -240,7 +282,7 @@ export const PrintVisitModal: React.FC<PrintVisitModalProps> = ({ isOpen, onClos
                 <div className="font-bold text-slate-900 uppercase">BÁC SĨ KHÁM BỆNH</div>
               </div>
               <div className="font-bold text-slate-900 text-sm">
-                {summary.doctorName || 'BS. CK1 Nguyễn Văn An'}
+                {summary.doctorName || 'Chưa ghi nhận bác sĩ'}
               </div>
             </div>
           </div>

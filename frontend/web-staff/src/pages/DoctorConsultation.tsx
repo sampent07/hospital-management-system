@@ -1,612 +1,217 @@
-import React, { useState } from 'react';
-import {
-  Stethoscope,
-  PlusCircle,
-  CheckCircle2,
-  FileText,
-  Pill,
-  ShieldAlert,
-  Sparkles,
-  Printer,
-  Trash2,
-  Clock
-} from 'lucide-react';
-import { ExamService, PrescriptionItem, VisitSummary } from '../types';
+import { ApiConsultationDraft, ApiConsultationSheet } from '../consultationApiTypes';
+import { flushSync } from 'react-dom';
+import { ApiVisitSummaryResponse } from '../clinicalApiTypes';
+import { apiFetch as fetch } from '../session';
+import { useEffect, useState, useRef } from 'react';
+import { ExamService, VisitSummary, Account, Package, Patient, FollowUpDraft } from '../types';
 import { PrintVisitModal } from '../components/PrintVisitModal';
 
 interface DoctorConsultationProps {
   availableServices: ExamService[];
   onOrderServices: (visitId: string, serviceIds: string[]) => Promise<void>;
+  currentAccount?: Account;
+  currentVisitId?: string;
+  currentVersion?: number;
+  followUp?: FollowUpDraft;
+  onPrintingChange: (printing: boolean) => void;
+  onPrinted: () => Promise<void>;
+  onSheetSaved: (sheet: { summary: VisitSummary; sheetType: 'ORDER' | 'RESULT'; followUp?: FollowUpDraft }) => void;
+  currentProgressId?: string;
+  consultationError?: string;
+  packages: Package[];
+  onRefresh: () => Promise<void>;
+  onEndConsultation: () => Promise<void>;
 }
 
-export const DoctorConsultation: React.FC<DoctorConsultationProps> = ({
-  availableServices,
-  onOrderServices,
-}) => {
-  const [selectedVisitId, setSelectedVisitId] = useState<string>('VK-20261111-001');
-  const [patientName, setPatientName] = useState<string>('Lê Văn Hùng (35T, Nam)');
-  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
-  
-  // Chẩn đoán
-  const [icd10Code, setIcd10Code] = useState<string>('J06.9');
-  const [diagnosisDesc, setDiagnosisDesc] = useState<string>(
-    'Nhiễm khuẩn đường hô hấp trên cấp tính / Theo dõi viêm mũi họng'
-  );
-
-  // Đơn thuốc nhiều dòng
-  const [prescriptionItems, setPrescriptionItems] = useState<PrescriptionItem[]>([
-    {
-      drugName: 'Paracetamol 500mg',
-      dosage: '500mg',
-      unit: 'viên',
-      quantity: 10,
-      usageInstructions: 'Uống 1 viên khi sốt trên 38.5 độ C, cách ít nhất 4-6 giờ'
-    },
-    {
-      drugName: 'Augmentin 1g',
-      dosage: '1000mg',
-      unit: 'viên',
-      quantity: 14,
-      usageInstructions: 'Uống 1 viên x 2 lần/ngày sau bữa ăn chính'
-    }
-  ]);
-  const [doctorAdvice, setDoctorAdvice] = useState<string>(
-    'Nghỉ ngơi, uống nhiều nước ấm, súc họng bằng nước muối sinh lý hàng ngày.'
-  );
-
-  // Kế hoạch điều trị & Tái khám
-  const [treatmentPlan, setTreatmentPlan] = useState<string>(
-    'Điều trị ngoại trú bằng thuốc kháng sinh và hạ sốt trong 7 ngày.'
-  );
-  const [durationDays, setDurationDays] = useState<number>(7);
-
-  // Kết luận
-  const [conclusionText, setConclusionText] = useState<string>(
-    'Bệnh nhân tỉnh táo, viêm họng sung huyết mức độ vừa, không suy hô hấp.'
-  );
-  const [doctorRecommendation, setDoctorRecommendation] = useState<string>(
-    'Tái khám sau 5-7 ngày hoặc ngay khi có dấu hiệu khó thở, sốt cao liên tục.'
-  );
-
-  // Trạng thái thao tác
-  const [isSuccess, setIsSuccess] = useState<boolean>(false);
-  const [successInfo, setSuccessInfo] = useState<string>('');
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-
-  // Modal in phiếu khám
-  const [showPrintModal, setShowPrintModal] = useState<boolean>(false);
-  const [visitSummary, setVisitSummary] = useState<VisitSummary | null>(null);
-
-  const handleToggleService = (id: string) => {
-    setSelectedServiceIds((prev) =>
-      prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id]
-    );
+function normalizeVisitSummary(data: ApiVisitSummaryResponse): VisitSummary {
+  return {
+    visitId: data.visit_id, visitCode: data.visit_code, checkInAt: data.check_in_at,
+    completedAt: data.completed_at || undefined, patientName: data.patient_name,
+    patientDob: data.patient_dob, patientGender: data.patient_gender, patientPhone: data.patient_phone,
+    patientAddress: data.patient_address || undefined, packageName: data.package_name || undefined,
+    doctorName: data.doctor_name || undefined,
+    services: (data.services || []).map(s => ({ progressId: s.progress_id, serviceCode: s.service_code,
+      serviceName: s.service_name, category: s.category, status: s.status,
+      resultContent: s.result_content || undefined, attachmentUrl: s.attachment_url || undefined })),
+    diagnoses: (data.diagnoses || []).map(d => ({ id: d.id, visitId: d.visit_id, doctorId: d.doctor_id,
+      icd10Code: d.icd10_code || undefined, diagnosisDescription: d.diagnosis_description, diagnosedAt: d.diagnosed_at })),
+    prescriptions: (data.prescriptions || []).map(p => ({ id: p.id, visitId: p.visit_id, doctorId: p.doctor_id,
+      prescribedAt: p.prescribed_at, doctorAdvice: p.doctor_advice || undefined,
+      items: (p.items || []).map(it => ({ id: it.id, drugName: it.drug_name, dosage: it.dosage,
+        unit: it.unit, quantity: it.quantity, usageInstructions: it.usage_instructions })) })),
+    treatmentPlans: (data.treatment_plans || []).map(t => ({ id: t.id, visitId: t.visit_id, doctorId: t.doctor_id,
+      planContent: t.plan_content, startedAt: t.started_at, estimatedDurationDays: t.estimated_duration_days || undefined, status: t.status })),
+    conclusion: data.conclusion ? { id: data.conclusion.id, visitId: data.conclusion.visit_id,
+      doctorId: data.conclusion.doctor_id, conclusionText: data.conclusion.conclusion_text,
+      doctorRecommendation: data.conclusion.doctor_recommendation || undefined, concludedAt: data.conclusion.concluded_at } : undefined,
   };
+}
 
-  // STAFF-08: Chỉ định dịch vụ bổ sung (Doctor Only)
-  const handleAddOrders = async () => {
-    if (selectedServiceIds.length === 0) {
-      setErrorMsg('Vui lòng chọn ít nhất 1 dịch vụ để chỉ định.');
-      return;
-    }
-    setErrorMsg(null);
+export function DoctorConsultation({ availableServices, currentVisitId, currentProgressId,
+  consultationError, packages, onRefresh, currentVersion, followUp, onPrintingChange, onPrinted, onSheetSaved }: DoctorConsultationProps) {
+  const [patient, setPatient] = useState<Patient | null>(null);
+  const [summary, setSummary] = useState<VisitSummary | null>(null);
+  const [loading, setLoading] = useState(Boolean(currentVisitId));
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [selectedServices, setSelectedServices] = useState<string[]>([]);
+  const [packageId, setPackageId] = useState('');
+  const [diagnosis, setDiagnosis] = useState('');
+  const [icdCode, setIcdCode] = useState('');
+  const [plan, setPlan] = useState('');
+  const [conclusion, setConclusion] = useState('');
+  const [advice, setAdvice] = useState('');
+  const [drugs, setDrugs] = useState<{ drug_name: string; dosage: string; unit: string; quantity: number; usage_instructions: string }[]>([]);
+  const [showPrint, setShowPrint] = useState(false);
+  const [requestId] = useState(() => crypto.randomUUID());
+  const [sheet, setSheet] = useState<{ summary: VisitSummary; sheetType: 'ORDER' | 'RESULT'; followUp?: FollowUpDraft } | null>(null);
+  const saved = useRef(false);
+  const makeDraft = (): ApiConsultationDraft => ({ request_id: requestId, progress_id: currentProgressId || '', expected_version: currentVersion || 0,
+    service_ids: selectedServices, package_id: packageId || null, diagnosis, icd10_code: icdCode || null,
+    treatment_plan: plan, conclusion, advice, drugs, follow_up: followUp || null });
+  const reviewedDraft = useRef<ReturnType<typeof makeDraft> | null>(null);
+  const displaySheet = (data: ApiConsultationSheet) => ({
+    summary: normalizeVisitSummary(data.summary), sheetType: data.sheet_type,
+    followUp: data.follow_up ? { appointment_time: data.follow_up.appointment_time,
+      appointment_type: data.follow_up.appointment_type || 'FOLLOW_UP' as const,
+      package_id: data.follow_up.package_id || null, notes: data.follow_up.notes || '' } : undefined,
+  });
+  async function preview() {
+    const draft = makeDraft();
+    const data = await post(`/api/v1/clinical/visits/${currentVisitId}/consultation/preview`, draft);
+    reviewedDraft.current = draft; setSheet(displaySheet(data)); setShowPrint(true);
+  }
+  async function saveForPrint() {
+    if (saved.current) return;
+    onPrintingChange(true);
     try {
-      await onOrderServices(selectedVisitId, selectedServiceIds);
-      setIsSuccess(true);
-      setSuccessInfo('Đã ghi nhận chỉ định dịch vụ! Hệ thống AI đang cập nhật lại lộ trình.');
-      setSelectedServiceIds([]);
-      setTimeout(() => setIsSuccess(false), 4000);
-    } catch (err: unknown) {
-      if (err instanceof Error) setErrorMsg(err.message);
-    }
-  };
+      const data = await post(`/api/v1/clinical/visits/${currentVisitId}/consultation/print`, reviewedDraft.current || makeDraft());
+      saved.current = true;
+      const savedSheet = displaySheet(data);
+      flushSync(() => { setSheet(savedSheet); onSheetSaved(savedSheet); });
+    } catch (error) { onPrintingChange(false); throw error; }
+  }
 
-  // Thêm dòng thuốc
-  const handleAddPrescriptionItem = () => {
-    setPrescriptionItems([
-      ...prescriptionItems,
-      {
-        drugName: '',
-        dosage: '',
-        unit: 'viên',
-        quantity: 10,
-        usageInstructions: 'Uống sau ăn'
-      }
-    ]);
-  };
-
-  const handleRemovePrescriptionItem = (index: number) => {
-    setPrescriptionItems(prescriptionItems.filter((_, i) => i !== index));
-  };
-
-  const handleItemChange = (index: number, field: keyof PrescriptionItem, val: string | number) => {
-    const updated = [...prescriptionItems];
-    updated[index] = { ...updated[index], [field]: val };
-    setPrescriptionItems(updated);
-  };
-
-  // STAFF-09, 10, 11: Lưu chẩn đoán, đơn thuốc, kế hoạch, kết luận
-  const handleSaveFullConsultation = async () => {
-    setIsSubmitting(true);
-    setErrorMsg(null);
-    try {
-      // 1. Gửi chẩn đoán
-      if (diagnosisDesc.trim()) {
-        await fetch('/api/v1/clinical/diagnoses', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: 'Bearer mock-token'
-          },
-          body: JSON.stringify({
-            visit_id: selectedVisitId,
-            icd10_code: icd10Code || null,
-            diagnosis_description: diagnosisDesc
-          })
-        });
-      }
-
-      // 2. Kê đơn thuốc nếu có thuốc
-      const validItems = prescriptionItems.filter((it) => it.drugName.trim() !== '');
-      if (validItems.length > 0) {
-        await fetch('/api/v1/clinical/prescriptions', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: 'Bearer mock-token'
-          },
-          body: JSON.stringify({
-            visit_id: selectedVisitId,
-            doctor_advice: doctorAdvice,
-            items: validItems
-          })
-        });
-      }
-
-      // 3. Kế hoạch điều trị
-      if (treatmentPlan.trim()) {
-        await fetch('/api/v1/clinical/treatment-plans', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: 'Bearer mock-token'
-          },
-          body: JSON.stringify({
-            visit_id: selectedVisitId,
-            plan_content: treatmentPlan,
-            estimated_duration_days: durationDays
-          })
-        });
-      }
-
-      // 4. Kết luận khám bệnh & Hoàn tất lượt khám
-      if (conclusionText.trim()) {
-        await fetch('/api/v1/clinical/conclusions', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: 'Bearer mock-token'
-          },
-          body: JSON.stringify({
-            visit_id: selectedVisitId,
-            conclusion_text: conclusionText,
-            doctor_recommendation: doctorRecommendation
-          })
-        });
-      }
-
-      setIsSuccess(true);
-      setSuccessInfo('Đã lưu chẩn đoán, đơn thuốc và kết luận khám thành công!');
-      setTimeout(() => setIsSuccess(false), 4000);
-    } catch (err: unknown) {
-      if (err instanceof Error) setErrorMsg(err.message);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  // STAFF-11: Lấy dữ liệu tóm tắt và mở Modal In Phiếu Khám
-  const handleOpenPrintPreview = async () => {
-    setErrorMsg(null);
-    try {
-      const res = await fetch(`/api/v1/clinical/visits/${selectedVisitId}/summary`, {
-        headers: { Authorization: 'Bearer mock-token' }
-      });
-      if (!res.ok) throw new Error('Không thể tải dữ liệu phiếu khám của lượt này.');
-      const data: VisitSummary = await res.json();
-      setVisitSummary(data);
-      setShowPrintModal(true);
-    } catch (err: unknown) {
-      // Fallback preview nếu chưa gọi summary API
-      const fallbackSummary: VisitSummary = {
-        visitId: selectedVisitId,
-        visitCode: selectedVisitId,
-        checkInAt: new Date().toISOString(),
-        patientName: patientName,
-        patientDob: '1991-05-15',
-        patientGender: 'MALE',
-        patientPhone: '0901234567',
-        patientAddress: '123 Nguyễn Trãi, Quận 5, TP. HCM',
-        packageName: 'Gói khám Tiêu chuẩn & Chỉ định BS',
-        doctorName: 'BS. CK1 Nguyễn Văn An',
-        services: [],
-        diagnoses: [
-          {
-            id: 'd1',
-            visitId: selectedVisitId,
-            doctorId: 'acc-03-doctor',
-            icd10Code: icd10Code,
-            diagnosisDescription: diagnosisDesc,
-            diagnosedAt: new Date().toISOString()
-          }
-        ],
-        prescriptions: [
-          {
-            id: 'p1',
-            visitId: selectedVisitId,
-            doctorId: 'acc-03-doctor',
-            prescribedAt: new Date().toISOString(),
-            doctorAdvice: doctorAdvice,
-            items: prescriptionItems
-          }
-        ],
-        treatmentPlans: [
-          {
-            id: 'tp1',
-            visitId: selectedVisitId,
-            doctorId: 'acc-03-doctor',
-            planContent: treatmentPlan,
-            startedAt: new Date().toISOString(),
-            estimatedDurationDays: durationDays,
-            status: 'ACTIVE'
-          }
-        ],
-        conclusion: {
-          id: 'c1',
-          visitId: selectedVisitId,
-          doctorId: 'acc-03-doctor',
-          conclusionText: conclusionText,
-          doctorRecommendation: doctorRecommendation,
-          concludedAt: new Date().toISOString()
+  async function loadSummary() {
+    const response = await fetch(`/api/v1/clinical/visits/${currentVisitId}/summary`);
+    if (!response.ok) throw new Error('Không thể tải kết quả của bệnh nhân.');
+    const data = normalizeVisitSummary(await response.json());
+    setSummary(data);
+    return data;
+  }
+  useEffect(() => {
+    let cancelled = false;
+    if (!currentVisitId) return;
+    async function load() {
+      try {
+        const visitResponse = await fetch(`/api/v1/visits/${currentVisitId}`);
+        if (!visitResponse.ok) throw new Error('Không thể tải lượt khám hiện tại.');
+        const visit = await visitResponse.json();
+        const response = await fetch(`/api/v1/patients/${visit.patient_id}`);
+        if (!response.ok) throw new Error('Không thể tải hồ sơ bệnh nhân.');
+        const p = await response.json();
+        const summaryResponse = await fetch(`/api/v1/clinical/visits/${currentVisitId}/summary`);
+        if (!summaryResponse.ok) throw new Error('Không thể tải kết quả khám.');
+        const nextSummary = normalizeVisitSummary(await summaryResponse.json());
+        if (!cancelled) {
+          setPatient({ id: p.id, fullName: p.full_name, dateOfBirth: p.date_of_birth,
+            gender: p.gender, phoneNumber: p.phone_number, address: p.address, createdAt: p.created_at,
+            medicalRecords: (p.medical_records || []).map((m: { id: string; patient_id: string; medical_history?: string; allergies?: string; created_at: string }) => ({
+              id: m.id, patientId: m.patient_id, medicalHistory: m.medical_history, allergies: m.allergies, createdAt: m.created_at })) });
+          setSummary(nextSummary);
         }
-      };
-      setVisitSummary(fallbackSummary);
-      setShowPrintModal(true);
+      } catch (e) { if (!cancelled) setError(e instanceof Error ? e.message : 'Lỗi tải hồ sơ.'); }
+      finally { if (!cancelled) setLoading(false); }
     }
-  };
+    void load();
+    return () => { cancelled = true; };
+  }, [currentVisitId]);
 
-  return (
-    <div className="p-6 max-w-5xl mx-auto space-y-6">
-      {/* Banner Bác Sĩ */}
-      <div className="bg-gradient-to-r from-emerald-600 to-teal-700 text-white p-6 rounded-2xl shadow-sm flex items-center justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <Stethoscope className="w-6 h-6 text-emerald-200" />
-            <h2 className="text-xl font-bold">Phân Hệ Khám Chuyên Khoa, Chỉ Định &amp; Đơn Thuốc</h2>
-          </div>
-          <p className="text-emerald-100 text-xs mt-1">
-            Chỉ định cận lâm sàng, ghi nhận chẩn đoán ICD-10, kê toa thuốc và lập kết luận khám bệnh theo quy chuẩn.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={handleOpenPrintPreview}
-            className="px-3.5 py-2 bg-white/20 hover:bg-white/30 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 border border-white/20"
-          >
-            <Printer className="w-4 h-4 text-emerald-100" />
-            <span>In Phiếu Khám</span>
-          </button>
-          <div className="bg-emerald-800/40 px-3 py-1.5 rounded-lg border border-emerald-400/30 text-xs font-mono">
-            VAI TRÒ: BÁC SĨ (DOCTOR)
-          </div>
-        </div>
+  async function post(url: string, body: object) {
+    const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!response.ok) { const data = await response.json(); throw new Error(data.message || 'Không thể lưu.'); }
+    return response.json();
+  }
+  async function act(task: () => Promise<void>) {
+    if (busy) return;
+    setBusy(true); setError(''); setNotice('');
+    try { await task(); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Thao tác thất bại.'); }
+    finally { setBusy(false); }
+  }
+  if (!currentVisitId || !currentProgressId) return <div className="p-8 space-y-3">
+    <h2 className="text-xl font-bold">Khám & Chỉ định</h2>
+    <p role={consultationError ? 'alert' : undefined}>{consultationError || 'Chưa có bệnh nhân đang khám. Vào Điểm dịch vụ của tôi và bấm Bắt đầu khám.'}</p>
+    <button onClick={onRefresh}>Tải lại ca khám</button>
+  </div>;
+  if (loading) return <p className="p-8">Đang tải hồ sơ bệnh nhân…</p>;
+  const selectedPackage = packages.find(p => p.id === packageId);
+  return <main className="p-6 max-w-5xl mx-auto space-y-5">
+    <h2 className="text-2xl font-bold">Khám & Chỉ định — {summary?.visitCode}</h2>
+    <button disabled={busy} onClick={() => void onRefresh()}>Đồng bộ ca đang khám</button>
+    <p>Hồ sơ được cố định theo bệnh nhân đang khám. Kết thúc ca trước khi nhận bệnh nhân tiếp theo.</p>
+    {error && <p role="alert" className="p-3 bg-red-50 text-red-800">{error}</p>}
+    {notice && <p role="status" className="p-3 bg-green-50 text-green-800">{notice}</p>}
+    <section className="bg-white rounded-xl border p-5 space-y-2">
+      <h3 className="font-bold">{patient?.fullName}</h3>
+      <p>Ngày sinh: {patient?.dateOfBirth} — Giới tính: {patient?.gender === 'FEMALE' ? 'Nữ' : patient?.gender === 'MALE' ? 'Nam' : 'Khác'}</p>
+      <p>Điện thoại: {patient?.phoneNumber} — Địa chỉ: {patient?.address || 'Chưa ghi nhận'}</p>
+      <p>Tiền sử: {patient?.medicalRecords?.map(m => m.medicalHistory).filter(Boolean).join('; ') || 'Chưa ghi nhận'}</p>
+      <p className="text-red-800">Dị ứng: {patient?.medicalRecords?.map(m => m.allergies).filter(Boolean).join('; ') || 'Chưa ghi nhận'}</p>
+    </section>
+    <fieldset disabled={busy || !patient || Boolean(summary?.completedAt)} className="space-y-5 disabled:opacity-70">
+      <section className="bg-white rounded-xl border p-5 space-y-3">
+        <h3 className="font-bold">Chỉ định gói khám và dịch vụ lẻ</h3>
+        <label className="block">Gói khám<select className="block w-full border rounded p-2" value={packageId} onChange={e => setPackageId(e.target.value)}>
+          <option value="">Không chọn gói</option>{packages.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select></label>
+        {selectedPackage && <ul>{selectedPackage.services.map(s => <li key={s.id}>• {s.name}</li>)}</ul>}
+        <div className="grid sm:grid-cols-2 gap-2">{availableServices.map(s => <label key={s.id} className="border rounded p-3 flex gap-2">
+          <input type="checkbox" checked={selectedServices.includes(s.id)} onChange={e => setSelectedServices(previous => e.target.checked ? [...previous, s.id] : previous.filter(id => id !== s.id))} />{s.name}
+        </label>)}</div>
+        <p className="text-sm text-slate-600">Dịch vụ đã có trong lượt khám sẽ không tạo trùng.</p>
+
+      </section>
+      <section className="bg-white rounded-xl border p-5 space-y-3">
+        <h3 className="font-bold">Kết quả dịch vụ đã ghi nhận</h3>
+        <button onClick={() => act(async () => { await loadSummary(); })}>Tải lại kết quả</button>
+        {summary?.services.map(s => <article key={s.progressId} className="border rounded p-3">
+          <strong>{s.serviceName}</strong><p>{s.resultContent || 'Chưa có kết quả'}</p>
+        </article>)}
+      </section>
+      <section className="bg-white rounded-xl border p-5 space-y-3">
+        <h3 className="font-bold">Nội dung bác sĩ ghi nhận</h3>
+        {summary?.diagnoses.map(d => <p key={d.id}>Đã ghi nhận: {d.diagnosisDescription}</p>)}
+        <label className="block">Mã ICD-10<input className="block w-full border rounded p-2" value={icdCode} onChange={e => setIcdCode(e.target.value)} /></label>
+        <label className="block">Chẩn đoán / nhận định của bác sĩ<textarea className="block w-full border rounded p-2" value={diagnosis} onChange={e => setDiagnosis(e.target.value)} /></label>
+
+        <label className="block">Kế hoạch điều trị<textarea className="block w-full border rounded p-2" value={plan} onChange={e => setPlan(e.target.value)} /></label>
+
+        <h4 className="font-semibold">Đơn thuốc</h4>
+        {drugs.map((drug, index) => <div key={index} className="grid sm:grid-cols-3 gap-2 border p-3 rounded">
+          {(['drug_name', 'dosage', 'unit', 'usage_instructions'] as const).map(field => <label key={field}>{({ drug_name: 'Tên thuốc', dosage: 'Hàm lượng', unit: 'Đơn vị', usage_instructions: 'Cách dùng' })[field]}
+            <input required className="block w-full border p-2" value={drug[field]} onChange={e => setDrugs(previous => previous.map((d, i) => i === index ? { ...d, [field]: e.target.value } : d))} /></label>)}
+          <label>Số lượng<input type="number" min="1" className="block w-full border p-2" value={drug.quantity} onChange={e => setDrugs(previous => previous.map((d, i) => i === index ? { ...d, quantity: Number(e.target.value) } : d))} /></label>
+          <button onClick={() => setDrugs(previous => previous.filter((_, i) => i !== index))}>Xóa dòng</button>
+        </div>)}
+        <button onClick={() => setDrugs(previous => [...previous, { drug_name: '', dosage: '', unit: '', quantity: 1, usage_instructions: '' }])}>Thêm thuốc</button>
+
+        <label className="block">Lời dặn<textarea className="block w-full border rounded p-2" value={advice} onChange={e => setAdvice(e.target.value)} /></label>
+        <label className="block">Kết luận cuối cùng<textarea className="block w-full border rounded p-2" value={conclusion} onChange={e => setConclusion(e.target.value)} /></label>
+
+      </section>
+      <div className="flex flex-wrap gap-4">
+        <button onClick={() => act(preview)} className="bg-blue-700 text-white rounded p-3">Xem phiếu</button>
+
       </div>
+    </fieldset>
+    <PrintVisitModal isOpen={showPrint} onClose={() => {
+      setShowPrint(false);
+      if (saved.current) void onPrinted();
+    }} summary={sheet?.summary || null} sheetType={sheet?.sheetType} followUp={sheet?.followUp}
+      followUpPackageName={packages.find(p => p.id === sheet?.followUp?.package_id)?.name}
+      onPrint={saveForPrint} onAfterPrint={() => { setShowPrint(false); void onPrinted(); }} />
+  </main>;
+}
 
-      {isSuccess && (
-        <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-sm flex items-center gap-2">
-          <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-          <span>{successInfo}</span>
-        </div>
-      )}
-
-      {errorMsg && (
-        <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-sm flex items-center gap-2">
-          <ShieldAlert className="w-5 h-5 text-rose-600 shrink-0" />
-          <span>{errorMsg}</span>
-        </div>
-      )}
-
-      {/* Thông tin lượt khám đang xử lý */}
-      <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-        <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wide flex items-center gap-2">
-          <FileText className="w-4 h-4 text-primary-600" />
-          <span>Lượt Khám Đang Tiếp Xúc</span>
-        </h3>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="text-xs text-slate-500 font-medium block mb-1">Mã Lượt Khám (Visit Code)</label>
-            <input
-              type="text"
-              value={selectedVisitId}
-              onChange={(e) => setSelectedVisitId(e.target.value)}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono outline-none focus:border-primary-500"
-            />
-          </div>
-          <div>
-            <label className="text-xs text-slate-500 font-medium block mb-1">Họ tên Bệnh Nhân</label>
-            <input
-              type="text"
-              value={patientName}
-              onChange={(e) => setPatientName(e.target.value)}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:border-primary-500"
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* STAFF-08: Chỉ định dịch vụ cận lâm sàng & xét nghiệm bổ sung */}
-      <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wide flex items-center gap-2">
-              <PlusCircle className="w-4 h-4 text-emerald-600" />
-              <span>Chỉ Định Thêm Xét Nghiệm &amp; Cận Lâm Sàng (STAFF-08)</span>
-            </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Đặc quyền Doctor. Hệ thống sẽ tự kiểm tra ràng buộc và kích hoạt tính lại lộ trình tối ưu cho bệnh nhân.
-            </p>
-          </div>
-          <span className="text-xs font-semibold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-md">
-            Đã chọn: {selectedServiceIds.length} dịch vụ
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
-          {availableServices.map((es) => {
-            const isChecked = selectedServiceIds.includes(es.id);
-            return (
-              <div
-                key={es.id}
-                onClick={() => handleToggleService(es.id)}
-                className={`p-3.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
-                  isChecked
-                    ? 'bg-emerald-50/70 border-emerald-400 shadow-sm'
-                    : 'bg-slate-50 border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                <div>
-                  <div className="text-sm font-bold text-slate-800">{es.name}</div>
-                  <div className="text-xs text-slate-500 font-mono mt-0.5">
-                    Mã: {es.code} | Nhóm: {es.category}
-                  </div>
-                </div>
-                <div
-                  className={`w-5 h-5 rounded-md border flex items-center justify-center transition-all ${
-                    isChecked
-                      ? 'bg-emerald-600 border-emerald-600 text-white'
-                      : 'border-slate-300 bg-white'
-                  }`}
-                >
-                  {isChecked && <CheckCircle2 className="w-4 h-4" />}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        <button
-          onClick={handleAddOrders}
-          disabled={selectedServiceIds.length === 0}
-          className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold rounded-xl text-sm transition-all shadow-sm flex items-center justify-center gap-2"
-        >
-          <Sparkles className="w-4 h-4 text-emerald-200" />
-          <span>Ban Hành Chỉ Định &amp; Kích Hoạt Tối Ưu Lộ Trình</span>
-        </button>
-      </div>
-
-      {/* STAFF-09: Chẩn đoán lâm sàng ICD-10 */}
-      <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-        <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wide flex items-center gap-2">
-          <FileText className="w-4 h-4 text-primary-600" />
-          <span>Chẩn Đoán Bệnh Theo Mã Quốc Tế (ICD-10)</span>
-        </h3>
-
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-          <div>
-            <label className="text-xs text-slate-500 font-medium block mb-1">Mã ICD-10</label>
-            <input
-              type="text"
-              value={icd10Code}
-              onChange={(e) => setIcd10Code(e.target.value)}
-              placeholder="Ví dụ: J06.9, K21..."
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono outline-none focus:border-primary-500 uppercase"
-            />
-          </div>
-          <div className="sm:col-span-3">
-            <label className="text-xs text-slate-500 font-medium block mb-1">Mô tả Chẩn Đoán Xác Định</label>
-            <input
-              type="text"
-              value={diagnosisDesc}
-              onChange={(e) => setDiagnosisDesc(e.target.value)}
-              placeholder="Mô tả chẩn đoán bệnh..."
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:border-primary-500"
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* STAFF-10: Đơn thuốc điện tử nhiều dòng */}
-      <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wide flex items-center gap-2">
-            <Pill className="w-4 h-4 text-indigo-600" />
-            <span>Kê Đơn Thuốc Điện Tử (STAFF-10)</span>
-          </h3>
-          <button
-            type="button"
-            onClick={handleAddPrescriptionItem}
-            className="text-xs text-indigo-600 hover:text-indigo-700 font-bold flex items-center gap-1"
-          >
-            <PlusCircle className="w-3.5 h-3.5" />
-            <span>Thêm Thuốc</span>
-          </button>
-        </div>
-
-        <div className="space-y-3">
-          {prescriptionItems.map((item, idx) => (
-            <div
-              key={idx}
-              className="p-3 bg-slate-50 border border-slate-200 rounded-xl grid grid-cols-1 sm:grid-cols-12 gap-2 items-center"
-            >
-              <div className="sm:col-span-4">
-                <label className="text-[10px] text-slate-400 block sm:hidden">Tên thuốc</label>
-                <input
-                  type="text"
-                  placeholder="Tên thuốc..."
-                  value={item.drugName}
-                  onChange={(e) => handleItemChange(idx, 'drugName', e.target.value)}
-                  className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs outline-none focus:border-indigo-500 bg-white"
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <input
-                  type="text"
-                  placeholder="Hàm lượng"
-                  value={item.dosage}
-                  onChange={(e) => handleItemChange(idx, 'dosage', e.target.value)}
-                  className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs outline-none focus:border-indigo-500 bg-white"
-                />
-              </div>
-              <div className="sm:col-span-1">
-                <input
-                  type="number"
-                  placeholder="SL"
-                  value={item.quantity}
-                  min={1}
-                  onChange={(e) => handleItemChange(idx, 'quantity', parseInt(e.target.value) || 1)}
-                  className="w-full px-2 py-1.5 border border-slate-300 rounded-lg text-xs outline-none focus:border-indigo-500 bg-white text-center"
-                />
-              </div>
-              <div className="sm:col-span-1">
-                <input
-                  type="text"
-                  placeholder="ĐVT"
-                  value={item.unit}
-                  onChange={(e) => handleItemChange(idx, 'unit', e.target.value)}
-                  className="w-full px-2 py-1.5 border border-slate-300 rounded-lg text-xs outline-none focus:border-indigo-500 bg-white text-center"
-                />
-              </div>
-              <div className="sm:col-span-3">
-                <input
-                  type="text"
-                  placeholder="Cách dùng..."
-                  value={item.usageInstructions}
-                  onChange={(e) => handleItemChange(idx, 'usageInstructions', e.target.value)}
-                  className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs outline-none focus:border-indigo-500 bg-white"
-                />
-              </div>
-              <div className="sm:col-span-1 text-right">
-                <button
-                  type="button"
-                  onClick={() => handleRemovePrescriptionItem(idx)}
-                  className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg"
-                  title="Xóa dòng thuốc"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div>
-          <label className="text-xs text-slate-500 font-medium block mb-1">Lời dặn của Bác sĩ</label>
-          <input
-            type="text"
-            value={doctorAdvice}
-            onChange={(e) => setDoctorAdvice(e.target.value)}
-            placeholder="Lời dặn kiêng cữ, chế độ dinh dưỡng..."
-            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none focus:border-indigo-500"
-          />
-        </div>
-      </div>
-
-      {/* Kế hoạch điều trị & Kết luận */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-          <label className="text-xs font-bold text-slate-800 block uppercase tracking-wide flex items-center gap-2">
-            <Clock className="w-4 h-4 text-primary-600" />
-            <span>Kế Hoạch Điều Trị Ngoại Trú</span>
-          </label>
-          <textarea
-            rows={3}
-            value={treatmentPlan}
-            onChange={(e) => setTreatmentPlan(e.target.value)}
-            className="w-full p-3 border border-slate-300 rounded-xl text-xs outline-none focus:border-primary-500"
-            placeholder="Phác đồ điều trị..."
-          />
-          <div className="flex items-center gap-2 text-xs text-slate-600">
-            <span>Thời gian điều trị dự kiến:</span>
-            <input
-              type="number"
-              value={durationDays}
-              onChange={(e) => setDurationDays(parseInt(e.target.value) || 0)}
-              className="w-16 px-2 py-1 border border-slate-300 rounded text-center font-bold"
-            />
-            <span>ngày</span>
-          </div>
-        </div>
-
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-          <label className="text-xs font-bold text-slate-800 block uppercase tracking-wide flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-            <span>Kết Luận Lượt Khám &amp; Khuyến Nghị (STAFF-11)</span>
-          </label>
-          <textarea
-            rows={3}
-            value={conclusionText}
-            onChange={(e) => setConclusionText(e.target.value)}
-            className="w-full p-3 border border-slate-300 rounded-xl text-xs outline-none focus:border-emerald-500"
-            placeholder="Tình trạng sức khỏe chung sau khám..."
-          />
-          <input
-            type="text"
-            value={doctorRecommendation}
-            onChange={(e) => setDoctorRecommendation(e.target.value)}
-            placeholder="Khuyến nghị theo dõi sức khỏe..."
-            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none focus:border-emerald-500"
-          />
-        </div>
-      </div>
-
-      {/* Nút lưu toàn diện & hoàn tất khám */}
-      <div className="flex items-center gap-3">
-        <button
-          onClick={handleSaveFullConsultation}
-          disabled={isSubmitting}
-          className="flex-1 py-3 bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white font-bold rounded-xl text-sm transition-all shadow-md flex items-center justify-center gap-2"
-        >
-          <CheckCircle2 className="w-4 h-4" />
-          <span>{isSubmitting ? 'Đang lưu hồ sơ...' : 'Lưu Kết Quả Khám, Đơn Thuốc & Kết Luận'}</span>
-        </button>
-
-        <button
-          onClick={handleOpenPrintPreview}
-          className="py-3 px-6 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl text-sm transition-all shadow-md flex items-center gap-2"
-        >
-          <Printer className="w-4 h-4 text-slate-300" />
-          <span>Xem Trước &amp; In Phiếu Khám</span>
-        </button>
-      </div>
-
-      {/* Modal In Phiếu Khám */}
-      <PrintVisitModal
-        isOpen={showPrintModal}
-        onClose={() => setShowPrintModal(false)}
-        summary={visitSummary}
-      />
-    </div>
-  );
-};

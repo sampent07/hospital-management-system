@@ -1,14 +1,36 @@
+import { apiFetch as fetch } from '../session';
 import React, { useState, useEffect, useCallback } from 'react';
 import { Calendar, Plus, CheckCircle2, Clock, XCircle, Search, UserCheck, AlertCircle } from 'lucide-react';
-import { Appointment, Package } from '../types';
+import { Appointment, Package, Account, FollowUpDraft } from '../types';
 import { formatFacilityDateTime } from '../utils/formatTime';
 
 interface AppointmentsProps {
+  currentVisitId?: string;
+  followUpDraft?: FollowUpDraft;
+  onFollowUpDraft?: (draft: FollowUpDraft) => void;
   packages: Package[];
   onDirectCheckIn?: (patientId: string, packageId?: string) => Promise<void>;
+  currentAccount?: Account;
 }
 
-export const Appointments: React.FC<AppointmentsProps> = ({ packages, onDirectCheckIn }) => {
+function normalizeAppointment(a: any): Appointment {
+  return {
+    id: a.id,
+    patientId: a.patientId || a.patient_id,
+    patientName: a.patientName || a.patient_name || 'Bệnh nhân',
+    patientPhone: a.patientPhone || a.patient_phone || '',
+    packageId: a.packageId || a.package_id,
+    packageName: a.packageName || a.package_name,
+    appointmentTime: a.appointmentTime || a.appointment_time || '',
+    appointmentType: a.appointmentType || a.appointment_type || 'FIRST_VISIT',
+    notes: a.notes,
+    status: a.status || 'SCHEDULED',
+  };
+}
+
+export const Appointments: React.FC<AppointmentsProps> = ({ packages, currentAccount, currentVisitId, followUpDraft, onFollowUpDraft }) => {
+  const [currentPatientName, setCurrentPatientName] = useState('');
+  const authHeaderStr = `Bearer mock-token:${currentAccount?.role || 'COORDINATOR'}:${currentAccount?.id || 'acc-02-coord'}`;
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -26,6 +48,19 @@ export const Appointments: React.FC<AppointmentsProps> = ({ packages, onDirectCh
   const [appointmentType, setAppointmentType] = useState<'FIRST_VISIT' | 'FOLLOW_UP' | 'PERIODIC'>('FIRST_VISIT');
   const [notes, setNotes] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [receivingId, setReceivingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!currentVisitId) { setCurrentPatientName(''); return; }
+    setCurrentPatientName(''); setPackageId(''); setNotes(''); setShowCreateModal(false);
+    void fetch(`/api/v1/visits/${currentVisitId}`).then(async response => {
+      if (!response.ok) throw new Error('Không thể tải bệnh nhân đang khám.');
+      const visit = await response.json();
+      if (!cancelled) { setPatientId(visit.patient_id); setCurrentPatientName(visit.patient_name); setAppointmentType('FOLLOW_UP'); }
+    }).catch(error => { if (!cancelled) setErrorMsg(error.message); });
+    return () => { cancelled = true; };
+  }, [currentVisitId]);
 
   const fetchAppointments = useCallback(async () => {
     setIsLoading(true);
@@ -35,17 +70,17 @@ export const Appointments: React.FC<AppointmentsProps> = ({ packages, onDirectCh
         ? '/api/v1/appointments'
         : `/api/v1/appointments?status=${statusFilter}`;
       const res = await fetch(url, {
-        headers: { Authorization: 'Bearer mock-token' }
+        headers: { Authorization: authHeaderStr }
       });
       if (!res.ok) throw new Error('Không thể tải danh sách lịch hẹn.');
-      const data: Appointment[] = await res.json();
-      setAppointments(data);
+      const data: any[] = await res.json();
+      setAppointments(data.map(normalizeAppointment));
     } catch (err: unknown) {
       if (err instanceof Error) setErrorMsg(err.message);
     } finally {
       setIsLoading(false);
     }
-  }, [statusFilter]);
+  }, [statusFilter, authHeaderStr]);
 
   useEffect(() => {
     fetchAppointments();
@@ -58,11 +93,14 @@ export const Appointments: React.FC<AppointmentsProps> = ({ packages, onDirectCh
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: 'Bearer mock-token'
+          Authorization: authHeaderStr
         },
         body: JSON.stringify({ status: newStatus })
       });
-      if (!res.ok) throw new Error('Không thể cập nhật trạng thái lịch hẹn.');
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.message || 'Không thể cập nhật trạng thái lịch hẹn.');
+      }
       setSuccessMsg(`Đã cập nhật trạng thái lịch hẹn thành '${newStatus}'!`);
       setTimeout(() => setSuccessMsg(null), 3000);
       fetchAppointments();
@@ -72,20 +110,24 @@ export const Appointments: React.FC<AppointmentsProps> = ({ packages, onDirectCh
   };
 
   const handleCheckInNow = async (appt: Appointment) => {
-    if (onDirectCheckIn) {
-      try {
-        await onDirectCheckIn(appt.patientId, appt.packageId);
-        await handleUpdateStatus(appt.id, 'CHECKED_IN');
-      } catch (err: unknown) {
-        if (err instanceof Error) setErrorMsg(err.message);
-      }
-    } else {
+    if (receivingId) return;
+    setReceivingId(appt.id);
+    try {
       await handleUpdateStatus(appt.id, 'CHECKED_IN');
-    }
+    } finally { setReceivingId(null); }
   };
 
   const handleCreateAppointment = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (currentVisitId && onFollowUpDraft) {
+      if (!currentPatientName) { setErrorMsg('Chưa tải được bệnh nhân đang khám.'); return; }
+      const time = new Date(appointmentTime);
+      if (!Number.isFinite(time.getTime()) || time.getTime() <= Date.now()) { setErrorMsg('Vui lòng chọn thời gian tương lai.'); return; }
+      onFollowUpDraft({ appointment_time: time.toISOString(), appointment_type: appointmentType, package_id: packageId || null, notes });
+      setShowCreateModal(false);
+      setSuccessMsg('Đã giữ lịch tái khám trong bản nháp. Lịch sẽ được lưu khi bấm In phiếu.');
+      return;
+    }
     setIsSubmitting(true);
     setErrorMsg(null);
     try {
@@ -93,7 +135,7 @@ export const Appointments: React.FC<AppointmentsProps> = ({ packages, onDirectCh
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: 'Bearer mock-token'
+          Authorization: authHeaderStr
         },
         body: JSON.stringify({
           patient_id: patientId,
@@ -133,6 +175,10 @@ export const Appointments: React.FC<AppointmentsProps> = ({ packages, onDirectCh
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
+      {currentVisitId && <div className="p-4 bg-blue-50 border rounded-xl">
+        <strong>Bệnh nhân đang khám: {currentPatientName || 'Đang tải…'}</strong>
+        {followUpDraft && <p>Lịch tái khám trong bản nháp: {formatFacilityDateTime(followUpDraft.appointment_time)}</p>}
+      </div>}
       {/* Header bar */}
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -181,7 +227,7 @@ export const Appointments: React.FC<AppointmentsProps> = ({ packages, onDirectCh
                   statusFilter === st ? 'bg-white font-bold text-primary-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                {st === 'ALL' ? 'Tất cả' : st === 'SCHEDULED' ? 'Chờ xác nhận' : st === 'CONFIRMED' ? 'Đã xác nhận' : st === 'CHECKED_IN' ? 'Đã khám' : 'Đã hủy'}
+                {st === 'ALL' ? 'Tất cả' : st === 'SCHEDULED' ? 'Chờ xác nhận' : st === 'CONFIRMED' ? 'Đã xác nhận' : st === 'CHECKED_IN' ? 'Đã tiếp nhận' : 'Đã hủy'}
               </button>
             ))}
           </div>
@@ -276,6 +322,7 @@ export const Appointments: React.FC<AppointmentsProps> = ({ packages, onDirectCh
                       {appt.status !== 'CHECKED_IN' && appt.status !== 'CANCELLED' && (
                         <button
                           onClick={() => handleCheckInNow(appt)}
+                          disabled={receivingId !== null}
                           className="px-2.5 py-1 bg-primary-600 text-white hover:bg-primary-700 rounded-lg text-xs font-semibold shadow-sm inline-flex items-center gap-1"
                         >
                           <UserCheck className="w-3.5 h-3.5" />
@@ -314,7 +361,9 @@ export const Appointments: React.FC<AppointmentsProps> = ({ packages, onDirectCh
             <form onSubmit={handleCreateAppointment} className="p-6 space-y-4">
               <div>
                 <label className="text-xs font-semibold text-slate-700 block mb-1">Mã bệnh nhân (ID)</label>
+                {currentVisitId && <p>{currentPatientName}</p>}
                 <input
+                  readOnly={Boolean(currentVisitId)}
                   type="text"
                   value={patientId}
                   onChange={(e) => setPatientId(e.target.value)}

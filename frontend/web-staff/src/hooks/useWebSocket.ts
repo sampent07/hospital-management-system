@@ -14,8 +14,11 @@ export function useWebSocket(onEvent?: (event: WebSocketEventMessage) => void) {
   const reconnectTimeoutRef = useRef<number | null>(null);
 
   const connect = useCallback(() => {
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${protocol}//${window.location.host}/ws`;
+    // Trong môi trường dev local (Vite port 5173/5174), kết nối trực tiếp cổng 8000 của Backend
+    const isDev = window.location.port === '5173' || window.location.port === '5174';
+    const wsUrl = isDev
+      ? `ws://${window.location.hostname || 'localhost'}:8000/ws`
+      : `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws`;
 
     try {
       const socket = new WebSocket(wsUrl);

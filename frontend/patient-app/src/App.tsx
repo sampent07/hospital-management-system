@@ -4,6 +4,9 @@ import { LiveJourney } from './pages/LiveJourney';
 import { PackageAdvisor } from './pages/PackageAdvisor';
 import { QueueBoard } from './pages/QueueBoard';
 import { RouteDecisionModal } from './components/RouteDecisionModal';
+import { NotificationBell } from './components/NotificationBell';
+import { NotificationDetailModal } from './components/NotificationDetailModal';
+import { usePatientNotifications } from './hooks/usePatientNotifications';
 import { Route } from './types';
 
 export const App: React.FC = () => {
@@ -13,6 +16,13 @@ export const App: React.FC = () => {
   const [isRecalculating, setIsRecalculating] = useState<boolean>(false);
   const [toastNotice, setToastNotice] = useState<{ title: string; message: string } | null>(null);
   const [isSubmittingDecision, setIsSubmittingDecision] = useState<boolean>(false);
+  const [showPatientLogin, setShowPatientLogin] = useState<boolean>(false);
+  const [loginUsername, setLoginUsername] = useState<string>('');
+  const [loginPassword, setLoginPassword] = useState<string>('');
+  const [loginError, setLoginError] = useState<string>('');
+  const [isLoggingIn, setIsLoggingIn] = useState<boolean>(false);
+
+  const patientNotifs = usePatientNotifications();
 
   const showToast = (message: string, title: string = 'Thông Báo Lộ Trình') => {
     setToastNotice({ title, message });
@@ -183,6 +193,13 @@ export const App: React.FC = () => {
     } finally {
       if (proposedRoute) {
         setCurrentRoute(proposedRoute);
+        patientNotifs.pushLocalNotification(
+          'ROUTE_DECISION',
+          'Đã áp dụng lộ trình mới',
+          `Bạn đã chọn áp dụng lộ trình phiên bản #${proposedRoute.version} cho lượt khám ${visitId}.`,
+          'SUCCESS',
+          { visit_code: visitId, version: proposedRoute.version, decision_type: 'ACCEPTED_NEW', recommended_tab: 'journey' }
+        );
       }
       setProposedRoute(null);
       setIsSubmittingDecision(false);
@@ -205,6 +222,15 @@ export const App: React.FC = () => {
     } catch {
       // ignore
     } finally {
+      if (proposedRoute) {
+        patientNotifs.pushLocalNotification(
+          'ROUTE_DECISION',
+          'Đã giữ lộ trình hiện tại',
+          `Bạn đã chọn giữ nguyên lộ trình hiện tại cho lượt khám ${visitId}.`,
+          'INFO',
+          { visit_code: visitId, version: proposedRoute.version, decision_type: 'KEPT_EXISTING', recommended_tab: 'journey' }
+        );
+      }
       setProposedRoute(null);
       setIsSubmittingDecision(false);
       showToast('Đã giữ nguyên lộ trình hiện tại của bạn.');
@@ -247,7 +273,7 @@ export const App: React.FC = () => {
           </div>
         </div>
 
-        {/* Thông tin nhanh bệnh nhân trên Header */}
+        {/* Thông tin nhanh bệnh nhân & Nút chuông thông báo trên góc phải */}
         <div className="flex items-center gap-3">
           <div className="text-right hidden sm:block">
             <div className="text-xs font-bold text-slate-800">Lê Văn Hùng</div>
@@ -257,6 +283,21 @@ export const App: React.FC = () => {
             <span className="text-[11px] font-semibold text-blue-700">STT Khám:</span>
             <span className="text-sm font-black text-blue-900">#001</span>
           </div>
+          <NotificationBell
+            isSynced={patientNotifs.isSynced}
+            notifications={patientNotifs.notifications}
+            totalCount={patientNotifs.totalCount}
+            unreadCount={patientNotifs.unreadCount}
+            filter={patientNotifs.filter}
+            onFilterChange={patientNotifs.setFilter}
+            isLoading={patientNotifs.isLoading}
+            error={patientNotifs.error}
+            onRefresh={patientNotifs.refresh}
+            onMarkAllRead={() => { void patientNotifs.markAllRead(); }}
+            onSelectNotification={(item) => { void patientNotifs.openNotificationDetail(item); }}
+            onOpenLogin={() => { setLoginError(''); setShowPatientLogin(true); }}
+            onSignOut={patientNotifs.signOut}
+          />
         </div>
       </header>
 
@@ -400,12 +441,19 @@ export const App: React.FC = () => {
           )}
           {activeTab === 'advisor' && (
             <PackageAdvisor
-              onRegisterSuccess={(pkgName) =>
+              onRegisterSuccess={(pkgName) => {
                 showToast(
                   `Đã ghi nhận yêu cầu đăng ký "${pkgName}". Vui lòng đến Quầy Lễ Tân (Tầng 1) để nhận số thứ tự và hoàn tất thủ tục.`,
                   'Đăng Ký Thành Công'
-                )
-              }
+                );
+                patientNotifs.pushLocalNotification(
+                  'APPOINTMENT_CREATED',
+                  `Đăng ký gói khám: ${pkgName}`,
+                  `Yêu cầu đăng ký "${pkgName}" đã được ghi nhận. Vui lòng đến Quầy Lễ Tân (Tầng 1) để nhận số thứ tự.`,
+                  'SUCCESS',
+                  { package_name: pkgName, recommended_tab: 'advisor' }
+                );
+              }}
             />
           )}
           {activeTab === 'queues' && <QueueBoard />}
@@ -443,6 +491,84 @@ export const App: React.FC = () => {
           onReject={handleRejectRoute}
           isSubmitting={isSubmittingDecision}
         />
+      )}
+
+      {/* Modal Chi Tiết Thông Báo */}
+      <NotificationDetailModal
+        notification={patientNotifs.selectedNotification}
+        onClose={patientNotifs.closeDetail}
+        onNavigateTab={(tab) => setActiveTab(tab)}
+      />
+
+      {/* Modal Đăng Nhập Đồng Bộ Tài Khoản Bệnh Nhân */}
+      {showPatientLogin && (
+        <div
+          className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+          onClick={() => setShowPatientLogin(false)}
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              setIsLoggingIn(true);
+              setLoginError('');
+              void patientNotifs
+                .signIn(loginUsername, loginPassword)
+                .then(() => {
+                  setShowPatientLogin(false);
+                  setLoginPassword('');
+                  showToast('Đã đồng bộ thông báo từ tài khoản bệnh nhân!', 'Đồng Bộ Thành Công');
+                })
+                .catch((err: unknown) => {
+                  setLoginError(err instanceof Error ? err.message : 'Đăng nhập thất bại.');
+                })
+                .finally(() => setIsLoggingIn(false));
+            }}
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-3xl border-2 border-blue-200 shadow-2xl w-full max-w-sm p-6 space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-extrabold text-slate-900">Đăng Nhập Bệnh Nhân</h3>
+              <button
+                type="button"
+                onClick={() => setShowPatientLogin(false)}
+                className="p-1 rounded-xl text-slate-400 hover:text-slate-700"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-500">
+              Đăng nhập tài khoản bệnh nhân để tải thông báo thực tế và nhận cập nhật realtime từ bệnh viện.
+            </p>
+            {loginError && <p className="text-xs text-rose-600 font-semibold">{loginError}</p>}
+            <label className="block text-xs font-semibold text-slate-700">
+              Tên đăng nhập
+              <input
+                required
+                value={loginUsername}
+                onChange={(e) => setLoginUsername(e.target.value)}
+                placeholder="patient"
+                className="mt-1 w-full border border-slate-300 rounded-xl px-3 py-2 text-sm"
+              />
+            </label>
+            <label className="block text-xs font-semibold text-slate-700">
+              Mật khẩu
+              <input
+                required
+                type="password"
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                className="mt-1 w-full border border-slate-300 rounded-xl px-3 py-2 text-sm"
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={isLoggingIn}
+              className="w-full py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold disabled:opacity-50"
+            >
+              {isLoggingIn ? 'Đang đăng nhập...' : 'Đăng nhập & Đồng bộ'}
+            </button>
+          </form>
+        </div>
       )}
     </div>
   );

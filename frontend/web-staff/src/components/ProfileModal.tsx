@@ -1,3 +1,4 @@
+import { apiFetch as fetch } from '../session';
 import React, { useState } from 'react';
 import { X, User, Phone, Mail, Building2, CheckCircle2, AlertCircle } from 'lucide-react';
 import { Account, ServicePoint } from '../types';
@@ -8,7 +9,6 @@ interface ProfileModalProps {
   currentAccount: Account;
   servicePoints: ServicePoint[];
   onAccountUpdate: (updated: Account) => void;
-  onSwitchAccount: (accountKey: 'doctor' | 'coordinator' | 'admin') => void;
 }
 
 export const ProfileModal: React.FC<ProfileModalProps> = ({
@@ -16,12 +16,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   onClose,
   currentAccount,
   servicePoints,
-  onAccountUpdate,
-  onSwitchAccount,
 }) => {
   const [fullName, setFullName] = useState(currentAccount.fullName);
-  const [phoneNumber, setPhoneNumber] = useState(currentAccount.phoneNumber || '0901234567');
-  const [email, setEmail] = useState(currentAccount.email || `${currentAccount.username}@phongkham.vn`);
+  const [phoneNumber, setPhoneNumber] = useState(currentAccount.phoneNumber || '');
+  const [email, setEmail] = useState(currentAccount.email || '');
   const [isSaving, setIsSaving] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -54,14 +52,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         throw new Error(err.message || 'Lỗi khi cập nhật hồ sơ cá nhân.');
       }
 
-      const updatedData = await res.json();
-      onAccountUpdate({
-        ...currentAccount,
-        fullName: updatedData.full_name || fullName,
-        phoneNumber: updatedData.phone_number || phoneNumber,
-        email: updatedData.email || email
-      });
-      setSuccessMsg('Đã cập nhật thông tin cá nhân thành công!');
+      setSuccessMsg('Yêu cầu đã gửi. Thông tin chỉ thay đổi sau khi Admin duyệt.');
       setTimeout(() => setSuccessMsg(null), 3000);
     } catch (err: unknown) {
       if (err instanceof Error) setErrorMsg(err.message);
@@ -186,52 +177,12 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 disabled={isSaving}
                 className="w-full py-2.5 bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white font-bold rounded-xl text-sm transition-all shadow-sm"
               >
-                {isSaving ? 'Đang lưu...' : 'Lưu Thay Đổi'}
+                {isSaving ? 'Đang gửi...' : 'Gửi yêu cầu cho Admin duyệt'}
               </button>
             </div>
           </form>
 
-          {/* Chuyển đổi nhanh tài khoản mẫu */}
-          <div className="pt-3 border-t border-slate-100 space-y-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block">
-              Chuyển nhanh tài khoản mẫu (Demo)
-            </span>
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => onSwitchAccount('doctor')}
-                className={`px-2 py-1.5 rounded-lg text-xs font-medium border text-center transition-all ${
-                  currentAccount.role === 'DOCTOR'
-                    ? 'border-emerald-500 bg-emerald-50 text-emerald-800 font-bold'
-                    : 'border-slate-200 hover:bg-slate-50 text-slate-600'
-                }`}
-              >
-                BS. Nguyễn Văn An
-              </button>
-              <button
-                type="button"
-                onClick={() => onSwitchAccount('coordinator')}
-                className={`px-2 py-1.5 rounded-lg text-xs font-medium border text-center transition-all ${
-                  currentAccount.role === 'COORDINATOR'
-                    ? 'border-primary-500 bg-primary-50 text-primary-800 font-bold'
-                    : 'border-slate-200 hover:bg-slate-50 text-slate-600'
-                }`}
-              >
-                Thư ký Nguyễn Thị Mai
-              </button>
-              <button
-                type="button"
-                onClick={() => onSwitchAccount('admin')}
-                className={`px-2 py-1.5 rounded-lg text-xs font-medium border text-center transition-all ${
-                  currentAccount.role === 'ADMIN'
-                    ? 'border-purple-500 bg-purple-50 text-purple-800 font-bold'
-                    : 'border-slate-200 hover:bg-slate-50 text-slate-600'
-                }`}
-              >
-                Admin Hệ Thống
-              </button>
-            </div>
-          </div>
+
         </div>
       </div>
     </div>

@@ -77,6 +77,15 @@ class ConcurrentUpdateError(AppException):
         )
 
 
+class VisitAlreadyCompleted(AppException):
+    def __init__(self):
+        super().__init__(
+            code="VISIT_ALREADY_COMPLETED",
+            message="Lượt khám đã kết luận và hoàn tất, không thể hoàn tác dịch vụ.",
+            status_code=409,
+        )
+
+
 class UndoWindowExpired(AppException):
     def __init__(self, message: str = "Đã quá thời gian cho phép hoàn tác thao tác (60 giây)."):
         super().__init__(

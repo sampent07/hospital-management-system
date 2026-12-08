@@ -12,6 +12,7 @@ from app.api.v1 import (
     clinical_router,
     appointment_router,
     authorization_router,
+    notifications_router,
 )
 
 api_router = APIRouter()
@@ -28,3 +29,4 @@ api_router.include_router(patient_router.router)
 api_router.include_router(clinical_router.router)
 api_router.include_router(appointment_router.router)
 api_router.include_router(authorization_router.router)
+api_router.include_router(notifications_router.router)
