@@ -1,449 +1,688 @@
-import React, { useState, useEffect } from 'react';
-import { Route as RouteIcon, Sparkles, Users, Activity, User, PhoneCall, ShieldCheck, ChevronRight, RotateCw, X, CheckCircle2 } from 'lucide-react';
-import { LiveJourney } from './pages/LiveJourney';
-import { PackageAdvisor } from './pages/PackageAdvisor';
-import { QueueBoard } from './pages/QueueBoard';
-import { RouteDecisionModal } from './components/RouteDecisionModal';
-import { Route } from './types';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  ArrowLeft,
+  Bell,
+  Building2,
+  CircleUserRound,
+  Home,
+  LogOut,
+  Shapes,
+  Users,
+} from 'lucide-react';
+import { AuthPage } from './pages/AuthPage';
+import { AppointmentsPage } from './pages/AppointmentsPage';
+import { BookingPage } from './pages/BookingPage';
+import { BookingHistoryPage } from './pages/BookingHistoryPage';
+import { FeaturesPage } from './pages/FeaturesPage';
+import { DemoInvoicesPage } from './pages/DemoInvoicesPage';
+import { DemoPaymentPage } from './pages/DemoPaymentPage';
+import { FeaturePreviewPage } from './pages/FeaturePreviewPage';
+import { GuidePage } from './pages/GuidePage';
+import { HomePage } from './pages/HomePage';
+import { JourneyPage } from './pages/JourneyPage';
+import { PackagesPage } from './pages/PackagesPage';
+import { ProfilePage } from './pages/ProfilePage';
+import { QueuePage } from './pages/QueuePage';
+import { NotificationsPage } from './pages/NotificationsPage';
+import { HealthRecordHubPage } from './pages/HealthRecordHubPage';
+import { ManageProfilesPage } from './pages/ManageProfilesPage';
+import { EnterpriseHomePage, type HomeView } from './pages/EnterpriseHomePage';
+import { EnterpriseMembersPage } from './pages/EnterpriseMembersPage';
+import { EnterpriseProfilePage } from './pages/EnterpriseProfilePage';
+import { EnterpriseNotificationsPage } from './pages/EnterpriseNotificationsPage';
+import { clearSession, patientApi, readSession, saveSession } from './services/api';
+import type {
+  AuthSession,
+  CompanySummary,
+  CompanyExamBatchItem,
+  CompanyMemberItem,
+  HealthSummaryItem,
+  CompanyPackageOption,
+  PatientVisit,
+  NotificationItem,
+} from './types/api';
+import type { PatientPage, PreviewFeature } from './types/navigation';
+import { vi } from './i18n/vi';
+import { DEFAULT_FACILITY_TIMEZONE } from './utils/facilityTime';
 
-export const App: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'journey' | 'advisor' | 'queues'>('journey');
-  const [currentRoute, setCurrentRoute] = useState<Route | null>(null);
-  const [proposedRoute, setProposedRoute] = useState<Route | null>(null);
-  const [isRecalculating, setIsRecalculating] = useState<boolean>(false);
-  const [toastNotice, setToastNotice] = useState<{ title: string; message: string } | null>(null);
-  const [isSubmittingDecision, setIsSubmittingDecision] = useState<boolean>(false);
+/** Các trang gốc của cổng bệnh nhân cá nhân */
+const ROOT_PATIENT_PAGES: ReadonlySet<PatientPage> = new Set(['home', 'features', 'notifications', 'profile']);
 
-  const showToast = (message: string, title: string = 'Thông Báo Lộ Trình') => {
-    setToastNotice({ title, message });
-  };
+export function App() {
+  const [session, setSession] = useState<AuthSession | null>(() => readSession());
+  const [page, setPage] = useState<PatientPage>('home');
+  const [previewFeature, setPreviewFeature] = useState<PreviewFeature>('results');
+  const [activeVisitId, setActiveVisitId] = useState<string | null>(null);
+  const [homeSubView, setHomeSubView] = useState<HomeView>('menu');
+  const [signedOut, setSignedOut] = useState(false);
+  const [facilityTimezone, setFacilityTimezone] = useState(DEFAULT_FACILITY_TIMEZONE);
 
-  // Mẫu lượt khám ban đầu để demo mượt mà
-  const visitId = 'VK-20261111-001';
+  // Dữ liệu doanh nghiệp
+  const [company, setCompany] = useState<CompanySummary | null>(null);
+  const [batches, setBatches] = useState<CompanyExamBatchItem[]>([]);
+  const [members, setMembers] = useState<CompanyMemberItem[]>([]);
+  const [summaries, setSummaries] = useState<HealthSummaryItem[]>([]);
+  const [packages, setPackages] = useState<CompanyPackageOption[]>([]);
+  const [enterpriseNotifications, setEnterpriseNotifications] = useState<NotificationItem[]>([]);
+  const [enterpriseNotificationsError, setEnterpriseNotificationsError] = useState<string | null>(null);
+  const [loadingCompany, setLoadingCompany] = useState(false);
+  const [enterpriseDataError, setEnterpriseDataError] = useState<string | null>(null);
+  const seenEnterpriseNotificationIdsRef = useRef<Set<string>>(new Set());
 
-  // Tự động đóng thông báo sau 3 giây
-  useEffect(() => {
-    if (toastNotice) {
-      const timer = setTimeout(() => {
-        setToastNotice(null);
-      }, 3000);
-      return () => clearTimeout(timer);
-    }
-  }, [toastNotice]);
+  // Số lượng thông báo chưa đọc của bệnh nhân cá nhân
+  const [patientUnreadNotifsCount, setPatientUnreadNotifsCount] = useState<number>(0);
 
-  // Khởi tạo lộ trình mẫu
-  useEffect(() => {
-    // Tạo lộ trình mẫu ban đầu
-    const mockRoute: Route = {
-      id: 'route-initial-01',
-      visitId: visitId,
-      version: 1,
-      creationReason: 'INITIAL',
-      status: 'ACTIVE',
-      suggestionSource: 'AI_RL',
-      estimatedTotalDurationSeconds: 3120, // 52 phút
-      steps: [
-        {
-          id: 'step-01',
-          stepOrder: 1,
-          serviceId: 'es-01-kham-noi',
-          serviceName: 'Khám Nội Tổng Quát',
-          servicePointId: 'sp-02-internal',
-          servicePointName: 'Phòng Khám Nội',
-          roomNumber: 'Phòng 101',
-          status: 'IN_PROGRESS',
-          estimatedWaitSeconds: 300,
-          estimatedServiceSeconds: 600
-        },
-        {
-          id: 'step-02',
-          stepOrder: 2,
-          serviceId: 'es-05-xn-mau',
-          serviceName: 'Tổng Phân Tích Tế Bào Máu (CBC)',
-          servicePointId: 'sp-06-lab',
-          servicePointName: 'Phòng Lấy Mẫu Xét Nghiệm',
-          roomNumber: 'Phòng XN-02',
-          status: 'NOT_STARTED',
-          estimatedWaitSeconds: 480,
-          estimatedServiceSeconds: 240
-        },
-        {
-          id: 'step-03',
-          stepOrder: 3,
-          serviceId: 'es-04-xq-nguc',
-          serviceName: 'Chụp X-Quang Ngực Thẳng',
-          servicePointId: 'sp-05-xray',
-          servicePointName: 'Phòng Chụp X-Quang',
-          roomNumber: 'Phòng CĐHA-01',
-          status: 'NOT_STARTED',
-          estimatedWaitSeconds: 900,
-          estimatedServiceSeconds: 360
-        }
-      ]
-    };
-    setCurrentRoute(mockRoute);
+  // Navigation history stack
+  const pageHistoryRef = useRef<PatientPage[]>([]);
+
+  // Handler tuỳ chỉnh được trang con đăng ký để xử lý nút Back nội bộ
+  // (ví dụ: lùi step đặt khám, đóng modal bác sĩ, lùi section hồ sơ)
+  const customBackHandlerRef = useRef<(() => boolean) | null>(null);
+
+  const registerBackHandler = useCallback((handler: (() => boolean) | null) => {
+    customBackHandlerRef.current = handler;
   }, []);
 
-  // Yêu cầu tính lại lộ trình
-  const handleRecalculate = async () => {
-    setActiveTab('journey');
-    setIsRecalculating(true);
-    setToastNotice(null);
+  // Xác định người dùng có phải là tài khoản quản lý Doanh nghiệp hay không
+  const isEnterpriseUser = Boolean(company) || session?.username === 'fpt_enterprise';
 
-    try {
-      const res = await fetch(`/api/v1/routes/visits/${visitId}/recalculate`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer mock-token`
-        },
-        body: JSON.stringify({ is_proxy_action: false })
-      });
-
-      if (res.ok) {
-        const data: Route = await res.json();
-        if (data.isBetter && data.steps.length > 0) {
-          setProposedRoute(data);
-        } else {
-          showToast(data.message || 'Lộ trình hiện tại đã tối ưu, bạn không cần thay đổi.');
-        }
+  const navigateTo = useCallback((nextPage: PatientPage) => {
+    if (isEnterpriseUser) {
+      if (nextPage === 'batches') {
+        setHomeSubView('openBatch');
+        setPage('home');
+        return;
+      }
+      if (nextPage === 'summaries') {
+        setHomeSubView('healthReport');
+        setPage('home');
+        return;
+      }
+      if (nextPage === 'packages') {
+        setHomeSubView('packageHistory');
+        setPage('home');
+        return;
+      }
+      if (nextPage === 'booking') {
+        setHomeSubView('orderPackage');
+        setPage('home');
+        return;
+      }
+      if (nextPage === 'home') {
+        setHomeSubView('menu');
+        pageHistoryRef.current = [];
       } else {
-        // Mô phỏng phương án tối ưu nếu API chưa có visit này
-        setTimeout(() => {
-          const improvedRoute: Route = {
-            id: 'route-recalc-02',
-            visitId: visitId,
-            version: (currentRoute?.version || 1) + 1,
-            creationReason: 'RECALC_REQUEST',
-            status: 'ACTIVE',
-            suggestionSource: 'AI_RL',
-            estimatedTotalDurationSeconds: 2400, // 40 phút (tiết kiệm 12 phút!)
-            steps: [
-              {
-                id: 'step-new-01',
-                stepOrder: 1,
-                serviceId: 'es-01-kham-noi',
-                serviceName: 'Khám Nội Tổng Quát',
-                servicePointId: 'sp-02-internal',
-                servicePointName: 'Phòng Khám Nội',
-                roomNumber: 'Phòng 101',
-                status: 'IN_PROGRESS',
-                estimatedWaitSeconds: 300,
-                estimatedServiceSeconds: 600
-              },
-              {
-                id: 'step-new-02',
-                stepOrder: 2,
-                serviceId: 'es-04-xq-nguc',
-                serviceName: 'Chụp X-Quang Ngực Thẳng',
-                servicePointId: 'sp-05-xray',
-                servicePointName: 'Phòng Chụp X-Quang (Đang vắng)',
-                roomNumber: 'Phòng CĐHA-01',
-                status: 'NOT_STARTED',
-                estimatedWaitSeconds: 180,
-                estimatedServiceSeconds: 360
-              },
-              {
-                id: 'step-new-03',
-                stepOrder: 3,
-                serviceId: 'es-05-xn-mau',
-                serviceName: 'Tổng Phân Tích Tế Bào Máu (CBC)',
-                servicePointId: 'sp-06-lab',
-                servicePointName: 'Phòng Lấy Mẫu Xét Nghiệm',
-                roomNumber: 'Phòng XN-02',
-                status: 'NOT_STARTED',
-                estimatedWaitSeconds: 420,
-                estimatedServiceSeconds: 240
-              }
-            ]
-          };
-          setProposedRoute(improvedRoute);
-          setIsRecalculating(false);
-        }, 1200);
+        const history = pageHistoryRef.current;
+        if (history.length === 0 || history[history.length - 1] !== nextPage) {
+          history.push(nextPage);
+        }
+        if (history.length > 20) history.shift();
       }
-    } catch {
-      setIsRecalculating(false);
+      setPage(nextPage);
+      return;
     }
-  };
 
-  // Bệnh nhân chấp nhận lộ trình mới
-  const handleAcceptRoute = async (routeId: string) => {
-    setIsSubmittingDecision(true);
-    try {
-      await fetch(`/api/v1/routes/${routeId}/decision`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer mock-token`
-        },
-        body: JSON.stringify({ decision_type: 'ACCEPTED_NEW', is_proxy_action: false })
-      });
-    } catch {
-      // ignore
-    } finally {
-      if (proposedRoute) {
-        setCurrentRoute(proposedRoute);
+    // Điều hướng cho cổng Bệnh nhân cá nhân
+    setPage((currentPage) => {
+      if (ROOT_PATIENT_PAGES.has(nextPage)) {
+        pageHistoryRef.current = [];
+      } else {
+        const history = pageHistoryRef.current;
+        if (history.length === 0 || history[history.length - 1] !== currentPage) {
+          history.push(currentPage);
+        }
+        if (history.length > 20) history.shift();
       }
-      setProposedRoute(null);
-      setIsSubmittingDecision(false);
-      showToast('Đã áp dụng lộ trình mới thành công! Chúc bạn có trải nghiệm khám thuận tiện.');
-    }
-  };
+      return nextPage;
+    });
+  }, [isEnterpriseUser]);
 
-  // Bệnh nhân từ chối, giữ lộ trình cũ
-  const handleRejectRoute = async (routeId: string) => {
-    setIsSubmittingDecision(true);
+  const goBack = useCallback(() => {
+    // Nếu trang con đăng ký custom handler, thử dùng trước (lùi step, đóng modal...)
+    if (customBackHandlerRef.current) {
+      const handled = customBackHandlerRef.current();
+      if (handled) return; // handler đã xử lý nội bộ, không pop history
+    }
+    const history = pageHistoryRef.current;
+    const previousPage = history.pop() ?? 'home';
+    setPage(previousPage);
+  }, []);
+
+  const selectVisit = useCallback((visitId: string) => setActiveVisitId(visitId), []);
+  const checkedIn = useCallback((visit: PatientVisit) => {
+    setActiveVisitId(visit.id);
+    navigateTo('journey');
+  }, [navigateTo]);
+
+  const preview = useCallback((feature: PreviewFeature) => {
+    setPreviewFeature(feature);
+    navigateTo('featurePreview');
+  }, [navigateTo]);
+
+  // Xoá custom back handler mỗi khi chuyển trang để handler cũ không bị giữ lại
+  useEffect(() => {
+    customBackHandlerRef.current = null;
+  }, [page]);
+
+  useEffect(() => {
+    void patientApi
+      .publicConfig()
+      .then((config) => setFacilityTimezone(config.facility_timezone))
+      .catch(() => undefined);
+  }, []);
+
+  // Lắng nghe sự kiện token hết hạn
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      clearSession();
+      setSession(null);
+      setCompany(null);
+      setActiveVisitId(null);
+      setPage('home');
+      pageHistoryRef.current = [];
+      setSignedOut(true);
+    };
+    window.addEventListener('auth:unauthorized', handleUnauthorized);
+    return () => window.removeEventListener('auth:unauthorized', handleUnauthorized);
+  }, []);
+
+  // Tải thông tin lượt khám cho bệnh nhân
+  useEffect(() => {
+    if (!session || isEnterpriseUser) return;
+    void patientApi.visits(session.access_token).then((vList) => {
+      if (vList[0]) setActiveVisitId((curr) => curr ?? vList[0].id);
+    }).catch(() => undefined);
+  }, [session, isEnterpriseUser]);
+
+  // Tải số lượng thông báo chưa đọc cho bệnh nhân cá nhân
+  const loadPatientNotificationsCount = useCallback(async () => {
+    if (!session || isEnterpriseUser) return;
     try {
-      await fetch(`/api/v1/routes/${routeId}/decision`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer mock-token`
-        },
-        body: JSON.stringify({ decision_type: 'KEPT_EXISTING', is_proxy_action: false })
-      });
+      const notifs = await patientApi.myNotifications(session.access_token);
+      const unread = notifs.filter((n) => !n.is_read).length;
+      setPatientUnreadNotifsCount(unread);
     } catch {
-      // ignore
+      // Bỏ qua lỗi
+    }
+  }, [session, isEnterpriseUser]);
+
+  useEffect(() => {
+    void loadPatientNotificationsCount();
+
+    const refreshVisibleNotifications = () => {
+      if (document.visibilityState === 'visible') {
+        void loadPatientNotificationsCount();
+      }
+    };
+    const intervalId = window.setInterval(refreshVisibleNotifications, 15000);
+    window.addEventListener('focus', refreshVisibleNotifications);
+    document.addEventListener('visibilitychange', refreshVisibleNotifications);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', refreshVisibleNotifications);
+      document.removeEventListener('visibilitychange', refreshVisibleNotifications);
+    };
+  }, [loadPatientNotificationsCount, page]);
+
+  // Tải dữ liệu Doanh nghiệp nếu tài khoản có đại diện công ty
+  const loadEnterpriseData = useCallback(async () => {
+    if (!session) return;
+    setLoadingCompany(true);
+    setEnterpriseDataError(null);
+    try {
+      const comp = await patientApi.managedCompany(session.access_token);
+      if (!comp) {
+        throw new Error('Tài khoản chưa được liên kết với hồ sơ doanh nghiệp.');
+      }
+      setCompany(comp);
+
+      const [b, m, s, p] = await Promise.all([
+        patientApi.companyBatches(session.access_token, comp.id),
+        patientApi.companyMembers(session.access_token, comp.id),
+        patientApi.companyHealthSummaries(session.access_token, comp.id),
+        patientApi.companyPackages(session.access_token, comp.id),
+      ]);
+      setBatches(b);
+      setMembers(m);
+      setSummaries(s);
+      setPackages(p);
+    } catch (err) {
+      console.error('Không thể tải dữ liệu doanh nghiệp:', err);
+      setEnterpriseDataError(
+        err instanceof Error ? err.message : 'Không thể tải dữ liệu doanh nghiệp.',
+      );
     } finally {
-      setProposedRoute(null);
-      setIsSubmittingDecision(false);
-      showToast('Đã giữ nguyên lộ trình hiện tại của bạn.');
+      setLoadingCompany(false);
     }
-  };
+  }, [session]);
 
-  const navItems = [
-    {
-      id: 'journey' as const,
-      name: 'Lộ Trình Khám',
-      desc: 'Hành trình & thứ tự phòng khám',
-      icon: RouteIcon,
-      badge: currentRoute ? `${currentRoute.steps.filter((s) => s.status === 'COMPLETED').length}/${currentRoute.steps.length}` : undefined
-    },
-    {
-      id: 'advisor' as const,
-      name: 'Gợi Ý Gói Khám',
-      desc: 'Khảo sát nhu cầu sức khỏe',
-      icon: Sparkles
-    },
-    {
-      id: 'queues' as const,
-      name: 'Bảng Chờ Viện',
-      desc: 'Tình trạng tải các điểm khám',
-      icon: Users
+  const loadEnterpriseNotifications = useCallback(async () => {
+    if (!session) return;
+    try {
+      const notifications = await patientApi.myNotifications(session.access_token);
+      const hasNewApproval = notifications.some(
+        (notification) =>
+          notification.notification_type === 'COMPANY_BATCH_APPROVED' &&
+          !seenEnterpriseNotificationIdsRef.current.has(notification.id),
+      );
+      seenEnterpriseNotificationIdsRef.current = new Set(notifications.map((notification) => notification.id));
+      setEnterpriseNotifications(notifications);
+      setEnterpriseNotificationsError(null);
+
+      if (hasNewApproval && company) {
+        try {
+          setBatches(await patientApi.companyBatches(session.access_token, company.id));
+        } catch (err) {
+          console.error('Không thể làm mới danh sách đợt khám sau khi được duyệt:', err);
+        }
+      }
+    } catch (err) {
+      setEnterpriseNotificationsError(
+        err instanceof Error ? err.message : 'Không thể tải thông báo doanh nghiệp.',
+      );
     }
-  ];
+  }, [company, session]);
 
-  return (
-    <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
-      {/* Top Header */}
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-30 px-4 md:px-8 py-3.5 flex items-center justify-between shadow-sm">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-blue-700 to-indigo-600 text-white flex items-center justify-center shadow-md">
-            <Activity className="w-6 h-6" />
-          </div>
-          <div>
-            <h1 className="text-base font-extrabold text-slate-900 tracking-tight">Cổng Bệnh Nhân Smart OPD</h1>
-            <p className="text-xs text-slate-500 hidden sm:block">Điều phối khám ngoại trú & tối ưu thời gian chờ</p>
-          </div>
-        </div>
+  const markEnterpriseNotificationRead = useCallback(async (notificationId: string) => {
+    if (!session) return;
+    try {
+      await patientApi.markNotificationRead(session.access_token, notificationId);
+      setEnterpriseNotifications((current) =>
+        current.map((notification) =>
+          notification.id === notificationId ? { ...notification, is_read: true } : notification,
+        ),
+      );
+      setEnterpriseNotificationsError(null);
+    } catch (err) {
+      setEnterpriseNotificationsError(
+        err instanceof Error ? err.message : 'Không thể đánh dấu thông báo đã đọc.',
+      );
+    }
+  }, [session]);
 
-        {/* Thông tin nhanh bệnh nhân trên Header */}
-        <div className="flex items-center gap-3">
-          <div className="text-right hidden sm:block">
-            <div className="text-xs font-bold text-slate-800">Lê Văn Hùng</div>
-            <div className="text-[11px] text-slate-500 font-mono">Mã BN: BN-20261111 • Nam, 38 tuổi</div>
-          </div>
-          <div className="flex items-center gap-2 bg-blue-50 border border-blue-200 rounded-2xl px-3 py-1.5 shadow-sm">
-            <span className="text-[11px] font-semibold text-blue-700">STT Khám:</span>
-            <span className="text-sm font-black text-blue-900">#001</span>
-          </div>
-        </div>
-      </header>
+  const markAllEnterpriseNotificationsRead = useCallback(async () => {
+    if (!session) return;
+    try {
+      await patientApi.markAllNotificationsRead(session.access_token);
+      setEnterpriseNotifications((current) =>
+        current.map((notification) => ({ ...notification, is_read: true })),
+      );
+      setEnterpriseNotificationsError(null);
+    } catch (err) {
+      setEnterpriseNotificationsError(
+        err instanceof Error ? err.message : 'Không thể đánh dấu tất cả thông báo đã đọc.',
+      );
+    }
+  }, [session]);
 
-      {/* Main Container: Bố cục 2 Cột (Sidebar Trái Xếp Dọc 3 Mục + Nội Dung Phải Rộng Rãi) */}
-      <div className="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 lg:p-8 flex flex-col md:flex-row gap-6">
-        {/* Sidebar Bên Trái: Xếp 3 mục theo hàng dọc, liên tiếp nhau */}
-        <aside className="w-full md:w-72 lg:w-80 shrink-0 space-y-5">
-          {/* Menu Điều Hướng Dọc 4 Mục */}
-          <div className="bg-white p-3 rounded-3xl border-2 border-blue-200 shadow-sm space-y-1.5">
-            <div className="px-3 pt-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Chức Năng Chính
-            </div>
+  useEffect(() => {
+    if (session) {
+      void loadEnterpriseData();
+    }
+  }, [session, loadEnterpriseData]);
 
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
+  useEffect(() => {
+    if (!session || !isEnterpriseUser) {
+      setEnterpriseNotifications([]);
+      setEnterpriseNotificationsError(null);
+      seenEnterpriseNotificationIdsRef.current.clear();
+      return;
+    }
 
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => setActiveTab(item.id)}
-                  className={`w-full flex items-center justify-between p-3 rounded-2xl text-left transition-all ${
-                    isActive
-                      ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20 font-bold'
-                      : 'hover:bg-slate-100 text-slate-700'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <div
-                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                        isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
-                      }`}
-                    >
-                      <Icon className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <div className="text-sm leading-tight">{item.name}</div>
-                      <div className={`text-[11px] leading-tight mt-0.5 ${isActive ? 'text-blue-100' : 'text-slate-400'}`}>
-                        {item.desc}
-                      </div>
-                    </div>
-                  </div>
+    void loadEnterpriseNotifications();
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void loadEnterpriseNotifications();
+    }, 15000);
+    window.addEventListener('focus', loadEnterpriseNotifications);
+    document.addEventListener('visibilitychange', loadEnterpriseNotifications);
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', loadEnterpriseNotifications);
+      document.removeEventListener('visibilitychange', loadEnterpriseNotifications);
+    };
+  }, [session, isEnterpriseUser, loadEnterpriseNotifications]);
 
-                  <div className="flex items-center gap-1.5">
-                    {item.badge && (
-                      <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                          isActive ? 'bg-white text-blue-700' : 'bg-blue-100 text-blue-700'
-                        }`}
-                      >
-                        {item.badge}
-                      </span>
-                    )}
-                    <ChevronRight className={`w-4 h-4 ${isActive ? 'text-white' : 'text-slate-300'}`} />
-                  </div>
+  const authenticate = useCallback((nextSession: AuthSession) => {
+    saveSession(nextSession);
+    setSession(nextSession);
+    setPage('home');
+    pageHistoryRef.current = [];
+    setSignedOut(false);
+  }, []);
+
+  function signOut() {
+    clearSession();
+    setSession(null);
+    setCompany(null);
+    setActiveVisitId(null);
+    setBatches([]);
+    setMembers([]);
+    setSummaries([]);
+    setPackages([]);
+    setPage('home');
+    pageHistoryRef.current = [];
+    setSignedOut(true);
+  }
+
+  if (!session) {
+    return (
+      <>
+        <AuthPage onAuthenticated={authenticate} facilityTimezone={facilityTimezone} />
+        {signedOut && <p className="sr-only" role="status">{vi.signOutConfirm}</p>}
+      </>
+    );
+  }
+
+  // =========================================================================
+  // GIAO DIỆN 1: CỔNG DOANH NGHIỆP (Tài khoản đại diện doanh nghiệp / fpt_enterprise)
+  // =========================================================================
+  if (isEnterpriseUser) {
+    const pendingCount = members.filter((m) => m.company_join_status === 'CHO_DUYET').length;
+    const unreadNotificationCount = enterpriseNotifications.filter((notification) => !notification.is_read).length;
+
+    return (
+      <div className="app-backdrop min-h-screen text-slate-900">
+        <div className="app-shell min-h-screen bg-[#f7f9fc] pb-[calc(5.4rem+env(safe-area-inset-bottom))]">
+          {/* Header Cổng Doanh Nghiệp */}
+          <header className="app-header sticky top-0 z-30 px-5 pb-3 pt-[calc(env(safe-area-inset-top)+.8rem)]">
+            <div className="flex items-center gap-3">
+              {page !== 'home' && (
+                <button onClick={goBack} aria-label="Quay lại" title="Quay lại" className="icon-button">
+                  <ArrowLeft size={19} aria-hidden="true" />
                 </button>
-              );
-            })}
-
-            {/* Mục Thứ 4: Lộ Trình Tối Ưu Hơn */}
-            <div className="pt-2 border-t border-slate-100">
-              <button
-                onClick={handleRecalculate}
-                disabled={isRecalculating}
-                className="w-full flex items-center justify-between p-3 rounded-2xl text-left transition-all hover:bg-slate-100 text-slate-700 group"
-              >
-                <div className="flex items-center gap-3">
-                  <div
-                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-slate-100 text-slate-600 ${
-                      isRecalculating ? 'animate-spin text-blue-600' : ''
-                    }`}
-                  >
-                    <RotateCw className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <div className="text-sm font-bold leading-tight text-slate-800">Lộ Trình Tối Ưu Hơn</div>
-                    <div className="text-[11px] leading-tight mt-0.5 text-slate-400">
-                      {isRecalculating ? 'Đang phân tích lưu lượng...' : 'Tìm phương án nhanh hơn'}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center">
-                  <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-slate-500 group-hover:translate-x-0.5 transition-all" />
-                </div>
+              )}
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-sm shrink-0">
+                <Building2 size={22} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <strong className="block text-[14px] font-extrabold tracking-tight text-slate-950 truncate">
+                  {company ? company.name : 'Cổng Doanh Nghiệp'}
+                </strong>
+                <span className="block truncate text-[11px] font-medium text-slate-500">
+                  {company ? `MST: ${company.tax_code} · Quản lý khám đoàn` : 'Smart OPD · Cổng Doanh Nghiệp'}
+                </span>
+              </div>
+              <button onClick={signOut} aria-label={vi.logout} title={vi.logout} className="icon-button">
+                <LogOut size={18} aria-hidden="true" />
               </button>
             </div>
-          </div>
+          </header>
 
-          {/* Thẻ Thông Tin Bệnh Nhân Chi Tiết (Khắc phục cảm giác trống vắng) */}
-          <div className="bg-white p-5 rounded-3xl border-2 border-blue-200 shadow-sm space-y-4 hidden md:block">
-            <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
-              <div className="w-8 h-8 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center">
-                <User className="w-4 h-4" />
+          {/* Nội dung chính Doanh nghiệp */}
+          <main className="mx-auto max-w-[28rem] px-5 pb-6 pt-5">
+            {enterpriseDataError && (
+              <div role="alert" className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                <p>{enterpriseDataError}</p>
+                <button
+                  type="button"
+                  onClick={() => void loadEnterpriseData()}
+                  className="mt-2 font-bold underline underline-offset-2"
+                >
+                  Thử tải lại dữ liệu
+                </button>
               </div>
-              <div>
-                <div className="text-xs text-slate-400 font-medium">Hồ Sơ Bệnh Nhân</div>
-                <div className="text-sm font-bold text-slate-800">Lê Văn Hùng</div>
-              </div>
-            </div>
+            )}
+            {page === 'home' && company && (
+              <EnterpriseHomePage
+                token={session.access_token}
+                company={company}
+                batches={batches}
+                packages={packages}
+                members={members}
+                summaries={summaries}
+                facilityTimezone={facilityTimezone}
+                initialView={homeSubView}
+                onViewChange={(v) => setHomeSubView(v)}
+                onRefresh={loadEnterpriseData}
+              />
+            )}
 
-            <div className="space-y-2 text-xs">
-              <div className="flex items-center justify-between text-slate-600">
-                <span>Mã Lượt Khám:</span>
-                <span className="font-mono font-bold text-slate-800">{visitId}</span>
-              </div>
-              <div className="flex items-center justify-between text-slate-600">
-                <span>Trạng Thái:</span>
-                <span className="font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">
-                  Đang Khám
-                </span>
-              </div>
-              <div className="flex items-center justify-between text-slate-600">
-                <span>BHYT / CCCD:</span>
-                <span className="flex items-center gap-1 text-slate-700 font-medium">
-                  <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
-                  Đã Xác Thực
-                </span>
-              </div>
-            </div>
+            {page === 'notifications' && (
+              <EnterpriseNotificationsPage
+                batches={batches}
+                members={members}
+                summaries={summaries}
+                notifications={enterpriseNotifications}
+                notificationsError={enterpriseNotificationsError}
+                onNavigate={navigateTo}
+                onMarkRead={markEnterpriseNotificationRead}
+                onMarkAllRead={markAllEnterpriseNotificationsRead}
+              />
+            )}
 
-            {/* Trợ giúp nhanh */}
-            <div className="p-3 bg-blue-50/60 rounded-2xl border border-blue-100 space-y-1.5">
-              <div className="text-[11px] font-bold text-blue-900 flex items-center gap-1.5">
-                <PhoneCall className="w-3.5 h-3.5 text-blue-600" />
-                <span>Hỗ Trợ Bệnh Nhân</span>
-              </div>
-              <p className="text-[11px] text-blue-700 leading-snug">
-                Nếu cần điều phối viên hỗ trợ di chuyển, vui lòng liên hệ <strong>Quầy Lễ Tân (Tầng 1)</strong> hoặc hotline <strong>1900 8899</strong>.
-              </p>
-            </div>
-          </div>
-        </aside>
+            {page === 'members' && company && (
+              <EnterpriseMembersPage
+                token={session.access_token}
+                companyId={company.id}
+                members={members}
+                onRefresh={loadEnterpriseData}
+              />
+            )}
 
-        {/* Cột Phải: Nội Dung Chính Mở Rộng Rộng Rãi */}
-        <main className="flex-1 min-w-0">
-          {activeTab === 'journey' && (
-            <LiveJourney
-              currentRoute={currentRoute}
+            {page === 'profile' && company && (
+              <EnterpriseProfilePage
+                token={session.access_token}
+                company={company}
+                packages={packages}
+                onCompanyUpdated={(updated) => setCompany(updated)}
+              />
+            )}
+
+            {!company && loadingCompany && (
+              <div className="py-16 text-center text-xs text-slate-400">Đang tải dữ liệu doanh nghiệp...</div>
+            )}
+          </main>
+
+          {/* Thanh điều hướng Doanh nghiệp (4 mục: Trang chủ, Thông báo, Nhân sự, Doanh nghiệp) */}
+          <nav aria-label="Điều hướng Doanh nghiệp" className="bottom-navigation">
+            <NavItem
+              page="home"
+              active={page}
+              onClick={navigateTo}
+              icon={<Home size={20} />}
+              label="Trang chủ"
             />
-          )}
-          {activeTab === 'advisor' && (
-            <PackageAdvisor
-              onRegisterSuccess={(pkgName) =>
-                showToast(
-                  `Đã ghi nhận yêu cầu đăng ký "${pkgName}". Vui lòng đến Quầy Lễ Tân (Tầng 1) để nhận số thứ tự và hoàn tất thủ tục.`,
-                  'Đăng Ký Thành Công'
-                )
-              }
+            <NavItem
+              page="notifications"
+              active={page}
+              onClick={navigateTo}
+              icon={<Bell size={20} />}
+              label="Thông báo"
+              badge={unreadNotificationCount > 0 ? unreadNotificationCount : undefined}
             />
-          )}
-          {activeTab === 'queues' && <QueueBoard />}
-        </main>
-      </div>
-
-      {/* Cửa Sổ Nhỏ Thông Báo Nổi (Toast Notification) - Có Nút Đóng & Tự Biến Mất */}
-      {toastNotice && (
-        <div className="fixed top-20 right-4 sm:right-8 z-50 max-w-sm w-full bg-white border-2 border-emerald-300 rounded-3xl shadow-2xl p-4 flex items-start gap-3 animate-in fade-in slide-in-from-top-4 duration-300">
-          <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5 shadow-sm">
-            <CheckCircle2 className="w-5 h-5" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="text-xs font-bold text-slate-900">
-              {toastNotice.title}
-            </div>
-            <p className="text-xs text-slate-600 mt-1 leading-relaxed">{toastNotice.message}</p>
-          </div>
-          <button
-            onClick={() => setToastNotice(null)}
-            className="p-1 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors shrink-0"
-            title="Đóng thông báo"
-          >
-            <X className="w-4 h-4" />
-          </button>
+            <NavItem
+              page="members"
+              active={page}
+              onClick={navigateTo}
+              icon={<Users size={20} />}
+              label="Nhân sự"
+              badge={pendingCount > 0 ? pendingCount : undefined}
+            />
+            <NavItem
+              page="profile"
+              active={page}
+              onClick={navigateTo}
+              icon={<Building2 size={20} />}
+              label="Doanh nghiệp"
+            />
+          </nav>
         </div>
-      )}
+      </div>
+    );
+  }
 
-      {/* Popup Bắt Buộc: Bệnh Nhân Quyết Định Chấp Nhận Hoặc Giữ Cũ */}
-      {proposedRoute && (
-        <RouteDecisionModal
-          proposedRoute={proposedRoute}
-          currentRoute={currentRoute}
-          onAccept={handleAcceptRoute}
-          onReject={handleRejectRoute}
-          isSubmitting={isSubmittingDecision}
-        />
-      )}
+  // =========================================================================
+  // GIAO DIỆN 2: CỔNG BỆNH NHÂN CÁ NHÂN (Tài khoản bệnh nhân thông thường)
+  // =========================================================================
+  const prevPage = pageHistoryRef.current.length > 0
+    ? pageHistoryRef.current[pageHistoryRef.current.length - 1]
+    : 'home';
+  const backLabel = prevPage === 'features' ? vi.backToFunctions : vi.backToHome;
+
+  const activePatientTab: PatientPage =
+    page === 'features' ? 'features' :
+    page === 'notifications' ? 'notifications' :
+    page === 'profile' ? 'profile' :
+    'home';
+
+  return (
+    <div className="app-backdrop min-h-screen text-slate-900">
+      <div className="app-shell min-h-screen bg-[#f7f9fc] pb-[calc(5.4rem+env(safe-area-inset-bottom))]">
+        {page !== 'home' && (
+          <header className="app-header sticky top-0 z-30 px-5 pb-3 pt-[calc(env(safe-area-inset-top)+.8rem)]">
+            <div className="flex items-center gap-3">
+              <button onClick={goBack} aria-label={backLabel} title={backLabel} className="icon-button">
+                <ArrowLeft size={19} aria-hidden="true" />
+              </button>
+              <img src="/icons/smart-opd.svg" alt="" className="h-10 w-10 rounded-2xl shadow-sm" />
+              <div className="min-w-0 flex-1">
+                <strong className="block text-[15px] font-extrabold tracking-tight text-slate-950 truncate">
+                  {vi.hospitalDemoName}
+                </strong>
+                <span className="block truncate text-[11px] font-medium text-slate-500">
+                  {vi.appName} · {vi.patientPortal}
+                </span>
+              </div>
+              <button onClick={signOut} aria-label={vi.logout} title={vi.logout} className="icon-button">
+                <LogOut size={18} aria-hidden="true" />
+              </button>
+            </div>
+          </header>
+        )}
+
+        <main className="mx-auto max-w-[28rem] px-5 pb-6 pt-5">
+          {page === 'home' && (
+            <HomePage token={session.access_token} onNavigate={navigateTo} onPreview={preview} onSignOut={signOut} />
+          )}
+          {page === 'features' && (
+            <FeaturesPage onNavigate={navigateTo} onPreview={preview} onRegisterBack={registerBackHandler} />
+          )}
+          {page === 'booking' && (
+            <BookingPage token={session.access_token} facilityTimezone={facilityTimezone} onNavigate={navigateTo} onRegisterBack={registerBackHandler} />
+          )}
+          {page === 'bookingHistory' && (
+            <BookingHistoryPage token={session.access_token} facilityTimezone={facilityTimezone} onNavigate={navigateTo} />
+          )}
+          {page === 'appointments' && (
+            <AppointmentsPage token={session.access_token} facilityTimezone={facilityTimezone} onCheckIn={checkedIn} onNavigate={navigateTo} />
+          )}
+          {page === 'journey' && (
+            <JourneyPage token={session.access_token} facilityTimezone={facilityTimezone} selectedVisitId={activeVisitId} onSelectVisit={selectVisit} />
+          )}
+          {page === 'queues' && (
+            <QueuePage token={session.access_token} visitId={activeVisitId} />
+          )}
+          {page === 'hospitalFees' && (
+            <DemoPaymentPage token={session.access_token} facilityTimezone={facilityTimezone} onNavigate={navigateTo} />
+          )}
+          {page === 'invoices' && (
+            <DemoInvoicesPage token={session.access_token} facilityTimezone={facilityTimezone} onNavigate={navigateTo} />
+          )}
+          {page === 'packages' && (
+            <PackagesPage token={session.access_token} facilityTimezone={facilityTimezone} onNavigate={navigateTo} />
+          )}
+          {page === 'healthRecordHub' && (
+            <HealthRecordHubPage token={session.access_token} facilityTimezone={facilityTimezone} onNavigate={navigateTo} onRegisterBack={registerBackHandler} />
+          )}
+          {/* Shortcut từ menu Chức năng → mở thẳng màn hình kết quả cận lâm sàng */}
+          {page === 'labResultsShortcut' && (
+            <HealthRecordHubPage token={session.access_token} facilityTimezone={facilityTimezone} onNavigate={navigateTo} onRegisterBack={registerBackHandler} initialShortcut="lab_results" />
+          )}
+          {/* Quản lý hồ sơ người thân: chỉnh sửa và xóa */}
+          {page === 'manageProfiles' && (
+            <ManageProfilesPage token={session.access_token} />
+          )}
+          {page === 'notifications' && (
+            <NotificationsPage
+              token={session.access_token}
+              onNotificationsRead={loadPatientNotificationsCount}
+            />
+          )}
+          {page === 'profile' && (
+            <ProfilePage token={session.access_token} />
+          )}
+          {page === 'guide' && (
+            <GuidePage onNavigate={navigateTo} />
+          )}
+          {page === 'featurePreview' && (
+            <FeaturePreviewPage feature={previewFeature} />
+          )}
+        </main>
+
+        {/* Thanh điều hướng Bệnh nhân cá nhân (Trang chủ, Chức năng, Thông báo, Hồ sơ) */}
+        <nav aria-label="Điều hướng chính" className="bottom-navigation">
+          <NavItem
+            page="home"
+            active={activePatientTab}
+            onClick={navigateTo}
+            icon={<Home size={20} />}
+            label="Trang chủ"
+          />
+          <NavItem
+            page="features"
+            active={activePatientTab}
+            onClick={navigateTo}
+            icon={<Shapes size={20} />}
+            label="Chức năng"
+          />
+          <NavItem
+            page="notifications"
+            active={activePatientTab}
+            onClick={navigateTo}
+            icon={<Bell size={20} />}
+            label="Thông báo"
+            badge={patientUnreadNotifsCount > 0 ? patientUnreadNotifsCount : undefined}
+            badgeColor="bg-rose-600"
+          />
+          <NavItem
+            page="profile"
+            active={activePatientTab}
+            onClick={navigateTo}
+            icon={<CircleUserRound size={20} />}
+            label="Hồ sơ"
+          />
+        </nav>
+      </div>
     </div>
   );
-};
+}
+
+function NavItem({
+  page,
+  active,
+  onClick,
+  icon,
+  label,
+  badge,
+  badgeColor = 'bg-rose-600',
+}: {
+  page: PatientPage;
+  active: PatientPage;
+  onClick: (page: PatientPage) => void;
+  icon: ReactNode;
+  label: string;
+  badge?: number;
+  badgeColor?: string;
+}) {
+  const isActive = page === active;
+  return (
+    <button
+      onClick={() => onClick(page)}
+      aria-current={isActive ? 'page' : undefined}
+      className={`nav-item relative ${isActive ? 'nav-item-active' : ''}`}
+    >
+      <span className="nav-icon relative">
+        {icon}
+        {badge !== undefined && (
+          <span
+            className={`absolute -top-1.5 -right-2 flex h-4 min-w-4 px-1 items-center justify-center rounded-full ${badgeColor} text-[9px] font-black text-white shadow-xs`}
+          >
+            {badge > 99 ? '99+' : badge}
+          </span>
+        )}
+      </span>
+      <span>{label}</span>
+    </button>
+  );
+}

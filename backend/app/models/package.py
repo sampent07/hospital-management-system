@@ -1,6 +1,8 @@
 import uuid
-from sqlalchemy import Column, String, Integer, Numeric, Text, Boolean, ForeignKey, JSON
+
+from sqlalchemy import JSON, Boolean, Column, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.orm import relationship
+
 from app.core.database import Base
 
 
@@ -10,6 +12,7 @@ def generate_uuid():
 
 class PackageTier(Base):
     """Cấp độ gói khám (Cơ bản, Tiêu chuẩn, Nâng cao, VIP)."""
+
     __tablename__ = "package_tiers"
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
@@ -23,12 +26,15 @@ class PackageTier(Base):
 
 class Package(Base):
     """Gói khám."""
+
     __tablename__ = "packages"
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
     code = Column(String(50), unique=True, nullable=False, index=True)
     name = Column(String(150), nullable=False)
-    package_type = Column(String(50), nullable=False, default="INDIVIDUAL")  # INDIVIDUAL, ENTERPRISE
+    package_type = Column(
+        String(50), nullable=False, default="INDIVIDUAL"
+    )  # INDIVIDUAL, ENTERPRISE
     target_group = Column(String(100), nullable=True)  # Mọi đối tượng, Nữ, Nam...
     description = Column(Text, nullable=True)
     base_price = Column(Numeric(12, 2), nullable=False, default=0)
@@ -36,11 +42,14 @@ class Package(Base):
     status = Column(String(20), nullable=False, default="ACTIVE")
 
     tier = relationship("PackageTier", back_populates="packages")
-    service_items = relationship("PackageServiceItem", back_populates="package", cascade="all, delete-orphan")
+    service_items = relationship(
+        "PackageServiceItem", back_populates="package", cascade="all, delete-orphan"
+    )
 
 
 class PackageServiceItem(Base):
     """Liên kết Gói khám và Dịch vụ khám kèm theo."""
+
     __tablename__ = "package_service_items"
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
@@ -54,18 +63,23 @@ class PackageServiceItem(Base):
 
 class Constraint(Base):
     """Bảng ràng buộc nghiệp vụ (Khám theo dữ liệu, không hardcode)."""
+
     __tablename__ = "constraints"
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
     code = Column(String(50), unique=True, nullable=False, index=True)
+    display_code = Column(String(20), unique=True, nullable=False, index=True)
     name = Column(String(150), nullable=False)
     description = Column(Text, nullable=True)
-    constraint_level = Column(String(20), nullable=False, default="STRICT")  # STRICT, WARNING
+    constraint_level = Column(
+        String(20), nullable=False, default="STRICT"
+    )  # STRICT, WARNING
     status = Column(String(20), nullable=False, default="ACTIVE")
 
 
 class PackageConstraint(Base):
     """Ràng buộc giữa các gói khám (Loại trừ, phải đi kèm, bao gồm)."""
+
     __tablename__ = "package_constraints"
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
@@ -77,6 +91,7 @@ class PackageConstraint(Base):
 
 class PackageTierConstraint(Base):
     """Ràng buộc giữa gói khám và cấp độ."""
+
     __tablename__ = "package_tier_constraints"
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
@@ -89,10 +104,17 @@ class PackageTierConstraint(Base):
 
 class StepConstraint(Base):
     """Ràng buộc thứ tự/phụ thuộc giữa các bước khám (Dịch vụ trước -> Dịch vụ sau)."""
+
     __tablename__ = "step_constraints"
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
     constraint_id = Column(String(36), ForeignKey("constraints.id"), nullable=False)
-    prior_service_id = Column(String(36), ForeignKey("exam_services.id"), nullable=False)
-    later_service_id = Column(String(36), ForeignKey("exam_services.id"), nullable=False)
-    relation_type = Column(String(30), nullable=False, default="PRECEDES")  # PRECEDES, MUTEX, FASTING_REQUIRED
+    prior_service_id = Column(
+        String(36), ForeignKey("exam_services.id"), nullable=False
+    )
+    later_service_id = Column(
+        String(36), ForeignKey("exam_services.id"), nullable=False
+    )
+    relation_type = Column(
+        String(30), nullable=False, default="PRECEDES"
+    )  # PRECEDES, MUTEX, FASTING_REQUIRED

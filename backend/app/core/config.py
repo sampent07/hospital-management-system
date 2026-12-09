@@ -12,7 +12,9 @@ class Settings(BaseSettings):
     # Bảo mật JWT
     SECRET_KEY: str = "smart-opd-super-secret-key-change-in-production-2026"
     ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 120
+    DEMO_MODE: bool = False
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 10080  # 7 ngày (tránh hết hạn phiên khi test/demo)
+    PATIENT_DEMO_VERIFICATION_TTL_MINUTES: int = 10
     
     # CORS
     BACKEND_CORS_ORIGINS: List[str] = [
@@ -34,6 +36,7 @@ class Settings(BaseSettings):
     ROUTE_RECALC_COOLDOWN_SECONDS: int = 30  # Giãn cách giữa 2 lần tính lại
     WAIT_RETRY_SECONDS: int = 60  # Thử lại sau khi hàng đợi đầy
     STATUS_UNDO_WINDOW_SECONDS: int = 60  # Cửa sổ thời gian cho phép hoàn tác trạng thái
+    IN_PROGRESS_AUTO_COMPLETE_SECONDS: int = 3600  # Tự hoàn tất sau 60 phút
     OVERDUE_FACTOR: float = 1.5  # Hệ số cảnh báo quá hạn
     FACILITY_TIMEZONE: str = "Asia/Ho_Chi_Minh"  # Múi giờ cơ sở
     

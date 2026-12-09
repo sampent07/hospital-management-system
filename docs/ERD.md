@@ -57,6 +57,7 @@
    - `code`: VARCHAR(50), Unique, Not Null
    - `name`: VARCHAR(100), Not Null (Lễ tân, Khám Nội, Siêu âm...)
    - `room_number`: VARCHAR(50), Nullable
+   - `room_verify_code`: VARCHAR(4), Nullable (mã demo; mã xác thực thật cần luân phiên theo ngày/ca)
    - `resource_count`: INT, Not Null, default 1 (Số bác sĩ / bàn khám đồng thời)
    - `avg_service_duration_seconds`: INT, Not Null, default 600 (Thời gian phục vụ TB)
    - `queue_capacity`: INT, Not Null, default 50 (Sức chứa tối đa của hàng đợi)
@@ -173,17 +174,31 @@
 
 ---
 
-### Nhóm 6: Lịch hẹn & Hồ sơ bệnh án
-18. `appointments` (LICHHEN)
+### Nhóm 6: Lịch khám, Lịch hẹn & Hồ sơ bệnh án
+18. `doctor_schedules` (LICHKHAM)
+    - `id`: UUID, Primary Key
+    - `doctor_id`: UUID, Not Null, Foreign Key -> `doctors(id)`
+    - `service_point_id`: UUID, Not Null, Foreign Key -> `service_points(id)` (Phòng khám)
+    - `package_id`: UUID, Nullable, Foreign Key -> `packages(id)` (Gói khám tương thích)
+    - `work_date`: DATE, Not Null (NgayThang làm việc)
+    - `start_time`: VARCHAR(10), Not Null (TGBatDau e.g. "07:30")
+    - `end_time`: VARCHAR(10), Not Null (TGKetThuc e.g. "08:30")
+    - `max_slots`: INT, Not Null, default 10 (SLToiDa số lượng nhận tối đa của ca)
+    - `current_booked`: INT, Not Null, default 0 (SLHienTai số lượng đã được đặt hẹn)
+    - `status`: VARCHAR(20), Not Null, default 'AVAILABLE' (`AVAILABLE`, `FULL`, `OFF`, `CANCELLED`)
+
+19. `appointments` (LICHHEN)
     - `id`: UUID, Primary Key
     - `patient_id`: UUID, Not Null, Foreign Key -> `patients(id)`
     - `package_id`: UUID, Nullable, Foreign Key -> `packages(id)`
+    - `doctor_schedule_id`: UUID, Nullable, Foreign Key -> `doctor_schedules(id)`
+    - `doctor_id`: UUID, Nullable, Foreign Key -> `doctors(id)`
     - `appointment_time`: TIMESTAMPTZ, Not Null
-    - `appointment_type`: VARCHAR(30), Not Null (`FIRST_VISIT`, `FOLLOW_UP`, `PERIODIC`)
+    - `appointment_type`: VARCHAR(30), Not Null (`FIRST_VISIT`, `FOLLOW_UP`, `PERIODIC`, `PACKAGE`)
     - `notes`: TEXT, Nullable
     - `status`: VARCHAR(20), Not Null, default 'SCHEDULED' (`SCHEDULED`, `CONFIRMED`, `CHECKED_IN`, `CANCELLED`)
 
-19. `medical_records` (HOSOBENHAN)
+20. `medical_records` (HOSOBENHAN)
     - `id`: UUID, Primary Key
     - `patient_id`: UUID, Not Null, Foreign Key -> `patients(id)`
     - `medical_history`: TEXT, Nullable (Tiền sử bệnh lý bản thân)
@@ -218,8 +233,12 @@
     - `status`: VARCHAR(20), Not Null, default 'NOT_STARTED' (`NOT_STARTED` -> `WAITING` -> `IN_PROGRESS` -> `COMPLETED`)
     - `assigned_at`: TIMESTAMPTZ, Not Null, default UTC now
     - `queued_at`: TIMESTAMPTZ, Nullable
+    - `patient_arrived_at`: TIMESTAMPTZ, Nullable (bệnh nhân check-in tại điểm dịch vụ)
     - `started_at`: TIMESTAMPTZ, Nullable
     - `completed_at`: TIMESTAMPTZ, Nullable
+    - `completion_source`: VARCHAR(20), Nullable (`DOCTOR`, `AUTO_TIMEOUT`)
+    - `cancelled_at`: TIMESTAMPTZ, Nullable
+    - `cancellation_reason`: VARCHAR(1000), Nullable
     - `performed_by_id`: UUID, Nullable, Foreign Key -> `accounts(id)`
     - `is_proxy_action`: BOOLEAN, Not Null, default false (Cập nhật thay người phụ trách)
     - `version`: INT, Not Null, default 1 (Khóa lạc quan phòng race condition)
@@ -317,6 +336,21 @@
     - `status`: VARCHAR(20), Not Null, default 'SENT'
     - `is_read`: BOOLEAN, Not Null, default false
     - `created_at`: TIMESTAMPTZ, Not Null, default UTC now
+
+### Bổ sung theo kế hoạch cập nhật NV-01 và NV-02
+
+- Bệnh nhân chỉ ghi nhận `patient_arrived_at` qua check-in tại phòng; không có thao tác check-out hoặc báo hoàn tất.
+- `visit_progress.status` có thêm nhánh `IN_PROGRESS → CANCELLED`; lượt bị hủy giữ nguyên lịch sử. Lượt `IN_PROGRESS` tự hoàn tất sau 3600 giây nếu bác sĩ chưa bấm hoàn tất.
+- `company_exam_batches` lưu trạng thái khóa/gửi duyệt (`NOT_SUBMITTED`, `PENDING_APPROVAL`, `APPROVED`) ngoài trạng thái vận hành của đợt.
+- `company_batch_patients` lưu từng suất gói của nhân viên:
+  - `id`: UUID, Primary Key
+  - `batch_id`: UUID, Not Null, Foreign Key -> `company_exam_batches(id)`
+  - `patient_id`: UUID, Not Null, Foreign Key -> `patients(id)`
+  - `appointment_id`: UUID, Nullable, Foreign Key -> `appointments(id)`
+  - `status`: VARCHAR(20), Not Null (`AVAILABLE`, `BOOKED`, `USED`, `EXPIRED`)
+  - `assigned_at`: TIMESTAMPTZ, Not Null, default UTC now
+
+Mã `room_verify_code` trong seed chỉ dùng cho môi trường demo; backend cần kiểm tra mã đúng điểm, đúng thời hạn và đúng lượt trước khi ghi check-in.
 
 ---
 

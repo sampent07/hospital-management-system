@@ -7,7 +7,8 @@
       "room_number": "Sảnh Tầng 1",
       "resource_count": 3,
       "avg_service_duration_seconds": 180,
-      "queue_capacity": 100
+      "queue_capacity": 100,
+      "room_verify_code": "R001"
     },
     {
       "id": "sp-02-internal",
@@ -16,7 +17,8 @@
       "room_number": "Phòng 101",
       "resource_count": 2,
       "avg_service_duration_seconds": 600,
-      "queue_capacity": 30
+      "queue_capacity": 30,
+      "room_verify_code": "R002"
     },
     {
       "id": "sp-03-eye",
@@ -25,7 +27,8 @@
       "room_number": "Phòng 102",
       "resource_count": 1,
       "avg_service_duration_seconds": 480,
-      "queue_capacity": 20
+      "queue_capacity": 20,
+      "room_verify_code": "R003"
     },
     {
       "id": "sp-04-ent",
@@ -34,7 +37,8 @@
       "room_number": "Phòng 103",
       "resource_count": 1,
       "avg_service_duration_seconds": 480,
-      "queue_capacity": 20
+      "queue_capacity": 20,
+      "room_verify_code": "R004"
     },
     {
       "id": "sp-05-xray",
@@ -44,7 +48,8 @@
       "resource_count": 1,
       "avg_service_duration_seconds": 360,
       "queue_capacity": 25,
-      "result_wait_duration_seconds": 600
+      "result_wait_duration_seconds": 600,
+      "room_verify_code": "R005"
     },
     {
       "id": "sp-06-lab",
@@ -54,7 +59,8 @@
       "resource_count": 2,
       "avg_service_duration_seconds": 240,
       "queue_capacity": 40,
-      "result_wait_duration_seconds": 1200
+      "result_wait_duration_seconds": 1200,
+      "room_verify_code": "R006"
     },
     {
       "id": "sp-07-ultrasound",
@@ -63,7 +69,8 @@
       "room_number": "Phòng CĐHA-02",
       "resource_count": 1,
       "avg_service_duration_seconds": 600,
-      "queue_capacity": 25
+      "queue_capacity": 25,
+      "room_verify_code": "R007"
     }
   ],
   "exam_services": [
@@ -117,10 +124,30 @@
     }
   ],
   "package_tiers": [
-    { "id": "tier-01", "code": "TIER-BASIC", "name": "Cơ Bản", "tier_order": 1 },
-    { "id": "tier-02", "code": "TIER-STD", "name": "Tiêu Chuẩn", "tier_order": 2 },
-    { "id": "tier-03", "code": "TIER-ADV", "name": "Nâng Cao", "tier_order": 3 },
-    { "id": "tier-04", "code": "TIER-VIP", "name": "Chuyên Sâu VIP", "tier_order": 4 }
+    {
+      "id": "tier-01",
+      "code": "TIER-BASIC",
+      "name": "Cơ Bản",
+      "tier_order": 1
+    },
+    {
+      "id": "tier-02",
+      "code": "TIER-STD",
+      "name": "Tiêu Chuẩn",
+      "tier_order": 2
+    },
+    {
+      "id": "tier-03",
+      "code": "TIER-ADV",
+      "name": "Nâng Cao",
+      "tier_order": 3
+    },
+    {
+      "id": "tier-04",
+      "code": "TIER-VIP",
+      "name": "Chuyên Sâu VIP",
+      "tier_order": 4
+    }
   ],
   "packages": [
     {
@@ -131,7 +158,11 @@
       "target_group": "Mọi đối tượng",
       "base_price": 1200000,
       "package_tier_id": "tier-01",
-      "services": ["es-01-kham-noi", "es-05-xn-mau", "es-04-xq-nguc"]
+      "services": [
+        "es-01-kham-noi",
+        "es-05-xn-mau",
+        "es-04-xq-nguc"
+      ]
     },
     {
       "id": "pkg-02-std",
@@ -141,7 +172,14 @@
       "target_group": "Người trưởng thành",
       "base_price": 2500000,
       "package_tier_id": "tier-02",
-      "services": ["es-01-kham-noi", "es-02-kham-mat", "es-03-kham-tmh", "es-05-xn-mau", "es-04-xq-nguc", "es-06-sieu-am"]
+      "services": [
+        "es-01-kham-noi",
+        "es-02-kham-mat",
+        "es-03-kham-tmh",
+        "es-05-xn-mau",
+        "es-04-xq-nguc",
+        "es-06-sieu-am"
+      ]
     },
     {
       "id": "pkg-03-vip",
@@ -151,14 +189,36 @@
       "target_group": "Doanh nhân & Người cao tuổi",
       "base_price": 5000000,
       "package_tier_id": "tier-04",
-      "services": ["es-01-kham-noi", "es-02-kham-mat", "es-03-kham-tmh", "es-05-xn-mau", "es-04-xq-nguc", "es-06-sieu-am"]
+      "services": [
+        "es-01-kham-noi",
+        "es-02-kham-mat",
+        "es-03-kham-tmh",
+        "es-05-xn-mau",
+        "es-04-xq-nguc",
+        "es-06-sieu-am"
+      ]
+    },
+    {
+      "id": "pkg-04-enterprise",
+      "code": "GOI-DOANH-NGHIEP-MAU",
+      "name": "Gói khám doanh nghiệp mẫu",
+      "package_type": "ENTERPRISE",
+      "target_group": "Nhân viên văn phòng",
+      "base_price": 1800000,
+      "package_tier_id": "tier-02",
+      "services": [
+        "es-01-kham-noi",
+        "es-02-kham-mat",
+        "es-05-xn-mau",
+        "es-04-xq-nguc",
+        "es-06-sieu-am"
+      ]
     }
   ],
   "accounts": [
     {
       "id": "acc-01-admin",
       "username": "admin",
-      "password": "Admin@123",
       "full_name": "Quản Trị Viên Hệ Thống",
       "role": "ADMIN",
       "employee_code": "NV-ADMIN-01"
@@ -166,7 +226,6 @@
     {
       "id": "acc-02-coord",
       "username": "coordinator",
-      "password": "Coord@123",
       "full_name": "Nguyễn Thị Mai (Điều phối / Thư ký)",
       "role": "COORDINATOR",
       "employee_code": "NV-COORD-01",
@@ -175,7 +234,6 @@
     {
       "id": "acc-03-doctor",
       "username": "doctor",
-      "password": "Doctor@123",
       "full_name": "BS. CK1 Nguyễn Văn An",
       "role": "DOCTOR",
       "employee_code": "NV-DOC-01",
@@ -186,32 +244,207 @@
     {
       "id": "acc-04-patient",
       "username": "patient",
-      "password": "Patient@123",
-      "full_name": "Lê Văn Hùng",
+      "full_name": "Nguyễn Minh An",
       "role": "PATIENT"
+    },
+    {
+      "id": "acc-05-sysadmin",
+      "username": "sysadmin",
+      "full_name": "System Administrator Demo",
+      "role": "SYSTEM_ADMIN",
+      "employee_code": "NV-DEMO-SYS-01"
+    },
+    {
+      "id": "acc-06-manager",
+      "username": "manager",
+      "full_name": "Hospital Manager Demo",
+      "role": "HOSPITAL_MANAGER",
+      "employee_code": "NV-DEMO-MGR-01"
     }
   ],
   "patients": [
     {
       "id": "pat-01-hung",
       "account_id": "acc-04-patient",
-      "full_name": "Lê Văn Hùng",
-      "date_of_birth": "1991-08-20",
+      "full_name": "Nguyễn Minh An",
+      "date_of_birth": "1994-08-20",
       "gender": "MALE",
       "marital_status": "MARRIED",
-      "phone_number": "0912345678",
-      "email": "hung.le@example.com",
-      "address": "123 Đường Nguyễn Huệ, Quận 1, TP.HCM"
+      "phone_number": "0900000001",
+      "email": "minh.an@example.com",
+      "address": "Khu vực Quận 1, TP.HCM",
+      "id_card_number": "DEMO-ID-000001",
+      "is_account_owner": true,
+      "patient_code": "BN-8BC95B01725B"
     },
     {
-      "id": "pat-02-lan",
-      "full_name": "Phạm Thị Lan",
-      "date_of_birth": "1998-03-12",
+      "id": "pat-grandpa-01",
+      "account_id": "acc-04-patient",
+      "full_name": "Nguyễn Văn Hùng",
+      "date_of_birth": "1950-03-12",
+      "gender": "MALE",
+      "phone_number": "0987111222",
+      "address": "215 Hồng Bàng, P.11, Q.5, TP.HCM",
+      "id_card_number": "079050012345",
+      "is_account_owner": false,
+      "patient_code": "BN-ONGHUNG"
+    },
+    {
+      "id": "pat-grandma-01",
+      "account_id": "acc-04-patient",
+      "full_name": "Lê Thị Mai",
+      "date_of_birth": "1955-08-20",
       "gender": "FEMALE",
-      "marital_status": "SINGLE",
-      "phone_number": "0987654321",
-      "email": "lan.pham@example.com",
-      "address": "456 Đường Lê Lợi, Quận 1, TP.HCM"
+      "phone_number": "0987333444",
+      "address": "215 Hồng Bàng, P.11, Q.5, TP.HCM",
+      "id_card_number": "079055012346",
+      "is_account_owner": false,
+      "patient_code": "BN-BAMAI"
+    },
+    {
+      "id": "pat-relative-khanh-01",
+      "account_id": "acc-04-patient",
+      "full_name": "Tô Quốc Khánh",
+      "date_of_birth": "2005-12-17",
+      "gender": "MALE",
+      "phone_number": "0853953386",
+      "address": "Hồ Chí Minh",
+      "id_card_number": "090909000090",
+      "is_account_owner": false,
+      "patient_code": "BN-RELATIVE-01"
+    }
+  ],
+  "patient_package_registrations": [
+    {
+      "id": "4629587e-3c9c-4d28-92cd-e27cd7e6b002",
+      "patient_id": "pat-01-hung",
+      "package_id": "pkg-01-basic",
+      "status": "PAID",
+      "reviewed_by_id": "acc-02-coord",
+      "payment_method": "DEMO",
+      "minutes_ago": 5
+    },
+    {
+      "id": "4629587e-3c9c-4d28-92cd-e27cd7e6b003",
+      "patient_id": "pat-01-hung",
+      "package_id": "pkg-02-std",
+      "status": "PAID",
+      "reviewed_by_id": "acc-02-coord",
+      "payment_method": "DEMO",
+      "minutes_ago": 5
+    },
+    {
+      "id": "4629587e-3c9c-4d28-92cd-e27cd7e6b004",
+      "patient_id": "pat-01-hung",
+      "package_id": "pkg-03-vip",
+      "status": "PENDING_APPROVAL",
+      "minutes_ago": 5
+    }
+  ],
+  "appointments": [
+    {
+      "id": "8c719d1b-089a-4f9a-863d-a5b75ab67a01",
+      "patient_id": "pat-01-hung",
+      "package_id": "pkg-01-basic",
+      "package_registration_id": "4629587e-3c9c-4d28-92cd-e27cd7e6b002",
+      "appointment_code": "APT-DEMO-AN-001",
+      "doctor_id": "acc-03-doctor",
+      "status": "CHECKED_IN",
+      "business_day_offset": -7,
+      "start_time": "09:30"
+    },
+    {
+      "id": "8c719d1b-089a-4f9a-863d-a5b75ab67a02",
+      "patient_id": "pat-01-hung",
+      "package_id": "pkg-02-std",
+      "package_registration_id": "4629587e-3c9c-4d28-92cd-e27cd7e6b003",
+      "appointment_code": "APT-DEMO-AN-002",
+      "doctor_id": "acc-03-doctor",
+      "status": "CONFIRMED",
+      "business_day_offset": 2,
+      "start_time": "10:30"
+    }
+  ],
+  "visits": [
+    {
+      "id": "c9c0b7c3-0e87-4ccb-b4a7-18b587cfc101",
+      "visit_code": "VK-DEMO-001",
+      "patient_id": "pat-01-hung",
+      "appointment_id": "8c719d1b-089a-4f9a-863d-a5b75ab67a01",
+      "package_id": "pkg-01-basic",
+      "visit_type": "PACKAGE",
+      "reception_channel": "APP",
+      "queue_number": 1,
+      "status": "COMPLETED",
+      "created_by_id": "acc-04-patient",
+      "duration_minutes": 90
+    }
+  ],
+  "visit_progress": [
+    {
+      "id": "fe9441ba-50df-4d0c-9d73-a32b010a8101",
+      "visit_id": "c9c0b7c3-0e87-4ccb-b4a7-18b587cfc101",
+      "exam_service_id": "es-01-kham-noi",
+      "service_point_id": "sp-02-internal",
+      "status": "COMPLETED",
+      "minutes_after_check_in": 20,
+      "performed_by_id": "acc-03-doctor"
+    },
+    {
+      "id": "fe9441ba-50df-4d0c-9d73-a32b010a8102",
+      "visit_id": "c9c0b7c3-0e87-4ccb-b4a7-18b587cfc101",
+      "exam_service_id": "es-05-xn-mau",
+      "service_point_id": "sp-06-lab",
+      "status": "COMPLETED",
+      "minutes_after_check_in": 50,
+      "performed_by_username": "hospital-demo-lab"
+    },
+    {
+      "id": "fe9441ba-50df-4d0c-9d73-a32b010a8103",
+      "visit_id": "c9c0b7c3-0e87-4ccb-b4a7-18b587cfc101",
+      "exam_service_id": "es-04-xq-nguc",
+      "service_point_id": "sp-05-xray",
+      "status": "COMPLETED",
+      "minutes_after_check_in": 75,
+      "performed_by_username": "hospital-demo-xray"
+    }
+  ],
+  "routes": [
+    {
+      "id": "27990ca9-5129-40b4-a444-e1e94e927101",
+      "visit_id": "c9c0b7c3-0e87-4ccb-b4a7-18b587cfc101",
+      "version": 1,
+      "creation_reason": "INITIAL",
+      "status": "ACTIVE",
+      "suggestion_source": "HEURISTIC_FALLBACK",
+      "estimated_total_duration_seconds": 2700,
+      "minutes_after_check_in": 0
+    }
+  ],
+  "route_steps": [
+    {
+      "id": "34dd5de2-6df3-4729-a37a-bdeea973a100",
+      "route_id": "27990ca9-5129-40b4-a444-e1e94e927101",
+      "visit_progress_id": "fe9441ba-50df-4d0c-9d73-a32b010a8101",
+      "step_order": 1,
+      "estimated_wait_seconds": 600,
+      "estimated_service_seconds": 600
+    },
+    {
+      "id": "34dd5de2-6df3-4729-a37a-bdeea973a101",
+      "route_id": "27990ca9-5129-40b4-a444-e1e94e927101",
+      "visit_progress_id": "fe9441ba-50df-4d0c-9d73-a32b010a8102",
+      "step_order": 2,
+      "estimated_wait_seconds": 300,
+      "estimated_service_seconds": 240
+    },
+    {
+      "id": "34dd5de2-6df3-4729-a37a-bdeea973a102",
+      "route_id": "27990ca9-5129-40b4-a444-e1e94e927101",
+      "visit_progress_id": "fe9441ba-50df-4d0c-9d73-a32b010a8103",
+      "step_order": 3,
+      "estimated_wait_seconds": 600,
+      "estimated_service_seconds": 360
     }
   ]
 }
