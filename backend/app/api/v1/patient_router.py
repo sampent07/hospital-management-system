@@ -1,6 +1,7 @@
 from datetime import date
 from typing import List, Optional
 from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.permissions import require_permission
@@ -40,6 +41,7 @@ from app.schemas.patient import (
     BatchAssignPatientsRequest,
     CompanyMemberRejectRequest,
     CompanyBatchUnlockRequest,
+    CompanyBatchAppointmentRequest,
     NotificationResponse,
     PatientCompanyBatchSummary,
 )
@@ -50,19 +52,75 @@ from app.services.patient_service import PatientService
 from app.services.route_service import RouteService
 from app.services.queue_service import QueueService
 from app.core.exceptions import ResourceNotFound, PermissionDenied
-from app.models.customer import Company
+from app.models.customer import Company, MedicalRecord, Patient
 
 router = APIRouter(tags=["Nghiệp vụ bệnh nhân"])
 # v2.0 - profiles endpoints added
 
 
-@router.get("/patients/me/queues", response_model=List[PatientQueueSummary], summary="Hàng đợi tổng hợp không định danh")
-def get_patient_queues(
-    payload: dict = Depends(require_permission("queue:self_view")),
+class StaffMedicalRecordCreate(BaseModel):
+    medical_history: str | None = None
+    family_history: str | None = None
+    allergies: str | None = None
+
+
+@router.get("/patients", response_model=List[PatientProfileResponse])
+def search_patients_for_staff(
+    q: str = Query("", min_length=1, max_length=100),
+    payload: dict = Depends(require_permission("patient:manage")),
     db: Session = Depends(get_db),
 ):
-    """Chỉ trả số lượng và thời gian ước tính, không trả thông tin bệnh nhân khác."""
-    return QueueService(db).get_patient_queue_summaries()
+    """Tìm hồ sơ theo tên, số điện thoại, CCCD hoặc mã bệnh nhân cho quầy tiếp nhận."""
+    term = f"%{q.strip()}%"
+    return (
+        db.query(Patient)
+        .filter(
+            (Patient.full_name.ilike(term))
+            | (Patient.phone_number.ilike(term))
+            | (Patient.id_card_number.ilike(term))
+            | (Patient.patient_code.ilike(term))
+        )
+        .order_by(Patient.full_name.asc())
+        .limit(25)
+        .all()
+    )
+
+
+@router.post("/patients", response_model=PatientProfileResponse, status_code=201)
+def create_patient_at_reception(
+    req: PatientProfileCreate,
+    payload: dict = Depends(require_permission("patient:manage")),
+    db: Session = Depends(get_db),
+):
+    """Tạo hồ sơ bệnh nhân tại quầy, không tự tạo tài khoản đăng nhập."""
+    existing = db.query(Patient).filter(Patient.phone_number == req.phone_number).first()
+    if existing:
+        from app.core.exceptions import ConstraintViolation
+
+        raise ConstraintViolation("Số điện thoại đã gắn với hồ sơ bệnh nhân hiện có.")
+    if req.id_card_number:
+        existing = db.query(Patient).filter(Patient.id_card_number == req.id_card_number).first()
+        if existing:
+            from app.core.exceptions import ConstraintViolation
+
+            raise ConstraintViolation("CCCD đã gắn với hồ sơ bệnh nhân hiện có.")
+    patient = Patient(
+        full_name=req.full_name.strip(),
+        date_of_birth=req.date_of_birth,
+        gender=req.gender,
+        marital_status=req.marital_status,
+        phone_number=req.phone_number.strip(),
+        country=req.country,
+        email=req.email,
+        address=req.address,
+        id_card_number=req.id_card_number,
+        creator_type="PATIENT",
+        is_account_owner=False,
+    )
+    db.add(patient)
+    db.commit()
+    db.refresh(patient)
+    return patient
 
 
 @router.get("/patients/me", response_model=PatientProfileResponse, summary="Xem hồ sơ của tôi")
@@ -72,6 +130,75 @@ def get_my_profile(
 ):
     """Trả hồ sơ gắn với tài khoản hiện tại, không nhận patient ID từ client."""
     return PatientService(db).get_profile(payload["sub"])
+
+
+@router.get("/patients/{patient_id}")
+def get_patient_for_staff(
+    patient_id: str,
+    payload: dict = Depends(require_permission("patient:manage")),
+    db: Session = Depends(get_db),
+):
+    patient = db.query(Patient).filter(Patient.id == patient_id).first()
+    if not patient:
+        raise ResourceNotFound("Patient", patient_id)
+    data = PatientProfileResponse.model_validate(patient).model_dump()
+    data["medical_records"] = [
+        {
+            "id": row.id,
+            "patient_id": row.patient_id,
+            "medical_history": row.medical_history,
+            "family_history": row.family_history,
+            "allergies": row.allergies,
+            "created_at": row.created_at,
+        }
+        for row in db.query(MedicalRecord)
+        .filter(MedicalRecord.patient_id == patient_id)
+        .order_by(MedicalRecord.created_at.asc())
+        .all()
+    ]
+    return data
+
+
+@router.put("/patients/{patient_id}", response_model=PatientProfileResponse)
+def update_patient_for_staff(
+    patient_id: str,
+    req: PatientProfileUpdate,
+    payload: dict = Depends(require_permission("patient:manage")),
+    db: Session = Depends(get_db),
+):
+    patient = db.query(Patient).filter(Patient.id == patient_id).first()
+    if not patient:
+        raise ResourceNotFound("Patient", patient_id)
+    for field, value in req.model_dump(exclude_unset=True).items():
+        setattr(patient, field, value)
+    db.commit()
+    db.refresh(patient)
+    return patient
+
+
+@router.post("/patients/{patient_id}/medical-records", status_code=201)
+def add_patient_medical_record(
+    patient_id: str,
+    req: StaffMedicalRecordCreate,
+    payload: dict = Depends(require_permission("patient:manage")),
+    db: Session = Depends(get_db),
+):
+    if not db.query(Patient.id).filter(Patient.id == patient_id).first():
+        raise ResourceNotFound("Patient", patient_id)
+    record = MedicalRecord(patient_id=patient_id, **req.model_dump())
+    db.add(record)
+    db.commit()
+    db.refresh(record)
+    return record
+
+
+@router.get("/patients/me/queues", response_model=List[PatientQueueSummary], summary="Hàng đợi tổng hợp không định danh")
+def get_patient_queues(
+    payload: dict = Depends(require_permission("queue:self_view")),
+    db: Session = Depends(get_db),
+):
+    """Chỉ trả số lượng và thời gian ước tính, không trả thông tin bệnh nhân khác."""
+    return QueueService(db).get_patient_queue_summaries()
 
 
 @router.get("/patients/me/profiles", response_model=List[PatientProfileResponse], summary="Danh sách hồ sơ của tôi")
@@ -729,6 +856,33 @@ def get_my_company_batches(
 ):
     """Bệnh nhân xem danh sách đợt khám doanh nghiệp mà mình được phân bổ tham gia."""
     return PatientService(db).list_my_company_batches(account_id=payload["sub"])
+
+
+@router.post(
+    "/patients/me/company-batches/{assignment_id}/appointments",
+    response_model=AppointmentResponse,
+    summary="Đặt hoặc đổi lịch cho suất khám doanh nghiệp",
+)
+def book_company_batch_appointment(
+    assignment_id: str,
+    req: CompanyBatchAppointmentRequest,
+    payload: dict = Depends(require_permission("appointment:self_manage")),
+    db: Session = Depends(get_db),
+):
+    return PatientService(db).book_company_batch_appointment(payload["sub"], assignment_id, req)
+
+
+@router.delete(
+    "/patients/me/company-batches/{assignment_id}/appointments",
+    summary="Thu hồi lịch hẹn doanh nghiệp trước check-in",
+)
+def cancel_company_batch_appointment(
+    assignment_id: str,
+    payload: dict = Depends(require_permission("appointment:self_manage")),
+    db: Session = Depends(get_db),
+):
+    PatientService(db).cancel_company_batch_appointment(payload["sub"], assignment_id)
+    return {"message": "Đã thu hồi lịch hẹn. Suất khám đã trở lại trạng thái còn khả dụng."}
 
 
 

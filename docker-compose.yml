@@ -24,8 +24,8 @@ services:
     container_name: smart_opd_backend
     restart: always
     depends_on:
-      postgres:
-        condition: service_healthy
+      seed:
+        condition: service_completed_successfully
     environment:
       DATABASE_URL: postgresql+psycopg2://postgres:postgrespassword@postgres:5432/hospital_db
       AI_SERVICE_URL: http://ai-service:8001
@@ -37,6 +37,24 @@ services:
     volumes:
       - ./backend:/app
       - ./seed:/seed
+
+  seed:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: smart_opd_seed
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg2://postgres:postgrespassword@postgres:5432/hospital_db
+      OPD_DEMO_PASSWORD: ${OPD_DEMO_PASSWORD:?Set OPD_DEMO_PASSWORD in .env}
+      FACILITY_TIMEZONE: Asia/Ho_Chi_Minh
+    volumes:
+      - ./backend:/app
+      - ./seed:/seed:ro
+    command: ["sh", "-c", "alembic upgrade head && python /seed/load.py"]
 
   ai-service:
     build:

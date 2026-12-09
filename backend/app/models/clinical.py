@@ -1,5 +1,5 @@
 import uuid
-from sqlalchemy import Column, String, Integer, Text, Boolean, DateTime, ForeignKey, Numeric
+from sqlalchemy import Column, String, Integer, Text, Boolean, DateTime, ForeignKey, Numeric, JSON
 from sqlalchemy.orm import relationship
 from app.core.database import Base, get_utc_now
 
@@ -123,8 +123,14 @@ class Notification(Base):
     id = Column(String(36), primary_key=True, default=generate_uuid)
     recipient_account_id = Column(String(36), ForeignKey("accounts.id"), nullable=False)
     notification_type = Column(String(50), nullable=False)  # QUEUE_TURN, ROUTE_PROPOSED, RESULT_READY...
+    title = Column(String(200), nullable=False, default="")
     content = Column(Text, nullable=False)
+    severity = Column(String(20), nullable=False, default="INFO")
     channel = Column(String(20), nullable=False, default="IN_APP")  # IN_APP, SMS_MOCK, WEBSOCKET
     status = Column(String(20), nullable=False, default="SENT")
     is_read = Column(Boolean, nullable=False, default=False)
+    read_at = Column(DateTime(timezone=True), nullable=True)
+    related_entity_type = Column(String(50), nullable=True)
+    related_entity_id = Column(String(100), nullable=True)
+    metadata_json = Column(JSON, nullable=False, default=dict)
     created_at = Column(DateTime(timezone=True), default=get_utc_now, nullable=False)

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 
 export interface WebSocketEventMessage {
   event_id: string;
@@ -7,64 +7,77 @@ export interface WebSocketEventMessage {
   payload: Record<string, unknown>;
 }
 
-export function useWebSocket(onEvent?: (event: WebSocketEventMessage) => void) {
+export function useWebSocket(
+  onEvent?: (event: WebSocketEventMessage) => void,
+  token?: string,
+  onReconnect?: () => void,
+  enabled = true,
+) {
   const [isConnected, setIsConnected] = useState<boolean>(false);
   const [lastEvent, setLastEvent] = useState<WebSocketEventMessage | null>(null);
-  const wsRef = useRef<WebSocket | null>(null);
-  const reconnectTimeoutRef = useRef<number | null>(null);
-
-  const connect = useCallback(() => {
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${protocol}//${window.location.host}/ws`;
-
-    try {
-      const socket = new WebSocket(wsUrl);
-      wsRef.current = socket;
-
-      socket.onopen = () => {
-        setIsConnected(true);
-      };
-
-      socket.onmessage = (event) => {
-        try {
-          const parsed: WebSocketEventMessage = JSON.parse(event.data);
-          setLastEvent(parsed);
-          if (onEvent) {
-            onEvent(parsed);
-          }
-        } catch {
-          // parse error
-        }
-      };
-
-      socket.onclose = () => {
-        setIsConnected(false);
-        // Tự động kết nối lại sau 3 giây
-        reconnectTimeoutRef.current = window.setTimeout(() => {
-          connect();
-        }, 3000);
-      };
-
-      socket.onerror = () => {
-        socket.close();
-      };
-    } catch {
-      setIsConnected(false);
-      reconnectTimeoutRef.current = window.setTimeout(connect, 3000);
-    }
-  }, [onEvent]);
-
+  const eventHandler = useRef(onEvent);
+  eventHandler.current = onEvent;
+  const reconnectHandler = useRef(onReconnect);
+  reconnectHandler.current = onReconnect;
   useEffect(() => {
-    connect();
-    return () => {
-      if (reconnectTimeoutRef.current) {
-        clearTimeout(reconnectTimeoutRef.current);
+    if (!enabled) return;
+    let stopped = false;
+    let activeSocket: WebSocket | undefined;
+    let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${protocol}//${window.location.host}/ws${token ? '/admin' : ''}`;
+
+    function connect() {
+      if (stopped) return;
+      try {
+        const socket = new WebSocket(wsUrl);
+        activeSocket = socket;
+
+        socket.onopen = () => {
+          if (token) socket.send(JSON.stringify({ token }));
+          else setIsConnected(true);
+        };
+        socket.onmessage = (event) => {
+          try {
+            const parsed: WebSocketEventMessage = JSON.parse(event.data);
+            if (typeof parsed.event_type !== 'string') return;
+            if (parsed.event_type === 'admin.connected') {
+              setIsConnected(true);
+              reconnectHandler.current?.();
+              return;
+            }
+            setIsConnected(true);
+            setLastEvent(parsed);
+            eventHandler.current?.(parsed);
+          } catch {
+            socket.close();
+          }
+        };
+        socket.onclose = (event) => {
+          setIsConnected(false);
+          reconnectHandler.current?.();
+          if (!stopped && event.code !== 1008) reconnectTimer = setTimeout(connect, 3000);
+        };
+        socket.onerror = () => socket.close();
+      } catch {
+        setIsConnected(false);
+        if (!stopped) reconnectTimer = setTimeout(connect, 3000);
       }
-      if (wsRef.current) {
-        wsRef.current.close();
+    }
+
+    reconnectTimer = setTimeout(connect, 0);
+    return () => {
+      stopped = true;
+      clearTimeout(reconnectTimer);
+      if (activeSocket) {
+        activeSocket.onopen = null;
+        activeSocket.onmessage = null;
+        activeSocket.onclose = null;
+        activeSocket.onerror = null;
+        activeSocket.close();
       }
     };
-  }, [connect]);
+  }, [token, enabled]);
 
   return { isConnected, lastEvent };
 }

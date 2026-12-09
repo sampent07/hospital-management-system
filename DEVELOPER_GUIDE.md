@@ -194,8 +194,11 @@ pytest -v
 
 ### Cách 1: Chạy toàn bộ bằng Docker Compose (Khuyên dùng)
 ```bash
+cp .env.example .env
+# Đặt OPD_DEMO_PASSWORD trong .env (12–72 byte UTF-8)
 docker compose up -d
 ```
+- Compose chạy migration, nạp seed chung rồi mới mở backend.
 - Backend API Docs: `http://localhost:8000/api/v1/docs`
 - AI Service Docs: `http://localhost:8001/docs`
 - CSDL PostgreSQL: `localhost:5432` (user: `postgres`, password: `postgrespassword`)
@@ -213,6 +216,10 @@ python -m uvicorn app.main:app --reload --port 8001
 ```
 3. **Nạp dữ liệu mẫu ban đầu:**
 ```bash
+cd backend
+alembic upgrade head
+cd ..
+export OPD_DEMO_PASSWORD='<mật khẩu demo do bạn tự đặt>'
 python seed/load.py
 ```
 4. **Chạy Web Nhân Viên:**
@@ -228,16 +235,20 @@ pnpm dev   # hoặc npm run dev
 
 ---
 
-## 6. DANH SÁCH TÀI KHOẢN MẪU ĐỂ ĐĂNG NHẬP THỬ NGHIỆM
+## 6. TÀI KHOẢN MẪU ĐỂ ĐĂNG NHẬP THỬ NGHIỆM
 
-Sau khi chạy `python seed/load.py`, bạn có thể dùng các tài khoản sau để đăng nhập thử các vai trò:
+Các tài khoản mẫu dùng cùng mật khẩu đặt trong `OPD_DEMO_PASSWORD`. Tên đăng nhập:
 
-| Vai trò | Tên đăng nhập | Mật khẩu | Tên hiển thị | Điểm dịch vụ phụ trách |
-|---|---|---|---|---|
-| **Admin** | `admin` | `Admin@123` | Quản Trị Viên Hệ Thống | Toàn viện |
-| **Bác sĩ (Doctor)** | `doctor` | `Doctor@123` | BS. CK1 Nguyễn Văn An | Phòng Khám Nội (Phòng 101) |
-| **Điều phối (Coordinator)** | `coordinator` | `Coord@123` | Nguyễn Thị Mai | Quầy Lễ Tân (Sảnh Tầng 1) |
-| **Bệnh nhân (Patient)** | `patient` | `Patient@123` | Lê Văn Hùng | Bệnh nhân ngoại trú |
+| Vai trò | Tên đăng nhập |
+|---|---|
+| Quản trị hệ thống | `sysadmin` |
+| Ban điều hành bệnh viện | `manager` |
+| Điều phối viên | `coordinator` |
+| Bác sĩ | `doctor` |
+| Bệnh nhân chính và ba hồ sơ người thân | `patient` |
+| Doanh nghiệp mẫu | `fpt_enterprise` |
+
+Tài khoản `admin` được giữ lại để tương thích với các luồng seed và API cũ. Các màn hình/API theo vai trò mới cần được tích hợp cùng NV-04; seed không tự cấp quyền vượt quá Role Matrix.
 
 ---
 

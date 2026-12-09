@@ -7,6 +7,7 @@ import { EmptyState, ErrorState, LoadingState } from '../components/PageState';
 import { PageTitle } from './ProfilePage';
 import { QrScanner } from '../components/QrScanner';
 import { AppointmentQr } from '../components/AppointmentQr';
+import { CompanyPackageBookings } from '../components/CompanyPackageBookings';
 import { facilityDateStartToUtc, formatFacilityDate } from '../utils/facilityTime';
 
 export function AppointmentsPage({ token, facilityTimezone, onCheckIn, onNavigate }: { token: string; facilityTimezone: string; onCheckIn: (visit: PatientVisit) => void; onNavigate: (page: 'packages') => void }) {
@@ -44,6 +45,8 @@ export function AppointmentsPage({ token, facilityTimezone, onCheckIn, onNavigat
   const hasRegistration = registrations.length > 0;
   const hasPaidRegistration = registrations.some((registration) => registration.status === 'PAID');
   const hasAppointment = appointments.some((appointment) => appointment.status !== 'CANCELLED');
+  const companyAppointmentIds = new Set(companyBatches.map((assignment) => assignment.appointment_id).filter(Boolean));
+  const personalAppointments = appointments.filter((appointment) => !companyAppointmentIds.has(appointment.id));
 
   async function createAppointment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -100,71 +103,11 @@ export function AppointmentsPage({ token, facilityTimezone, onCheckIn, onNavigat
       </form>}
 
       {/* KHỐI HIỂN THỊ ĐỢT KHÁM SỨC KHỎE DOANH NGHIỆP NẾU CÓ */}
-      {companyBatches.length > 0 && (
-        <section className="space-y-3">
-          <div className="flex items-center gap-2">
-            <Building2 size={18} className="text-blue-600" />
-            <h3 className="text-base font-bold text-slate-900">Đợt khám sức khỏe đoàn (Doanh nghiệp)</h3>
-          </div>
-          <div className="space-y-3">
-            {companyBatches.map((batch) => (
-              <article key={batch.batch_id} className="rounded-3xl border border-blue-200 bg-gradient-to-br from-white to-blue-50/50 p-5 shadow-sm">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2.5 py-0.5 text-[11px] font-bold text-blue-800">
-                      <Building2 size={12} />
-                      {batch.company_name}
-                    </span>
-                    <h4 className="mt-1 text-base font-black text-slate-900">{batch.batch_name}</h4>
-                    <p className="mt-0.5 text-xs font-semibold text-blue-700">{batch.package_name}</p>
-                  </div>
-                  <span className={`rounded-full px-3 py-1 text-xs font-bold ${
-                    batch.approval_status === 'APPROVED'
-                      ? 'bg-emerald-100 text-emerald-800'
-                      : 'bg-amber-100 text-amber-800'
-                  }`}>
-                    {batch.approval_status !== 'APPROVED'
-                      ? vi.batchApprovalPending
-                      : batch.assignment_status === 'COMPLETED'
-                      ? 'Đã hoàn thành'
-                      : batch.assignment_status === 'CHECKED_IN'
-                      ? 'Đang khám'
-                      : vi.batchApprovalApproved}
-                  </span>
-                </div>
-                {batch.approval_status === 'APPROVED' && batch.qr_payload ? (
-                  <div className="mt-4 flex flex-col items-center gap-3 rounded-2xl bg-white p-4 border border-blue-100 sm:flex-row">
-                    <AppointmentQr value={batch.qr_payload} />
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Mã đợt khám</p>
-                      <p className="mt-1 break-all font-mono text-lg font-black tracking-wider text-slate-900">{batch.batch_code}</p>
-                      <p className="mt-2 text-xs leading-relaxed text-slate-600">Xuất trình mã QR này tại quầy tiếp nhận để vào luồng khám đoàn.</p>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-                    {vi.batchApprovalPatientPendingNotice}
-                  </div>
-                )}
-                <div className="mt-3 grid grid-cols-2 gap-2 rounded-2xl bg-white p-3 text-xs border border-blue-100">
-                  <div>
-                    <span className="text-slate-400 font-medium">Khoảng thời gian:</span>
-                    <p className="font-bold text-slate-800">{batch.start_date.split('T')[0]} → {batch.end_date.split('T')[0]}</p>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 font-medium">Ngày phân bổ:</span>
-                    <p className="font-bold text-slate-800">{batch.assigned_at.split('T')[0]}</p>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-      )}
+      <CompanyPackageBookings token={token} facilityTimezone={facilityTimezone} assignments={companyBatches} onRefresh={load} />
 
       <div className="flex items-center justify-between"><h3 className="text-lg font-extrabold text-slate-900">{vi.appointmentList}</h3><button onClick={() => void load()} aria-label={vi.refresh} className="rounded-lg p-2 text-slate-600"><RotateCw size={17} /></button></div>
-      {loading ? <LoadingState /> : appointments.length === 0 ? <EmptyState message={vi.noAppointments} /> : <div className="space-y-3">
-        {appointments.map((appointment) => (
+      {loading ? <LoadingState /> : personalAppointments.length === 0 ? <EmptyState message={vi.noAppointments} /> : <div className="space-y-3">
+        {personalAppointments.map((appointment) => (
           <article key={appointment.id} className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="flex items-start justify-between gap-3"><div><p className="section-eyebrow">{vi.appointmentDay}</p><p className="mt-1 text-xl font-black text-slate-900">{formatFacilityDate(appointment.appointment_time, facilityTimezone)}</p><h4 className="mt-1 text-sm font-semibold text-slate-600">{appointment.package_id ? vi.packageAppointment : vi.generalAppointment}</h4>{appointment.patient_name && <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700"><User size={11} />Hồ sơ: {appointment.patient_name}</p>}</div><AppointmentStatus status={appointment.status} /></div>
             <div className="mt-4 flex flex-col items-center gap-3 rounded-2xl bg-slate-50 p-4 sm:flex-row"><AppointmentQr value={appointment.qr_payload} /><div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{vi.appointmentCode}</p><p className="mt-1 break-all font-mono text-lg font-black tracking-wider text-slate-900">{appointment.appointment_code}</p><p className="mt-2 text-xs leading-relaxed text-slate-600">{vi.qrNote}</p></div></div>

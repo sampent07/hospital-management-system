@@ -31,10 +31,16 @@ def upgrade() -> None:
             UPDATE patients
             SET is_account_owner = true
             WHERE id IN (
-                SELECT DISTINCT ON (account_id) id
-                FROM patients
-                WHERE account_id IS NOT NULL
-                ORDER BY account_id, created_at ASC
+                SELECT id
+                FROM (
+                    SELECT id, ROW_NUMBER() OVER (
+                        PARTITION BY account_id
+                        ORDER BY created_at ASC, id ASC
+                    ) AS owner_rank
+                    FROM patients
+                    WHERE account_id IS NOT NULL
+                ) ranked_patients
+                WHERE owner_rank = 1
             )
             """
         )

@@ -26,6 +26,7 @@ import {
 import { patientApi } from '../services/api';
 import { CompanyJoinCodePanel } from '../components/CompanyJoinCodePanel';
 import { EnterpriseInvoicesPage } from './EnterpriseInvoicesPage';
+import { previewCompanyEmployeeCsv, type CompanyEmployeeCsvPreviewRow } from '../utils/companyEmployeeCsv';
 import { vi } from '../i18n/vi';
 import type {
   CompanySummary,
@@ -119,6 +120,8 @@ export function EnterpriseHomePage({
   const [batchPatients, setBatchPatients] = useState<CompanyBatchPatientItem[]>([]);
   const [selectedPatientIds, setSelectedPatientIds] = useState<string[]>([]);
   const [loadingBatchPatients, setLoadingBatchPatients] = useState(false);
+  const [employeeCsvRows, setEmployeeCsvRows] = useState<CompanyEmployeeCsvPreviewRow[]>([]);
+  const [employeeCsvError, setEmployeeCsvError] = useState<string | null>(null);
 
   // Modal chỉnh sửa đợt khám
   const [showEditBatchModal, setShowEditBatchModal] = useState(false);
@@ -135,7 +138,7 @@ export function EnterpriseHomePage({
   const [activeBatchForDetail, setActiveBatchForDetail] = useState<CompanyExamBatchItem | null>(null);
   const [batchDetailSearchQuery, setBatchDetailSearchQuery] = useState('');
   const [batchDetailStatusFilter, setBatchDetailStatusFilter] = useState<
-    'ALL' | 'ASSIGNED' | 'CHECKED_IN' | 'COMPLETED' | 'ABSENT'
+    'ALL' | 'ASSIGNED' | 'BOOKED' | 'CHECKED_IN' | 'COMPLETED' | 'USED' | 'ABSENT'
   >('ALL');
 
   // Modal xác nhận khóa đợt khám
@@ -344,6 +347,8 @@ export function EnterpriseHomePage({
     setActiveBatchForAssign(batch);
     setSelectedPatientIds([]);
     setBatchPatients([]);
+    setEmployeeCsvRows([]);
+    setEmployeeCsvError(null);
     setShowAssignModal(true);
     setLoadingBatchPatients(true);
     try {
@@ -371,6 +376,35 @@ export function EnterpriseHomePage({
       setError(err instanceof Error ? err.message : 'Lỗi khi gán nhân sự');
     } finally {
       setActionBusy(false);
+    }
+  }
+
+  async function handleEmployeeCsvUpload(file: File | undefined) {
+    setEmployeeCsvRows([]);
+    setEmployeeCsvError(null);
+    if (!file) return;
+    if (!file.name.toLocaleLowerCase('en-US').endsWith('.csv')) {
+      setEmployeeCsvError(vi.companyCsvFileTypeError);
+      return;
+    }
+
+    try {
+      const result = previewCompanyEmployeeCsv(
+        await file.text(),
+        approvedMembers,
+        new Set([
+          ...batchPatients.map((patient) => patient.patient_id),
+          ...selectedPatientIds,
+        ]),
+      );
+      setEmployeeCsvRows(result.rows);
+      setEmployeeCsvError(result.error);
+      const matchedIds = result.rows
+        .map((row) => row.patientId)
+        .filter((patientId): patientId is string => patientId !== null);
+      setSelectedPatientIds((current) => [...new Set([...current, ...matchedIds])]);
+    } catch {
+      setEmployeeCsvError(vi.companyCsvReadError);
     }
   }
 
@@ -433,8 +467,10 @@ export function EnterpriseHomePage({
   }> = [
     { value: 'ALL', label: 'Tất cả' },
     { value: 'ASSIGNED', label: 'Chưa khám' },
+    { value: 'BOOKED', label: 'Đã đặt lịch' },
     { value: 'CHECKED_IN', label: 'Đang khám' },
     { value: 'COMPLETED', label: 'Đã khám' },
+    { value: 'USED', label: 'Đã khám' },
     { value: 'ABSENT', label: 'Vắng mặt' },
   ];
   const availableToAssign = approvedMembers.filter(
@@ -1431,6 +1467,51 @@ export function EnterpriseHomePage({
                   </button>
                 </div>
 
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="font-bold text-slate-800">{vi.companyCsvTitle}</p>
+                      <p className="mt-1 text-slate-600">
+                        {vi.companyCsvDescription}
+                      </p>
+                    </div>
+                    <a
+                      href="/company_employees_template.csv"
+                      download
+                      className="shrink-0 font-bold text-blue-700 underline underline-offset-2"
+                    >
+                      {vi.companyCsvTemplate}
+                    </a>
+                  </div>
+                  <input
+                    type="file"
+                    accept=".csv,text/csv"
+                    aria-label={vi.companyCsvInputLabel}
+                    onChange={(event) => {
+                      void handleEmployeeCsvUpload(event.target.files?.[0]);
+                      event.target.value = '';
+                    }}
+                    className="mt-3 block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-100 file:px-3 file:py-2 file:font-bold file:text-blue-800"
+                  />
+                  {employeeCsvError && <p role="alert" className="mt-2 text-rose-700">{employeeCsvError}</p>}
+                  {employeeCsvRows.length > 0 && (
+                    <div className="mt-3 max-h-36 space-y-1 overflow-y-auto rounded-lg bg-white p-2">
+                      <p className="mb-1 font-bold text-slate-700">
+                        {vi.companyCsvPreviewCount(employeeCsvRows.filter((row) => row.patientId).length, employeeCsvRows.length)}
+                      </p>
+                      {employeeCsvRows.map((row) => (
+                        <p key={`${row.rowNumber}-${row.employeeCode}`} className={row.error ? 'text-rose-700' : 'text-emerald-700'}>
+                          {vi.companyCsvPreviewRow(
+                            row.rowNumber,
+                            row.fullName || row.employeeCode || vi.companyCsvNoCode,
+                            row.error ?? vi.companyCsvRowAdded,
+                          )}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
                 <div className="flex items-center justify-between bg-blue-50 p-2.5 rounded-xl text-xs text-blue-900">
                   <span>Đã chọn: <strong>{selectedPatientIds.length}</strong> nhân sự</span>
                   {availableToAssign.length > 0 && (
@@ -2090,7 +2171,7 @@ export function EnterpriseHomePage({
                         <div className="flex items-center gap-2">
                           <span
                             className={`rounded-lg px-2.5 py-1 text-[10px] font-bold ${
-                              p.status === 'COMPLETED'
+                              p.status === 'COMPLETED' || p.status === 'USED'
                                 ? 'bg-emerald-100 text-emerald-800'
                                 : p.status === 'CHECKED_IN'
                                 ? 'bg-blue-100 text-blue-800'
@@ -2099,7 +2180,7 @@ export function EnterpriseHomePage({
                                 : 'bg-amber-100 text-amber-800'
                             }`}
                           >
-                            {p.status === 'COMPLETED'
+                            {p.status === 'COMPLETED' || p.status === 'USED'
                               ? 'Đã khám xong'
                               : p.status === 'CHECKED_IN'
                               ? 'Đang khám'

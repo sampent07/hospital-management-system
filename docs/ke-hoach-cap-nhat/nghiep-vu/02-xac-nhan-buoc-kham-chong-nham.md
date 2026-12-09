@@ -1,54 +1,91 @@
-# NV-02: Bệnh nhân xác nhận bước khám & Cơ chế chống bấm nhầm
+# NV-02: Bệnh nhân check-in, bác sĩ hoàn tất lượt khám
 
-## 1. Đặt vấn đề từ buổi họp
-- Có nên cho phép bệnh nhân tự xác nhận bước khám đã được thực hiện hay không?
-- Nếu mở rộng thêm thì nên mở rộng đến mức nào để vẫn an toàn cho quy trình y khoa và hàng đợi?
-- Làm sao để **bệnh nhân không vô tình tưởng mình đã thực hiện xong rồi bấm nhầm nút xác nhận**?
+## 1. Mục tiêu
 
----
-
-## 2. Kết luận nghiệp vụ: Phân tách "Tín hiệu bệnh nhân" và "Trạng thái y khoa"
-
-Theo nguyên tắc cốt lõi của hệ thống, **bệnh nhân không được phép tự ý ghi đè trạng thái chuyên môn `COMPLETED`** (tránh sai lệch kết quả cận lâm sàng, thanh toán dịch vụ, và làm hỏng thứ tự gọi số của phòng khám).
-
-Tuy nhiên, có thể **mở rộng tính năng xác nhận của bệnh nhân theo mô hình xác nhận 2 chiều** gồm 2 hành động an toàn:
-
-1. **Xác nhận đã có mặt tại điểm dịch vụ (Self Check-in tại phòng):**
-   - Áp dụng khi bước đang ở trạng thái `WAITING`.
-   - Giúp Điều phối viên/Bác sĩ biết bệnh nhân đã đứng trước cửa phòng, tránh gọi nhầm người đi vắng.
-2. **Gửi tín hiệu "Đã khám xong / Nhắc cập nhật" (`PATIENT_REPORTED_DONE`):**
-   - Áp dụng khi bệnh nhân thực sự đã khám/lấy mẫu xong nhưng nhân viên tại phòng bận chưa kịp bấm hoàn tất trên phần mềm.
-   - Hành động này **không** tự chuyển trạng thái thành `COMPLETED`, mà **gửi thông báo nhắc nhở (badge/highlight)** sang màn hình nhân viên phụ trách phòng đó để nhân viên kiểm tra và bấm xác nhận `COMPLETED` chỉ với 1 chạm.
+- Bệnh nhân xác nhận đã có mặt đúng điểm dịch vụ để giảm gọi nhầm.
+- Chỉ bác sĩ xác nhận hoàn tất một lượt khám; bệnh nhân không có thao tác check-out hoặc báo đã khám xong.
+- Không để một bác sĩ bắt đầu lượt bệnh nhân mới khi lượt đang khám của bác sĩ đó chưa được hoàn tất hoặc hủy.
+- Có đường xử lý khi bệnh nhân phải rời phòng đột xuất mà không làm thay đổi lịch và thứ tự của các bệnh nhân khác.
 
 ---
 
-## 3. Cơ chế 3 lớp chống bệnh nhân vô tình bấm nhầm
+## 2. Quy tắc nghiệp vụ đã chốt
 
-Để bệnh nhân không bao giờ tưởng nhầm mình đã làm (ví dụ mới lấy phiếu hoặc mới đứng chờ ngoài cửa mà tưởng xong) rồi bấm nhầm:
+### 2.1. Bệnh nhân chỉ check-in
 
-### Lớp 1: Khóa theo trạng thái thực tế
-- **Ẩn hoàn toàn** nút xác nhận hoàn tất đối với các bước ở trạng thái `NOT_STARTED`.
-- Chỉ hiển thị hành động tương ứng với đúng trạng thái hiện tại (`WAITING` → chỉ cho "Báo đã có mặt"; `IN_PROGRESS` hoặc đã vào phòng → mới hiện "Báo đã thực hiện xong").
+- Khi dịch vụ ở trạng thái `WAITING`, bệnh nhân có thể xác nhận đã đến đúng điểm dịch vụ bằng QR hoặc mã phòng.
+- Check-in chỉ ghi nhận sự có mặt; không tự chuyển dịch vụ sang `IN_PROGRESS` hay `COMPLETED`.
+- Bệnh nhân không có nút check-out, không gửi tín hiệu "đã khám xong" và không thể tự đổi trạng thái chuyên môn.
+- Bác sĩ là người bắt đầu và hoàn tất lượt khám trên hệ thống.
 
-### Lớp 2: Yêu cầu bằng chứng tại điểm dịch vụ (QR / Mã phòng)
-- Mỗi phòng khám / điểm dịch vụ hiển thị **mã QR của điểm dịch vụ** (dán tại cửa/quầy bàn khám) và **mã xác nhận ngắn 4 ký tự** đổi theo ngày/ca.
-- Khi bệnh nhân muốn xác nhận *"Tôi đã có mặt"* hoặc *"Báo đã thực hiện xong"*, bắt buộc phải **quét mã QR tại phòng đó** (hoặc nhập đúng mã 4 ký tự tại phòng).
-- Nếu bệnh nhân chưa từng bước vào phòng hoặc đang ở sai khu vực thì **không thể bấm xác nhận**.
+### 2.2. Bác sĩ bắt đầu và hoàn tất lượt khám
 
-### Lớp 3: Giao diện cảnh báo & Xác nhận 2 bước (Friction có chủ đích)
-- Khi bấm nút, mở hộp thoại cảnh báo rõ ràng:
-  > *"Bạn chỉ xác nhận sau khi bác sĩ/kỹ thuật viên đã thực hiện xong hoàn toàn dịch vụ này (đã lấy mẫu xong / đã khám xong). Việc báo nhầm có thể làm gián đoạn lộ trình của bạn."*
-- Thay nút bấm thông thường bằng **Nút giữ 1.5 giây (Hold to confirm)** hoặc **Thanh trượt xác nhận (Slide to confirm)**.
-- Trên UI phân biệt màu sắc và nhãn tách bạch:
-  - Nhãn màu xanh dương/vàng: `Bạn đã báo xong — Đang chờ phòng khám xác nhận`
-  - Nhãn màu xanh lá: `Bệnh viện đã hoàn tất` (`COMPLETED`)
+- Bác sĩ bấm **Bắt đầu khám** để chuyển lượt từ `WAITING` sang `IN_PROGRESS`.
+- Mỗi bác sĩ chỉ được có tối đa một lượt `IN_PROGRESS` tại cùng thời điểm. Bác sĩ phải bấm **Hoàn tất** hoặc **Hủy lượt đang khám** trước khi bắt đầu lượt khác.
+- Bác sĩ bấm **Hoàn tất** sau khi hoàn thành lượt khám. Đây là xác nhận trạng thái quy trình, không thay thế việc nhập kết quả chuyên môn nếu dịch vụ yêu cầu kết quả riêng.
+- Backend ghi thời điểm, bác sĩ thực hiện và nguồn hoàn tất. Chỉ role `DOCTOR` có quyền bắt đầu, hoàn tất hoặc hủy lượt đang khám.
+
+### 2.3. Tự hoàn tất sau 60 phút
+
+- Nếu lượt ở `IN_PROGRESS` đủ 60 phút mà bác sĩ chưa bấm **Hoàn tất**, backend tự chuyển lượt sang `COMPLETED`.
+- Bộ xử lý nền dùng thời gian UTC và cấu hình `IN_PROGRESS_AUTO_COMPLETE_SECONDS` (mặc định `3600`), không phụ thuộc bệnh nhân mở ứng dụng hay nhân viên tải lại trang.
+- Lượt tự hoàn tất phải được ghi nguồn `AUTO_TIMEOUT`, thời điểm xử lý và nhật ký hệ thống; không ghi giả bác sĩ là người đã bấm hoàn tất.
+- Hoàn tất tự động chỉ đóng lượt trong luồng điều phối. Nó không tạo kết quả xét nghiệm, chẩn đoán hoặc kết luận y khoa.
+
+### 2.4. Bệnh nhân có việc đột xuất khi đang khám
+
+- Khi lượt vẫn ở `IN_PROGRESS`, bác sĩ có thể bấm **Hủy lượt đang khám** và bắt buộc nhập lý do.
+- Hệ thống giữ nguyên bản ghi và nhật ký của lượt đã hủy; không xóa lịch sử hoặc đổi lượt đó thành `COMPLETED`.
+- Nếu lượt dùng suất khám doanh nghiệp, suất được trả về `AVAILABLE` để nhân viên đặt lại khi sẵn sàng. Với lượt cá nhân, đăng ký gói đã thanh toán vẫn được giữ để bệnh nhân đặt lại.
+- Lượt đặt lại là một lượt mới, được xếp theo quy tắc hàng đợi tại thời điểm đặt lại. Không đổi lịch, trạng thái hoặc vị trí của các bệnh nhân khác.
+- Chỉ được hủy khi lượt còn `IN_PROGRESS`; lượt đã hoàn tất tự động hoặc do bác sĩ hoàn tất không dùng thao tác này để quay ngược trạng thái. Mọi sửa chữa sau đó phải qua luồng nghiệp vụ có nhật ký.
+
+---
+
+## 3. Cơ chế chống check-in nhầm
+
+### Lớp 1: Khóa theo trạng thái và quyền
+
+- Chỉ hiện nút **Xác nhận đã có mặt** khi dịch vụ ở `WAITING`.
+- Check-in không mở quyền cập nhật kết quả và không thay thế thao tác bắt đầu khám của bác sĩ.
+- Nút bắt đầu, hoàn tất và hủy lượt chỉ hiện cho bác sĩ được phân công; backend luôn kiểm tra lại quyền và lượt đang hoạt động.
+
+### Lớp 2: Bằng chứng tại điểm dịch vụ (QR / mã phòng)
+
+- Mỗi điểm dịch vụ có QR và mã xác nhận ngắn 4 ký tự theo ngày/ca.
+- Bệnh nhân quét QR hoặc nhập mã đúng tại điểm dịch vụ khi check-in.
+- Mã sai, hết hạn, dùng cho điểm khác hoặc lượt không thuộc bệnh nhân hiện tại thì từ chối thao tác.
+
+### Lớp 3: Xác nhận có chủ đích
+
+- Trước khi ghi nhận check-in, hiển thị xác nhận: *"Bạn đang xác nhận đã có mặt tại đúng phòng khám. Thao tác này chưa có nghĩa là lượt khám đã bắt đầu hoặc hoàn tất."*
+- Dùng nút xác nhận rõ ràng; không dùng thao tác check-in để phát tín hiệu hoàn tất.
+- UI phân biệt các trạng thái: `Đang chờ`, `Đã check-in`, `Bác sĩ đang khám`, `Đã hoàn tất`, `Đã hủy`.
 
 ---
 
 ## 4. Thay đổi kỹ thuật tóm tắt
-- `ServicePoint`: có `room_verify_code` / QR payload theo điểm dịch vụ.
-- `VisitProgress`: bổ sung `patient_arrived_at` (UTC), `patient_reported_done_at` (UTC) — tách biệt hoàn toàn với `status` (`NOT_STARTED`, `WAITING`, `IN_PROGRESS`, `COMPLETED`).
-- Endpoint phía bệnh nhân:
-  - `POST /patients/me/visits/{visit_id}/progress/{progress_id}/confirm-arrival` (kèm mã QR/PIN phòng)
-  - `POST /patients/me/visits/{visit_id}/progress/{progress_id}/report-done` (kèm mã QR/PIN phòng)
-- Realtime WebSocket đẩy event `visit_progress.patient_signal` sang màn hình của Nhân viên bệnh viện (`web-staff`).
+
+- `ServicePoint`: lưu thông tin QR/mã phòng; mã có thời hạn và được quản lý theo điểm dịch vụ.
+- `VisitProgress`: lưu `patient_arrived_at`, `started_at`, `completed_at`, bác sĩ thực hiện, nguồn hoàn tất (`DOCTOR` hoặc `AUTO_TIMEOUT`) và thông tin hủy/lý do. Không thêm `patient_reported_done_at`.
+- Bổ sung cấu hình `IN_PROGRESS_AUTO_COMPLETE_SECONDS=3600`.
+- Endpoint bệnh nhân duy nhất trong phạm vi này:
+  - `POST /patients/me/visits/{visit_id}/progress/{progress_id}/confirm-arrival` (kèm QR hoặc mã phòng).
+- Endpoint bác sĩ:
+  - Bắt đầu lượt khám: chuyển `WAITING` → `IN_PROGRESS`.
+  - Hoàn tất lượt khám: chuyển `IN_PROGRESS` → `COMPLETED`.
+  - Hủy lượt đang khám: hủy lượt hiện tại, ghi lý do và trả suất khám về trạng thái chưa sử dụng nếu có.
+- Tác vụ nền tự hoàn tất lượt quá 60 phút; phát WebSocket sau commit cho các thay đổi check-in, bắt đầu, hoàn tất tự động/thủ công và hủy.
+- Nếu lượt bị hủy, lịch sử giữ nguyên; lượt đặt lại có mã/phiên bản mới và được xếp hàng theo thời điểm quay lại.
+
+---
+
+## 5. Tiêu chí nghiệm thu
+
+- Bệnh nhân check-in đúng QR/mã phòng thành công khi dịch vụ `WAITING`; check-in không tự bắt đầu hoặc hoàn tất dịch vụ.
+- Bệnh nhân không có API/nút check-out hoặc báo đã khám xong.
+- Bác sĩ không thể bắt đầu lượt thứ hai khi còn lượt `IN_PROGRESS`; hoàn tất lượt hiện tại thì mới bắt đầu lượt tiếp theo.
+- Lượt tự chuyển `COMPLETED` sau 60 phút theo UTC, có nguồn `AUTO_TIMEOUT` và nhật ký.
+- Bác sĩ hủy được lượt còn `IN_PROGRESS` với lý do; suất khám được trả lại để đặt lượt mới, còn lịch sử lượt cũ.
+- Hủy và đặt lại không làm thay đổi lịch, trạng thái hoặc vị trí xếp hàng của bệnh nhân khác.
+- Role khác không thể gọi trực tiếp API bắt đầu, hoàn tất hoặc hủy lượt.

@@ -11,6 +11,8 @@ Theo góp ý của giảng viên, cần tách bạch 2 vai trò này để phả
 
 ## 2. Định nghĩa 2 Role mới phía Quản lý Bệnh viện
 
+> **Điều chỉnh theo thống nhất khi tích hợp:** `HOSPITAL_MANAGER` chịu trách nhiệm quản lý nhân sự bệnh viện (bác sĩ, điều phối viên, phân công và hồ sơ nhân sự), điểm dịch vụ/phòng khám và danh mục dịch vụ khám. `SYSTEM_ADMIN` không có quyền sửa các nghiệp vụ này; role này quản trị kỹ thuật và quyền truy cập hệ thống, gồm tài khoản bệnh nhân. `SYSTEM_ADMIN` chỉ được đọc danh sách điểm dịch vụ để tham chiếu khi phân công nhân sự.
+
 | Thuộc tính | Role 1: Quản trị Hệ thống (`SYSTEM_ADMIN`) | Role 2: Ban Điều Hành / Quản lý Kinh tế (`HOSPITAL_MANAGER`) |
 |---|---|---|
 | **Đối tượng sử dụng** | Kỹ sư IT / Quản trị viên hệ thống | Ban Giám đốc / Trưởng phòng Kế hoạch tổng hợp / Quản lý kinh doanh bệnh viện |

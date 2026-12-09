@@ -1,8 +1,9 @@
 import os
-from datetime import datetime, timezone, timedelta
+from datetime import UTC, datetime, timezone, timedelta
 from typing import Generator
 from sqlalchemy import create_engine
-from sqlalchemy.orm import declarative_base, sessionmaker, Session
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+
 from app.core.config import settings
 
 # Hỗ trợ tự động fallback SQLite nếu chưa có PostgreSQL đang chạy cục bộ
@@ -17,20 +18,18 @@ if db_url.startswith("sqlite"):
         abs_db_path = os.path.join(backend_dir, db_filename)
         db_url = f"sqlite:///{abs_db_path}"
 
-engine = create_engine(
-    db_url,
-    connect_args=connect_args,
-    pool_pre_ping=True
-)
+engine = create_engine(db_url, connect_args=connect_args, pool_pre_ping=True)
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
-Base = declarative_base()
+
+class Base(DeclarativeBase):
+    """Lớp cơ sở ORM có kiểu tường minh, dùng chung cho toàn bộ metadata."""
 
 
 def get_utc_now() -> datetime:
     """Trả về thời điểm hiện tại ở chuẩn UTC có thông tin múi giờ (timezone-aware)."""
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def get_facility_tz() -> timezone:

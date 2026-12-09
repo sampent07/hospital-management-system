@@ -1,15 +1,18 @@
-import json
 import os
+import json
 import sys
-from datetime import datetime, timedelta
+import uuid
+from datetime import datetime, timedelta, time as clock_time, timezone
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
 
 # Thêm đường dẫn backend vào sys.path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "backend")))
 sys.path.insert(0, "/app")
 
-from app.core.database import SessionLocal, Base, engine, get_utc_now
+from app.core.database import SessionLocal, get_facility_tz, get_utc_now
 from app.core.security import get_password_hash
-from sqlalchemy import text
 from app.models import (
     Account,
     StaffMember,
@@ -28,66 +31,543 @@ from app.models import (
     RouteStep,
     Constraint,
     Company,
+    CompanyOnlineRequest,
     CompanyPackageRegistration,
+    CompanyPackageInvoice,
     CompanyExamBatch,
     CompanyBatchPatient,
     HealthSummary,
+    Invoice,
+    DoctorSchedule,
 )
+
+
+WEEKDAY_CLINIC_SLOTS = (
+    ("06:30", "07:30"),
+    ("07:30", "08:30"),
+    ("08:30", "09:30"),
+    ("09:30", "10:30"),
+    ("10:30", "11:00"),
+    ("13:30", "14:30"),
+    ("14:30", "15:30"),
+)
+SATURDAY_CLINIC_SLOTS = WEEKDAY_CLINIC_SLOTS[:5]
+
+
+def _business_date(anchor_date, offset: int):
+    """Resolve a relative business-day offset; the clinic is closed Sundays."""
+    target = anchor_date
+    direction = 1 if offset >= 0 else -1
+    remaining = abs(offset)
+    while remaining or target.weekday() == 6:
+        target += timedelta(days=direction)
+        if target.weekday() != 6:
+            remaining -= 1
+    return target
+
+
+def _ensure_demo_schedule_horizon(db, doctor_id: str, service_point_id: str, today):
+    for offset in range(-90, 36):
+        day = today + timedelta(days=offset)
+        if day.weekday() == 6:
+            continue
+        _ensure_doctor_schedule(db, doctor_id, service_point_id, day)
+
+
+def _ensure_doctor_schedule(db, doctor_id: str, service_point_id: str, day):
+    """Create clinic-approved slots and reuse them for every seeded appointment."""
+    from app.models import DoctorSchedule
+
+    slots = SATURDAY_CLINIC_SLOTS if day.weekday() == 5 else WEEKDAY_CLINIC_SLOTS
+    result = {}
+    for start_time, end_time in slots:
+        schedule = (
+            db.query(DoctorSchedule)
+            .filter_by(
+                doctor_id=doctor_id,
+                service_point_id=service_point_id,
+                work_date=day,
+                start_time=start_time,
+            )
+            .first()
+        )
+        if schedule is None:
+            schedule = DoctorSchedule(
+                doctor_id=doctor_id,
+                service_point_id=service_point_id,
+                work_date=day,
+                start_time=start_time,
+                end_time=end_time,
+                max_slots=10,
+                current_booked=0,
+                status="AVAILABLE",
+            )
+            db.add(schedule)
+            db.flush()
+        elif schedule.end_time != end_time:
+            raise ValueError(
+                f"Lịch bác sĩ bị lệch giờ tại {day} {start_time}: "
+                f"đang có {schedule.end_time}, cấu hình chuẩn là {end_time}."
+            )
+        result[start_time] = schedule
+    return result
+
+
+def _ensure_company_package_invoice(
+    db, registration, company, package, *, price_is_estimated=False
+):
+    invoice = (
+        db.query(CompanyPackageInvoice)
+        .filter_by(company_package_registration_id=registration.id)
+        .first()
+    )
+    if invoice is None:
+        invoice = CompanyPackageInvoice(
+            # Use the registration UUID as the invoice UUID. Prefixing it would
+            # exceed the column's 36-character limit for UUID registrations.
+            id=registration.id,
+            invoice_code=f"HD-DN-{registration.id.replace('-', '').upper()}",
+            company_id=company.id,
+            company_package_registration_id=registration.id,
+            company_name_snapshot=company.name,
+            company_tax_code_snapshot=company.tax_code,
+            package_name_snapshot=package.name,
+            target_group=registration.target_group,
+            quantity=registration.quantity_registered,
+            unit_price=package.base_price,
+            total_amount=package.base_price * registration.quantity_registered,
+            registered_at=registration.registered_at,
+            valid_from=registration.valid_from,
+            valid_to=registration.valid_to,
+            price_is_estimated=price_is_estimated,
+        )
+        db.add(invoice)
+        # Seed sessions disable autoflush; persist this pending invoice before
+        # later idempotency checks query the same registration again.
+        db.flush()
+
+
+def _ensure_employee_account(db, patient, demo_password):
+    """Every employee fixture is a real patient account; nonemployees stay unlinked."""
+    account = db.query(Account).filter_by(id=patient.account_id).first() if patient.account_id else None
+    if account is None:
+        username = f"employee-{patient.employee_code.lower()}"
+        account = db.query(Account).filter_by(username=username).first()
+        if account is None:
+            account = Account(
+                username=username,
+                full_name=patient.full_name,
+                role="PATIENT",
+                status="ACTIVE",
+                hashed_password=get_password_hash(demo_password),
+            )
+            db.add(account)
+            db.flush()
+        elif account.role != "PATIENT":
+            raise ValueError(f"Tài khoản {username} không có role PATIENT.")
+        patient.account_id = account.id
+    elif account.role != "PATIENT":
+        raise ValueError(
+            f"Hồ sơ nhân viên {patient.id} đang liên kết với tài khoản không phải PATIENT."
+        )
+    patient.is_account_owner = True
+    if account.full_name != patient.full_name:
+        account.full_name = patient.full_name
+    return account
+
+
+def _validate_seed_integrity(db):
+    """Fail the seed transaction when any fixture workflow contains orphan data."""
+    errors = []
+    expected_roles = {"SYSTEM_ADMIN", "HOSPITAL_MANAGER", "DOCTOR", "COORDINATOR", "PATIENT", "COMPANY", "ADMIN"}
+    actual_roles = {role for (role,) in db.query(Account.role).distinct().all()}
+    if not expected_roles.issubset(actual_roles):
+        errors.append(f"missing account roles: {sorted(expected_roles - actual_roles)}")
+    for patient in db.query(Patient).filter(Patient.company_id.isnot(None)).all():
+        account = db.query(Account).filter_by(id=patient.account_id).first() if patient.account_id else None
+        if account is None or account.role != "PATIENT":
+            errors.append(f"company patient {patient.id} has no PATIENT account")
+
+    for assignment in db.query(CompanyBatchPatient).all():
+        batch = db.query(CompanyExamBatch).filter_by(id=assignment.batch_id).one()
+        patient = db.query(Patient).filter_by(id=assignment.patient_id).one()
+        if patient.company_id != batch.company_id or patient.account_id is None:
+            errors.append(f"batch assignment {assignment.id} is not a real company employee")
+        if assignment.status in {"USED", "BOOKED"}:
+            appointment = db.query(Appointment).filter_by(id=assignment.appointment_id).first()
+            if appointment is None or appointment.patient_id != patient.id:
+                errors.append(f"batch assignment {assignment.id} has no matching appointment")
+                continue
+            if assignment.status == "USED":
+                visit = db.query(Visit).filter_by(appointment_id=appointment.id).first()
+                if (visit is None or visit.status != "COMPLETED" or visit.patient_id != patient.id
+                    or visit.company_registration_id != batch.company_package_registration_id):
+                    errors.append(f"used assignment {assignment.id} has no completed package history")
+            elif appointment.status != "CONFIRMED":
+                errors.append(f"booked assignment {assignment.id} is not confirmed")
+
+    for registration in db.query(CompanyPackageRegistration).all():
+        package = db.query(Package).filter_by(id=registration.package_id).one()
+        invoice = db.query(CompanyPackageInvoice).filter_by(
+            company_package_registration_id=registration.id
+        ).first()
+        if package.package_type == "ENTERPRISE" and invoice is None:
+            errors.append(f"company registration {registration.id} lacks enterprise package invoice")
+        elif invoice is not None and (invoice.company_id != registration.company_id
+            or invoice.quantity != registration.quantity_registered
+            or invoice.total_amount != invoice.unit_price * invoice.quantity):
+            errors.append(f"company invoice {invoice.id} does not match registration")
+
+    for appointment in db.query(Appointment).all():
+        schedule = db.query(DoctorSchedule).filter_by(id=appointment.doctor_schedule_id).first()
+        if schedule is None:
+            errors.append(f"appointment {appointment.id} has no doctor schedule")
+            continue
+        at = appointment.appointment_time
+        if at.tzinfo is None:
+            at = at.replace(tzinfo=timezone.utc)
+        local_at = at.astimezone(get_facility_tz())
+        if (local_at.date() != schedule.work_date
+            or not schedule.start_time <= local_at.strftime("%H:%M") < schedule.end_time):
+            errors.append(f"appointment {appointment.id} falls outside its doctor schedule")
+
+    for visit in db.query(Visit).filter(Visit.visit_code.like("HOSP-DEMO-%")).all():
+        appointment = db.query(Appointment).filter_by(id=visit.appointment_id).first()
+        invoice = db.query(Invoice).filter_by(visit_id=visit.id).first()
+        registration = (
+            db.query(PatientPackageRegistration).filter_by(id=appointment.package_registration_id).first()
+            if appointment and appointment.package_registration_id else None
+        )
+        if (appointment is None or appointment.patient_id != visit.patient_id
+            or appointment.package_id != visit.package_id or registration is None
+            or registration.status != "PAID" or invoice is None or invoice.patient_id != visit.patient_id):
+            errors.append(f"hospital visit {visit.id} lacks package, appointment, payment, or invoice history")
+
+    if errors:
+        raise ValueError("Seed integrity errors: " + "; ".join(errors[:20]))
+
+
+def _ensure_seed_appointment(
+    db, appointment_id, appointment_code, patient_id, package_id, day, start_time, status,
+    package_registration_id=None,
+):
+    from app.models import DoctorSchedule
+
+    schedule = (
+        db.query(DoctorSchedule)
+        .filter_by(
+            doctor_id="acc-03-doctor",
+            service_point_id="sp-02-internal",
+            work_date=day,
+            start_time=start_time,
+        )
+        .one_or_none()
+    )
+    if schedule is None:
+        raise ValueError(f"Thiếu lịch bác sĩ cho {day} {start_time}.")
+    appointment_time = datetime.combine(
+        day, clock_time.fromisoformat(start_time), tzinfo=get_facility_tz()
+    ).astimezone(timezone.utc)
+    appointment = db.query(Appointment).filter_by(id=appointment_id).first()
+    values = {
+        "patient_id": patient_id,
+        "package_id": package_id,
+        "package_registration_id": package_registration_id,
+        "doctor_schedule_id": schedule.id,
+        "doctor_id": schedule.doctor_id,
+        "appointment_time": appointment_time,
+        "appointment_type": "PACKAGE",
+        "appointment_code": appointment_code,
+        "status": status,
+    }
+    if appointment is None:
+        appointment = Appointment(id=appointment_id, **values)
+        db.add(appointment)
+        db.flush()
+    else:
+        for field, value in values.items():
+            setattr(appointment, field, value)
+    return appointment
+
+
+def _ensure_completed_package_visit(
+    db, appointment, visit_id, visit_code, company_registration_id=None,
+    visit_type="PACKAGE",
+):
+    from app.models import Route, RouteStep
+
+    package = db.query(Package).filter_by(id=appointment.package_id).one()
+    patient = db.query(Patient).filter_by(id=appointment.patient_id).one()
+    visit = db.query(Visit).filter_by(id=visit_id).first()
+    visit_values = {
+        "visit_code": visit_code,
+        "patient_id": patient.id,
+        "appointment_id": appointment.id,
+        "package_id": package.id,
+        "company_registration_id": company_registration_id,
+        "visit_type": visit_type,
+        "reception_channel": "APP",
+        "is_priority": False,
+        "queue_number": 1,
+        "status": "COMPLETED",
+        "check_in_at": appointment.appointment_time,
+        "created_by_id": patient.account_id,
+    }
+    if visit is None:
+        visit = Visit(id=visit_id, **visit_values)
+        db.add(visit)
+        db.flush()
+    else:
+        for field, value in visit_values.items():
+            setattr(visit, field, value)
+
+    cursor = appointment.appointment_time
+    route_steps = []
+    for order, member in enumerate(
+        sorted(package.service_items, key=lambda item: item.exam_service.code), 1
+    ):
+        service = member.exam_service
+        point = db.query(ServicePoint).filter_by(
+            id=service.default_service_point_id
+        ).one()
+        performer = (
+            db.query(Account)
+            .filter_by(
+                role="DOCTOR",
+                status="ACTIVE",
+                assigned_service_point_id=point.id,
+            )
+            .order_by(Account.username)
+            .first()
+        ) or (
+            db.query(Account)
+            .filter_by(
+                role="COORDINATOR",
+                status="ACTIVE",
+                assigned_service_point_id=point.id,
+            )
+            .order_by(Account.username)
+            .first()
+        )
+        if performer is None:
+            raise ValueError(
+                f"Không có nhân viên đang hoạt động tại điểm {point.code} "
+                f"để ghi lịch sử dịch vụ {service.code}."
+            )
+        queued_at = cursor + timedelta(minutes=2)
+        started_at = queued_at + timedelta(minutes=3)
+        duration = max(1, round(point.avg_service_duration_seconds / 60))
+        completed_at = started_at + timedelta(minutes=duration)
+        progress = (
+            db.query(VisitProgress)
+            .filter_by(visit_id=visit.id, exam_service_id=service.id)
+            .first()
+        )
+        values = {
+            "service_point_id": point.id,
+            "service_source": "PACKAGE",
+            "status": "COMPLETED",
+            "assigned_at": appointment.appointment_time,
+            "queued_at": queued_at,
+            "patient_arrived_at": queued_at,
+            "started_at": started_at,
+            "completed_at": completed_at,
+            "completion_source": "DOCTOR",
+            "performed_by_id": performer.id,
+            "responsible_doctor_id": performer.id if performer.role == "DOCTOR" else None,
+            "is_proxy_action": False,
+            "version": 2,
+        }
+        if progress is None:
+            progress = VisitProgress(
+                id=f"{visit.id}-P{order:02}",
+                visit_id=visit.id,
+                exam_service_id=service.id,
+                **values,
+            )
+            db.add(progress)
+            db.flush()
+        else:
+            for field, value in values.items():
+                setattr(progress, field, value)
+        route_steps.append((progress, order, duration))
+        cursor = completed_at + timedelta(minutes=3)
+
+    visit.completed_at = cursor
+    route = db.query(Route).filter_by(visit_id=visit.id, version=1).first()
+    if route is None:
+        route = Route(
+            visit_id=visit.id,
+            version=1,
+            creation_reason="INITIAL",
+            status="ACTIVE",
+            suggestion_source="MANUAL",
+            estimated_total_duration_seconds=sum(
+                (300 + duration * 60) for _, _, duration in route_steps
+            ),
+            created_at=appointment.appointment_time,
+        )
+        db.add(route)
+        db.flush()
+    for progress, order, duration in route_steps:
+        step = db.query(RouteStep).filter_by(
+            route_id=route.id, visit_progress_id=progress.id
+        ).first()
+        if step is None:
+            db.add(
+                RouteStep(
+                    route_id=route.id,
+                    visit_progress_id=progress.id,
+                    step_order=order,
+                    estimated_wait_seconds=300,
+                    estimated_service_seconds=duration * 60,
+                )
+            )
+    db.flush()
+    return visit
+
+
+def _convert_legacy_demo_company_account(db, account, demo_password):
+    """Convert only the known demo enterprise login from a legacy role."""
+    if account.role == "COMPANY":
+        return
+    legacy_role = account.role
+    if account.role not in {"ADMIN", "PATIENT"}:
+        raise ValueError(
+            f"Tài khoản fpt_enterprise có role {account.role!r}; không thể chuyển đổi tự động."
+        )
+
+    active_admin = (
+        db.query(Account)
+        .filter(
+            Account.username == "admin",
+            Account.role == "ADMIN",
+            Account.status == "ACTIVE",
+        )
+        .first()
+    )
+    if active_admin is None or active_admin.id == account.id:
+        raise ValueError(
+            "Không có tài khoản admin đang hoạt động riêng; từ chối chuyển role fpt_enterprise."
+        )
+
+    fixture_company = db.query(Company).filter(Company.id == "comp-01-fpt").first()
+    is_demo_account = account.id == "acc-comp-fpt"
+    if fixture_company is not None:
+        # The deterministic fixture company ID and the exact login are the
+        # stable identity. Older demo databases may carry different company
+        # codes/tax data, which must be preserved rather than overwritten.
+        if fixture_company.account_id in (None, account.id):
+            is_demo_account = True
+
+    if account.company_id:
+        linked_company = db.get(Company, account.company_id)
+        if (
+            linked_company is None
+            or linked_company.id != "comp-01-fpt"
+            or linked_company.account_id not in (None, account.id)
+        ):
+            raise ValueError(
+                "Tài khoản fpt_enterprise đang liên kết với công ty khác; từ chối chuyển role."
+            )
+        is_demo_account = True
+
+    if not is_demo_account:
+        raise ValueError(
+            "Không xác nhận được fpt_enterprise là tài khoản doanh nghiệp demo; "
+            "từ chối chuyển role."
+        )
+
+    employee_profiles = db.query(Patient).filter(Patient.account_id == account.id).all()
+    if employee_profiles:
+        # A company representative may also have a patient employee profile.
+        # Keep that profile and its clinical history under a dedicated patient login.
+        if len(employee_profiles) != 1:
+            raise ValueError(
+                "fpt_enterprise liên kết nhiều hồ sơ bệnh nhân; cần xử lý thủ công trước khi nạp seed."
+            )
+        employee = employee_profiles[0]
+        if not employee.is_account_owner:
+            raise ValueError(
+                "Hồ sơ bệnh nhân gắn với fpt_enterprise không phải hồ sơ chính chủ; cần xử lý thủ công."
+            )
+        if employee.company_id not in (None, "comp-01-fpt"):
+            raise ValueError(
+                "Hồ sơ bệnh nhân của fpt_enterprise thuộc công ty khác; từ chối chuyển liên kết."
+            )
+        if employee.company_join_status not in (None, "DA_THAM_GIA"):
+            raise ValueError(
+                "Hồ sơ bệnh nhân của fpt_enterprise chưa ở trạng thái nhân viên đã tham gia; cần xử lý thủ công."
+            )
+
+        patient_account = db.query(Account).filter(
+            Account.username == "fpt_rep_patient"
+        ).first()
+        account_by_id = db.get(Account, "acc-patient-fpt-rep")
+        if patient_account and account_by_id and patient_account.id != account_by_id.id:
+            raise ValueError("Tên đăng nhập fpt_rep_patient và ID tài khoản seed bị trùng khác nhau.")
+        patient_account = patient_account or account_by_id
+        if patient_account is None:
+            patient_account = Account(
+                id="acc-patient-fpt-rep",
+                username="fpt_rep_patient",
+                full_name=employee.full_name,
+                role="PATIENT",
+                hashed_password=get_password_hash(demo_password),
+                status="ACTIVE",
+            )
+            db.add(patient_account)
+            db.flush()
+        elif patient_account.username != "fpt_rep_patient" or patient_account.role != "PATIENT":
+            raise ValueError(
+                "Tài khoản fpt_rep_patient đã tồn tại nhưng username hoặc role không khớp seed."
+            )
+
+        other_profiles = db.query(Patient).filter(
+            Patient.account_id == patient_account.id,
+            Patient.id != employee.id,
+        ).count()
+        if other_profiles:
+            raise ValueError("Tài khoản fpt_rep_patient đang gắn với hồ sơ bệnh nhân khác.")
+        employee.account_id = patient_account.id
+        db.flush()
+
+    from app.models import Authorization
+
+    if db.query(Doctor).filter(Doctor.id == account.id).first() or db.query(
+        Authorization
+    ).filter(Authorization.coordinator_id == account.id).first():
+        raise ValueError(
+            "Tài khoản fpt_enterprise còn dữ liệu bác sĩ/ủy quyền; từ chối chuyển role."
+        )
+
+    legacy_staff_profile = db.query(StaffMember).filter(StaffMember.id == account.id).first()
+    if legacy_staff_profile is not None:
+        db.delete(legacy_staff_profile)
+        db.flush()
+
+    if account.public_code and account.public_code.startswith(("AD", "ID")):
+        from app.core.public_codes import next_code
+
+        account.public_code = next_code(db.connection(), "DN")
+    account.role = "COMPANY"
+    db.flush()
+    print(
+        f"Đã chuyển tài khoản demo fpt_enterprise từ {legacy_role} cũ sang COMPANY; "
+        "giữ nguyên mật khẩu và trạng thái tài khoản."
+    )
 
 
 def load_seed_data():
     print("=== ĐANG NẠP DỮ LIỆU MẪU (SEED DATA) ===")
-    Base.metadata.create_all(bind=engine)
 
-    # Đảm bảo các cột mới tồn tại trong bảng SQLite hoặc PostgreSQL hiện có
-    with engine.connect() as conn:
-        for tbl, col, col_type in [
-            ("patients", "patient_code", "VARCHAR(40)"),
-            ("doctors", "schedule_summary", "VARCHAR(200)"),
-            ("doctors", "education", "TEXT"),
-            ("doctors", "experience", "TEXT"),
-            ("doctors", "memberships", "TEXT"),
-            ("doctors", "avatar_url", "TEXT"),
-            ("doctors", "license_number", "VARCHAR(50)"),
-            ("visits", "department_name", "VARCHAR(100)"),
-            ("visits", "admission_days", "INTEGER DEFAULT 0"),
-            ("exam_results", "test_value", "VARCHAR(50)"),
-            ("exam_results", "reference_range", "VARCHAR(50)"),
-            ("exam_results", "unit", "VARCHAR(20)"),
-            ("exam_results", "is_abnormal", "BOOLEAN DEFAULT 0"),
-            ("exam_results", "modality", "VARCHAR(20)"),
-            ("exam_results", "body_part", "VARCHAR(100)"),
-            ("exam_results", "image_urls", "TEXT"),
-            ("conclusions", "health_rating", "VARCHAR(20)"),
-            ("conclusions", "certificate_type", "VARCHAR(50)"),
-            ("patients", "company_id", "VARCHAR(36)"),
-            ("patients", "company_join_status", "VARCHAR(20)"),
-            ("patients", "company_joined_at", "TIMESTAMPTZ"),
-            ("patients", "is_health_share_consented", "BOOLEAN DEFAULT FALSE"),
-            ("patients", "creator_type", "VARCHAR(20) DEFAULT 'PATIENT'"),
-            ("patients", "employee_code", "VARCHAR(50)"),
-            ("patients", "department", "VARCHAR(100)"),
-            ("patients", "rejection_reason", "TEXT"),
-            ("companies", "account_id", "VARCHAR(36)"),
-        ]:
-            try:
-                conn.execute(text(f"ALTER TABLE {tbl} ADD COLUMN {col} {col_type}"))
-                conn.commit()
-            except Exception:
-                try:
-                    conn.rollback()
-                except Exception:
-                    pass
-
-        # Cập nhật mã bệnh nhân cho các bản ghi cũ nếu chưa có
-        try:
-            conn.execute(text("UPDATE patients SET patient_code = 'BN-' || SUBSTR(id, 1, 8) WHERE patient_code IS NULL"))
-            conn.commit()
-        except Exception:
-            try:
-                conn.rollback()
-            except Exception:
-                pass
+    demo_password = os.environ.get("OPD_DEMO_PASSWORD", "")
+    if not demo_password:
+        raise ValueError(
+            "Cần đặt OPD_DEMO_PASSWORD trong .env trước khi nạp dữ liệu mẫu."
+        )
+    if len(demo_password) < 12 or len(demo_password.encode("utf-8")) > 72:
+        raise ValueError("OPD_DEMO_PASSWORD phải dài 12–72 byte UTF-8.")
 
     db = SessionLocal()
 
@@ -148,18 +628,18 @@ def load_seed_data():
             # Giữ mật khẩu/tài khoản đã chạy nhưng đồng bộ tên hiển thị của fixture.
             acc.full_name = acc_data["full_name"]
         else:
-            raw_password = acc_data.pop("password")
-            specialty = acc_data.pop("specialty", None)
-            license_number = acc_data.pop("license_number", None)
+            account_data = dict(acc_data)
+            specialty = account_data.pop("specialty", None)
+            license_number = account_data.pop("license_number", None)
 
             acc = Account(
-                hashed_password=get_password_hash(raw_password),
-                **acc_data
+                hashed_password=get_password_hash(demo_password),
+                **account_data
             )
             db.add(acc)
             db.flush()
 
-            if acc.role in ["DOCTOR", "COORDINATOR", "ADMIN"]:
+            if acc.role in ["DOCTOR", "COORDINATOR", "ADMIN", "SYSTEM_ADMIN", "HOSPITAL_MANAGER"]:
                 staff = StaffMember(
                     id=acc.id,
                     staff_type=acc.role
@@ -180,11 +660,19 @@ def load_seed_data():
     print("-> Nạp thông tin bệnh nhân...")
     for pat_data in data["patients"]:
         pat = db.query(Patient).filter(Patient.id == pat_data["id"]).first()
+        if not pat and pat_data.get("patient_code"):
+            # Older demo seeds used a different UUID for the same fixed
+            # patient code. Reconcile by the natural unique key so a partial
+            # prior run is resumed instead of inserting a duplicate patient.
+            pat = db.query(Patient).filter(
+                Patient.patient_code == pat_data["patient_code"]
+            ).first()
         dob_str = pat_data.pop("date_of_birth")
         dob = datetime.strptime(dob_str, "%Y-%m-%d").date()
         if pat:
             for field, value in pat_data.items():
-                setattr(pat, field, value)
+                if field != "id":
+                    setattr(pat, field, value)
             pat.date_of_birth = dob
         else:
             pat = Patient(date_of_birth=dob, **pat_data)
@@ -200,8 +688,12 @@ def load_seed_data():
         ).first()
         if registration:
             continue
-        requested_at = now - timedelta(minutes=registration_data["minutes_ago"])
-        paid_at = registration_data.get("paid_minutes_ago")
+        requested_at = now - timedelta(
+            days=registration_data.get("days_ago", 0),
+            minutes=registration_data.get("minutes_ago", 0),
+        )
+        paid_days_ago = registration_data.get("paid_days_ago", 0)
+        paid_minutes_ago = registration_data.get("paid_minutes_ago", 0)
         registration = PatientPackageRegistration(
             id=registration_data["id"],
             patient_id=registration_data["patient_id"],
@@ -210,150 +702,206 @@ def load_seed_data():
             status=registration_data["status"],
             requested_at=requested_at,
             reviewed_by_id=registration_data.get("reviewed_by_id"),
-            reviewed_at=(now - timedelta(minutes=registration_data.get("paid_minutes_ago", 0) + 5))
-            if registration_data.get("reviewed_by_id") else None,
-            paid_at=now - timedelta(minutes=paid_at) if paid_at is not None else None,
+            reviewed_at=(
+                now - timedelta(days=paid_days_ago, minutes=paid_minutes_ago + 5)
+                if registration_data.get("reviewed_by_id")
+                else None
+            ),
+            paid_at=(
+                now - timedelta(days=paid_days_ago, minutes=paid_minutes_ago)
+                if registration_data["status"] == "PAID"
+                else None
+            ),
             payment_method=registration_data.get("payment_method"),
         )
         db.add(registration)
     db.commit()
 
-    # 8. Lịch hẹn: mã nhập và nội dung QR dùng chung một giá trị
-    print("-> Nạp lịch hẹn bệnh nhân...")
+    # Nạp danh mục, nhân sự và lịch sử bệnh viện trước để các hồ sơ doanh nghiệp
+    # phía dưới có thể tham chiếu đúng nhân viên, điểm dịch vụ và lượt khám.
+    from admin_demo import load_admin_demo
+
+    # Create the schedule horizon before the hospital demo emits appointments.
+    _ensure_demo_schedule_horizon(
+        db, "acc-03-doctor", "sp-02-internal",
+        get_utc_now().astimezone(get_facility_tz()).date(),
+    )
+    db.commit()
+    load_admin_demo(password=demo_password)
+
+    # 8. Schedule appointments in local clinic hours; the appointment points to its exact slot.
+    print("-> Nạp lịch làm việc và lịch hẹn theo ca khám...")
+    from app.models import DoctorSchedule
+
     now = get_utc_now()
+    facility_tz = get_facility_tz()
+    today = now.astimezone(facility_tz).date()
+    _ensure_demo_schedule_horizon(db, "acc-03-doctor", "sp-02-internal", today)
+    db.flush()
+
     for appointment_data in data.get("appointments", []):
-        appointment = db.query(Appointment).filter(Appointment.id == appointment_data["id"]).first()
-        if appointment:
-            continue
-        appt_time_str = appointment_data.get("appointment_time")
-        if appt_time_str:
-            appt_time = datetime.fromisoformat(appt_time_str.replace("Z", "+00:00"))
+        appointment_day = _business_date(
+            today, appointment_data["business_day_offset"]
+        )
+        start_time = appointment_data["start_time"]
+        schedule = (
+            db.query(DoctorSchedule)
+            .filter_by(
+                doctor_id="acc-03-doctor",
+                service_point_id="sp-02-internal",
+                work_date=appointment_day,
+                start_time=start_time,
+            )
+            .one_or_none()
+        )
+        if schedule is None:
+            raise ValueError(
+                f"Không tìm thấy ca khám hợp lệ cho {appointment_day} {start_time}."
+            )
+        appointment_time = datetime.combine(
+            appointment_day, clock_time.fromisoformat(start_time), tzinfo=facility_tz
+        ).astimezone(timezone.utc)
+        appointment = db.query(Appointment).filter_by(id=appointment_data["id"]).first()
+        values = {
+            "patient_id": appointment_data["patient_id"],
+            "package_id": appointment_data.get("package_id"),
+            "package_registration_id": appointment_data.get("package_registration_id"),
+            "doctor_schedule_id": schedule.id,
+            "doctor_id": schedule.doctor_id,
+            "appointment_time": appointment_time,
+            "appointment_type": "PACKAGE",
+            "appointment_code": appointment_data["appointment_code"],
+            "status": appointment_data["status"],
+        }
+        if appointment is None:
+            appointment = Appointment(id=appointment_data["id"], **values)
+            db.add(appointment)
         else:
-            appt_time = now + timedelta(minutes=appointment_data.get("minutes_from_now", 60))
+            for field, value in values.items():
+                setattr(appointment, field, value)
+    db.flush()
 
-        appointment = Appointment(
-            id=appointment_data["id"],
-            patient_id=appointment_data["patient_id"],
-            package_id=appointment_data.get("package_id"),
-            package_registration_id=appointment_data.get("package_registration_id"),
-            appointment_time=appt_time,
-            appointment_type="PACKAGE",
-            appointment_code=appointment_data["appointment_code"],
-            doctor_id=appointment_data.get("doctor_id", "acc-03-doctor"),
-            status=appointment_data["status"],
+    for schedule in db.query(DoctorSchedule).filter(
+        DoctorSchedule.doctor_id == "acc-03-doctor",
+        DoctorSchedule.work_date >= today - timedelta(days=90),
+        DoctorSchedule.work_date <= today + timedelta(days=35),
+    ):
+        schedule.current_booked = (
+            db.query(Appointment.id)
+            .filter(
+                Appointment.doctor_schedule_id == schedule.id,
+                Appointment.status != "CANCELLED",
+            )
+            .count()
         )
-        db.add(appointment)
+        schedule.status = "FULL" if schedule.current_booked >= schedule.max_slots else "AVAILABLE"
     db.commit()
 
-    # 9. Một lượt khám đã check-in để demo tiến độ và hàng đợi; các lịch hẹn khác vẫn dùng được để thử check-in.
-    print("-> Nạp lượt khám và tiến độ bệnh nhân...")
-    now = get_utc_now()
+    # 9. Historical patient visit from the checked-in appointment.
+    print("-> Nạp lượt khám và tiến độ gắn với lịch hẹn...")
     for visit_data in data.get("visits", []):
-        visit = db.query(Visit).filter(Visit.id == visit_data["id"]).first()
-        if not visit:
-            visit = Visit(
-                id=visit_data["id"],
-                visit_code=visit_data["visit_code"],
-                patient_id=visit_data["patient_id"],
-                appointment_id=visit_data.get("appointment_id"),
-                package_id=visit_data.get("package_id"),
-                visit_type=visit_data["visit_type"],
-                reception_channel=visit_data["reception_channel"],
-                is_priority=False,
-                queue_number=visit_data["queue_number"],
-                status=visit_data["status"],
-                check_in_at=now - timedelta(minutes=visit_data["minutes_ago"]),
-                created_by_id=visit_data.get("created_by_id"),
-            )
-            db.add(visit)
-    db.commit()
-
-    progress_statuses = {"WAITING", "IN_PROGRESS", "COMPLETED"}
-    for progress_data in data.get("visit_progress", []):
-        progress = db.query(VisitProgress).filter(VisitProgress.id == progress_data["id"]).first()
-        if progress:
-            continue
-        changed_at = now - timedelta(minutes=progress_data["minutes_ago"])
-        status = progress_data["status"]
-        progress = VisitProgress(
-            id=progress_data["id"],
-            visit_id=progress_data["visit_id"],
-            exam_service_id=progress_data["exam_service_id"],
-            service_point_id=progress_data["service_point_id"],
-            service_source="PACKAGE",
-            status=status,
-            assigned_at=changed_at,
-            queued_at=changed_at if status in progress_statuses else None,
-            started_at=changed_at if status in {"IN_PROGRESS", "COMPLETED"} else None,
-            completed_at=changed_at if status == "COMPLETED" else None,
-            performed_by_id=progress_data.get("performed_by_id"),
-            version=2 if status != "NOT_STARTED" else 1,
+        appointment = db.query(Appointment).filter_by(
+            id=visit_data["appointment_id"]
+        ).one()
+        check_in_at = appointment.appointment_time
+        completed_at = check_in_at + timedelta(
+            minutes=visit_data["duration_minutes"]
         )
-        db.add(progress)
+        visit = db.query(Visit).filter_by(id=visit_data["id"]).first()
+        visit_values = {
+            "visit_code": visit_data["visit_code"],
+            "patient_id": visit_data["patient_id"],
+            "appointment_id": appointment.id,
+            "package_id": visit_data.get("package_id"),
+            "visit_type": visit_data["visit_type"],
+            "reception_channel": visit_data["reception_channel"],
+            "is_priority": False,
+            "queue_number": visit_data["queue_number"],
+            "status": "COMPLETED",
+            "check_in_at": check_in_at,
+            "completed_at": completed_at,
+            "created_by_id": visit_data.get("created_by_id"),
+        }
+        if visit is None:
+            visit = Visit(id=visit_data["id"], **visit_values)
+            db.add(visit)
+        else:
+            for field, value in visit_values.items():
+                setattr(visit, field, value)
+    db.flush()
+
+    progress_by_id = {}
+    for progress_data in data.get("visit_progress", []):
+        visit = db.query(Visit).filter_by(id=progress_data["visit_id"]).one()
+        completed_at = visit.check_in_at + timedelta(
+            minutes=progress_data["minutes_after_check_in"]
+        )
+        queued_at = completed_at - timedelta(minutes=12)
+        started_at = completed_at - timedelta(minutes=10)
+        progress = db.query(VisitProgress).filter_by(id=progress_data["id"]).first()
+        performer = (
+            db.query(Account)
+            .filter_by(username=progress_data["performed_by_username"])
+            .one()
+            if progress_data.get("performed_by_username")
+            else db.query(Account).filter_by(
+                id=progress_data.get("performed_by_id")
+            ).one()
+        )
+        progress_values = {
+            "visit_id": visit.id,
+            "exam_service_id": progress_data["exam_service_id"],
+            "service_point_id": progress_data["service_point_id"],
+            "service_source": "PACKAGE",
+            "status": "COMPLETED",
+            "assigned_at": visit.check_in_at,
+            "queued_at": queued_at,
+            "patient_arrived_at": queued_at,
+            "started_at": started_at,
+            "completed_at": completed_at,
+            "completion_source": "DOCTOR",
+            "performed_by_id": performer.id,
+            "responsible_doctor_id": performer.id if performer.role == "DOCTOR" else None,
+            "version": 2,
+        }
+        if progress is None:
+            progress = VisitProgress(id=progress_data["id"], **progress_values)
+            db.add(progress)
+        else:
+            for field, value in progress_values.items():
+                setattr(progress, field, value)
+        progress_by_id[progress_data["id"]] = progress
     db.commit()
 
-    # 10. Lộ trình hiện hành gồm đúng các dịch vụ chưa hoàn thành
-    print("-> Nạp lộ trình hiện hành...")
+    # 10. Route history references the same visit and ordered progress records.
+    print("-> Nạp lịch sử lộ trình...")
     for route_data in data.get("routes", []):
-        route = db.query(Route).filter(Route.id == route_data["id"]).first()
-        if not route:
-            route = Route(
-                id=route_data["id"],
-                visit_id=route_data["visit_id"],
-                version=route_data["version"],
-                creation_reason=route_data["creation_reason"],
-                status=route_data["status"],
-                suggestion_source=route_data["suggestion_source"],
-                estimated_total_duration_seconds=route_data["estimated_total_duration_seconds"],
-                created_at=now - timedelta(minutes=route_data["minutes_ago"]),
-            )
+        visit = db.query(Visit).filter_by(id=route_data["visit_id"]).one()
+        route = db.query(Route).filter_by(id=route_data["id"]).first()
+        route_values = {
+            "visit_id": visit.id,
+            "version": route_data["version"],
+            "creation_reason": route_data["creation_reason"],
+            "status": route_data["status"],
+            "suggestion_source": route_data["suggestion_source"],
+            "estimated_total_duration_seconds": route_data["estimated_total_duration_seconds"],
+            "created_at": visit.check_in_at + timedelta(
+                minutes=route_data["minutes_after_check_in"]
+            ),
+        }
+        if route is None:
+            route = Route(id=route_data["id"], **route_values)
             db.add(route)
-    db.commit()
+        else:
+            for field, value in route_values.items():
+                setattr(route, field, value)
+    db.flush()
 
     for step_data in data.get("route_steps", []):
-        step = db.query(RouteStep).filter(RouteStep.id == step_data["id"]).first()
-        if not step:
+        step = db.query(RouteStep).filter_by(id=step_data["id"]).first()
+        if step is None:
             db.add(RouteStep(**step_data))
     db.commit()
-
-    # 11. Nạp lịch khám bác sĩ (DoctorSchedule - LICHKHAM trong ERD)
-    from app.models.customer import DoctorSchedule
-    import calendar
-    from datetime import date
-    import uuid
-
-    if db.query(DoctorSchedule).count() == 0:
-        print("-> Nạp lịch khám bác sĩ (Sáng: 06:30 - 11:00, Chiều: 13:30 - 15:30)...")
-        slots_weekday = [
-            ("06:30", "07:30"), ("07:30", "08:30"), ("08:30", "09:30"),
-            ("09:30", "10:30"), ("10:30", "11:00"), ("13:30", "14:30"), ("14:30", "15:30"),
-        ]
-        slots_saturday = [
-            ("06:30", "07:30"), ("07:30", "08:30"), ("08:30", "09:30"),
-            ("09:30", "10:30"), ("10:30", "11:00"),
-        ]
-        for year, month in [(2026, 11), (2026, 12)]:
-            _, num_days = calendar.monthrange(year, month)
-            for d in range(1, num_days + 1):
-                cur_date = date(year, month, d)
-                if cur_date.weekday() == 6:  # Chủ nhật nghỉ
-                    continue
-                slots = slots_saturday if cur_date.weekday() == 5 else slots_weekday
-                is_full = (month == 11 and d in (18, 25))
-                for start_t, end_t in slots:
-                    db.add(DoctorSchedule(
-                        id=str(uuid.uuid4()),
-                        doctor_id="acc-03-doctor",
-                        service_point_id="sp-02-internal",
-                        package_id=None,
-                        work_date=cur_date,
-                        start_time=start_t,
-                        end_time=end_t,
-                        max_slots=10,
-                        current_booked=10 if is_full else 0,
-                        status="FULL" if is_full else "AVAILABLE",
-                    ))
-        db.commit()
 
     from app.models.clinical import (
         Diagnosis,
@@ -410,6 +958,49 @@ def load_seed_data():
         db.add(grandma)
     db.commit()
 
+    grandma_checkup_day = _business_date(today, -20)
+    grandma_checkup_time = datetime.combine(
+        grandma_checkup_day, clock_time(9, 30), tzinfo=facility_tz
+    ).astimezone(timezone.utc)
+    grandma_registration = db.query(PatientPackageRegistration).filter_by(
+        id="patient-reg-grandma-checkup"
+    ).first()
+    if grandma_registration is None:
+        grandma_registration = PatientPackageRegistration(
+            id="patient-reg-grandma-checkup",
+            patient_id="pat-grandma-01",
+            package_id="pkg-01-basic",
+            price_snapshot=db.query(Package).filter_by(id="pkg-01-basic").one().base_price,
+            status="PAID",
+            requested_at=grandma_checkup_time - timedelta(days=2),
+            reviewed_by_id="acc-02-coord",
+            reviewed_at=grandma_checkup_time - timedelta(days=1, minutes=5),
+            paid_at=grandma_checkup_time - timedelta(days=1),
+            payment_method="DEMO",
+        )
+        db.add(grandma_registration)
+    else:
+        grandma_registration.status = "PAID"
+        grandma_registration.paid_at = grandma_checkup_time - timedelta(days=1)
+        grandma_registration.reviewed_by_id = "acc-02-coord"
+        grandma_registration.reviewed_at = grandma_checkup_time - timedelta(days=1, minutes=5)
+    # The appointment's FK points to this registration. Flush the parent first
+    # so a fresh or partially seeded PostgreSQL database never inserts the child
+    # before its registration row.
+    db.flush()
+    grandma_checkup_appointment = _ensure_seed_appointment(
+        db,
+        "appointment-grandma-checkup-demo",
+        "APT-DEMO-GRANDMA-001",
+        "pat-grandma-01",
+        "pkg-01-basic",
+        grandma_checkup_day,
+        "09:30",
+        "CHECKED_IN",
+        grandma_registration.id,
+    )
+    db.commit()
+
     # Tiền sử bệnh lý (HOSOBENHAN)
     for p_id, med_hist, fam_hist, alg in [
         (main_pat_id, "Viêm mũi dị ứng mạn tính, trào ngược dạ dày thực quản nhẹ", "Không ghi nhận", "Dị ứng phấn hoa, tôm cua biển"),
@@ -429,10 +1020,13 @@ def load_seed_data():
 
     # 12.1. Đợt khám bệnh ngoại trú mẫu cho main_pat_id
     v_out = db.query(Visit).filter(Visit.id == "visit-outpatient-demo").first()
+    outpatient_check_in = datetime.combine(
+        _business_date(today, -2), clock_time(8, 30), tzinfo=facility_tz
+    ).astimezone(timezone.utc)
     if not v_out:
         v_out = Visit(
             id="visit-outpatient-demo",
-            visit_code="VK-202611-0012",
+            visit_code="VK-DEMO-OUTPATIENT-001",
             patient_id=main_pat_id,
             visit_type="OUTPATIENT",
             department_name="Khoa Khám Nội Tổng Quát",
@@ -440,8 +1034,8 @@ def load_seed_data():
             is_priority=False,
             queue_number=18,
             status="COMPLETED",
-            check_in_at=now - timedelta(days=2, hours=4),
-            completed_at=now - timedelta(days=2, hours=1),
+            check_in_at=outpatient_check_in,
+            completed_at=outpatient_check_in + timedelta(minutes=90),
         )
         db.add(v_out)
         db.flush()
@@ -515,6 +1109,7 @@ def load_seed_data():
             status="COMPLETED",
             assigned_at=v_out.check_in_at,
             completed_at=v_out.completed_at,
+            completion_source="DOCTOR",
         )
         vp_xray = VisitProgress(
             id="vp-xray-demo",
@@ -525,6 +1120,7 @@ def load_seed_data():
             status="COMPLETED",
             assigned_at=v_out.check_in_at,
             completed_at=v_out.completed_at,
+            completion_source="DOCTOR",
         )
         db.add(vp_blood)
         db.add(vp_xray)
@@ -577,23 +1173,31 @@ def load_seed_data():
         # Hóa đơn biên lai viện phí
         db.add(Invoice(
             id="inv-demo-01",
-            invoice_code="HD-202611-0089",
+            invoice_code="HD-DEMO-OUT-001",
             visit_id=v_out.id,
             patient_id=main_pat_id,
-            payer_name="Trần Thị B",
-            payer_phone="0987654321",
+            payer_name=main_pat.full_name,
+            payer_phone=main_pat.phone_number,
             total_amount=450000,
             payment_status="PAID",
             payment_method="VNPAY",
             description="Thanh toán viện phí khám bệnh ngoại trú, tiền công khám và đơn thuốc",
         ))
+    v_out.check_in_at = outpatient_check_in
+    v_out.completed_at = outpatient_check_in + timedelta(minutes=90)
+    v_out_invoice = db.query(Invoice).filter_by(id="inv-demo-01").one_or_none()
+    if v_out_invoice is not None:
+        v_out_invoice.invoice_code = "HD-DEMO-OUT-001"
+        v_out_invoice.payer_name = main_pat.full_name
+        v_out_invoice.payer_phone = main_pat.phone_number
+        v_out_invoice.issued_at = v_out.completed_at
 
     # 12.2. Đợt nhập viện nội trú mẫu cho pat-grandpa-01
     v_in = db.query(Visit).filter(Visit.id == "visit-inpatient-demo").first()
     if not v_in:
         v_in = Visit(
             id="visit-inpatient-demo",
-            visit_code="VK-202611-NOITRU",
+            visit_code="VK-DEMO-INPATIENT-001",
             patient_id="pat-grandpa-01",
             visit_type="INPATIENT",
             department_name="Khoa Nội Tim Mạch - Can Thiệp",
@@ -658,7 +1262,7 @@ def load_seed_data():
 
         db.add(Invoice(
             id="inv-demo-inpatient",
-            invoice_code="HD-202611-0042",
+            invoice_code="HD-DEMO-IN-001",
             visit_id=v_in.id,
             patient_id="pat-grandpa-01",
             payer_name="Nguyễn Văn Hùng",
@@ -674,8 +1278,9 @@ def load_seed_data():
     if not v_chk:
         v_chk = Visit(
             id="visit-checkup-demo",
-            visit_code="VK-202611-KSK01",
+            visit_code="VK-DEMO-HC-001",
             patient_id="pat-grandma-01",
+            appointment_id=grandma_checkup_appointment.id,
             package_id="pkg-01-basic",
             visit_type="HEALTH_CHECKUP",
             department_name="Trung Tâm Khám Sức Khỏe Định Kỳ",
@@ -683,8 +1288,8 @@ def load_seed_data():
             is_priority=False,
             queue_number=5,
             status="COMPLETED",
-            check_in_at=now - timedelta(days=20),
-            completed_at=now - timedelta(days=20, hours=-3),
+            check_in_at=grandma_checkup_appointment.appointment_time,
+            completed_at=grandma_checkup_appointment.appointment_time + timedelta(hours=2),
         )
         db.add(v_chk)
         db.flush()
@@ -701,16 +1306,30 @@ def load_seed_data():
 
         db.add(Invoice(
             id="inv-demo-checkup",
-            invoice_code="HD-202611-0015",
+            invoice_code="HD-DEMO-HC-001",
             visit_id=v_chk.id,
             patient_id="pat-grandma-01",
             payer_name="Lê Thị Mai",
             payer_phone="0987333444",
-            total_amount=1500000,
+            total_amount=db.query(Package).filter_by(id="pkg-01-basic").one().base_price,
             payment_status="PAID",
             payment_method="CASH",
             description="Hóa đơn thanh toán Gói khám sức khỏe tổng quát định kỳ",
         ))
+
+    v_chk = db.query(Visit).filter_by(id="visit-checkup-demo").one()
+    v_chk.appointment_id = grandma_checkup_appointment.id
+    v_chk.completed_at = grandma_checkup_appointment.appointment_time + timedelta(hours=2)
+    _ensure_completed_package_visit(
+        db,
+        grandma_checkup_appointment,
+        "visit-checkup-demo",
+        "VK-202611-KSK01",
+        visit_type="HEALTH_CHECKUP",
+    )
+    grandma_invoice = db.query(Invoice).filter_by(id="inv-demo-checkup").one_or_none()
+    if grandma_invoice is not None:
+        grandma_invoice.issued_at = v_chk.completed_at
 
     # 13. Dữ liệu mẫu Doanh nghiệp và Tóm tắt sức khỏe (TOMTATSUCKHOE)
     print("-> Nạp dữ liệu mẫu Doanh nghiệp và Tóm tắt sức khỏe (TOMTATSUCKHOE)...")
@@ -719,32 +1338,58 @@ def load_seed_data():
         comp_acc = Account(
             id="acc-comp-fpt",
             username="fpt_enterprise",
-            full_name="Trần Thị Thu Thảo (Đại diện FPT Software)",
-            role="ADMIN",
-            hashed_password=get_password_hash("Company@123"),
+            full_name="Đại diện doanh nghiệp mẫu",
+            role="COMPANY",
+            hashed_password=get_password_hash(demo_password),
             status="ACTIVE",
         )
         db.add(comp_acc)
         db.flush()
+    elif comp_acc.role != "COMPANY":
+        _convert_legacy_demo_company_account(db, comp_acc, demo_password)
 
     comp = db.query(Company).filter(Company.id == "comp-01-fpt").first()
     if not comp:
         comp = Company(
             id="comp-01-fpt",
             account_id=comp_acc.id,
-            code="DN-FPT-01",
-            name="Tập Đoàn Công Nghệ FPT - Chi Nhánh TP.HCM",
-            tax_code="0101248141",
-            contact_person="Trần Thị Thu Thảo (HR Manager)",
-            phone_number="02873007300",
-            email="contact-hr@fpt.com.vn",
-            address="Lô T2-1.2, Đường D1, Khu Công Nghệ Cao, TP. Thủ Đức, TP.HCM",
+            code="DN-DEMO-01",
+            name="Công ty Công nghệ Mẫu Sao Bắc Đẩu",
+            tax_code="DEMO-TAX-001",
+            contact_person="Đại diện doanh nghiệp mẫu",
+            phone_number="0900000000",
+            email="doanhnghiep@example.invalid",
+            address="Địa chỉ minh họa tại TP. Hồ Chí Minh",
             status="ACTIVE",
         )
         db.add(comp)
         db.flush()
     else:
         comp.account_id = comp_acc.id
+        db.flush()
+    comp_acc.company_id = comp.id
+    db.flush()
+
+    pending_request = db.query(CompanyOnlineRequest).filter_by(
+        id="company-request-demo-pending"
+    ).first()
+    if pending_request is None:
+        pending_request = CompanyOnlineRequest(
+            id="company-request-demo-pending",
+            name="Công ty Dịch vụ Mẫu Bình Minh",
+            tax_code="DEMO-TAX-002",
+            contact_person="Đại diện doanh nghiệp mẫu",
+            phone_number="0900000002",
+            email="binhminh@example.invalid",
+            address="Địa chỉ minh họa tại TP. Hồ Chí Minh",
+            package_id="pkg-04-enterprise",
+            target_group="Nhân viên văn phòng",
+            quantity_registered=25,
+            valid_from=now + timedelta(days=14),
+            valid_to=now + timedelta(days=74),
+            status="PENDING",
+        )
+        db.add(pending_request)
         db.flush()
 
     # Hợp đồng gói 1: Gói Cơ bản (50 suất)
@@ -753,7 +1398,7 @@ def load_seed_data():
         comp_reg1 = CompanyPackageRegistration(
             id="cpr-01-fpt",
             company_id="comp-01-fpt",
-            package_id="pkg-01-basic",
+            package_id="pkg-04-enterprise",
             target_group="Nhân viên văn phòng & Kỹ sư phần mềm",
             quantity_registered=50,
             valid_from=now - timedelta(days=60),
@@ -762,6 +1407,8 @@ def load_seed_data():
         )
         db.add(comp_reg1)
         db.flush()
+    elif comp_reg1.package_id != "pkg-04-enterprise":
+        comp_reg1.package_id = "pkg-04-enterprise"
 
     # Hợp đồng gói 2: Gói Nâng cao (20 suất)
     comp_reg2 = db.query(CompanyPackageRegistration).filter(CompanyPackageRegistration.id == "cpr-02-fpt").first()
@@ -769,7 +1416,7 @@ def load_seed_data():
         comp_reg2 = CompanyPackageRegistration(
             id="cpr-02-fpt",
             company_id="comp-01-fpt",
-            package_id="pkg-03-vip",
+            package_id="pkg-04-enterprise",
             target_group="Cán bộ quản lý & Chuyên gia cấp cao",
             quantity_registered=20,
             valid_from=now - timedelta(days=10),
@@ -779,14 +1426,39 @@ def load_seed_data():
         db.add(comp_reg2)
         db.flush()
 
+    _ensure_company_package_invoice(
+        db,
+        comp_reg1,
+        comp,
+        db.query(Package).filter_by(id=comp_reg1.package_id).one(),
+    )
+    _ensure_company_package_invoice(
+        db,
+        comp_reg2,
+        comp,
+        db.query(Package).filter_by(id=comp_reg2.package_id).one(),
+    )
+
+    # Older seed runs and the admin demo loader can leave valid enterprise
+    # registrations without their invoice snapshots. Reconstruct only missing
+    # invoices from each registration and its package; keep existing invoices.
+    for registration in db.query(CompanyPackageRegistration).all():
+        package = db.query(Package).filter_by(id=registration.package_id).one()
+        if package.package_type != "ENTERPRISE":
+            continue
+        company = db.query(Company).filter_by(id=registration.company_id).one()
+        _ensure_company_package_invoice(
+            db, registration, company, package, price_is_estimated=True
+        )
+
     # Cập nhật thông tin nhân viên Nguyễn Văn Hùng
     hung_patient = db.query(Patient).filter(Patient.id == main_pat_id).first()
     if hung_patient:
         hung_patient.company_id = "comp-01-fpt"
-        hung_patient.employee_code = "FPT-0012"
+        hung_patient.employee_code = "DEMO-0012"
         hung_patient.department = "Phát triển Phần mềm 1"
         hung_patient.company_join_status = "DA_THAM_GIA"
-        hung_patient.company_joined_at = now - timedelta(days=30)
+        hung_patient.company_joined_at = now - timedelta(days=90)
         hung_patient.is_health_share_consented = True
         hung_patient.creator_type = "PATIENT"
 
@@ -796,8 +1468,8 @@ def load_seed_data():
         proxy_emp = Patient(
             id="pat-emp-proxy-01",
             account_id=None,
-            patient_code="BN-NV-FPT01",
-            employee_code="FPT-0089",
+            patient_code="BN-NV-DEMO01",
+            employee_code="DEMO-0089",
             department="Kiểm thử QA",
             full_name="Hoàng Minh Tuấn",
             date_of_birth=datetime(1996, 5, 12).date(),
@@ -808,22 +1480,27 @@ def load_seed_data():
             address="TP. Thủ Đức, TP.HCM",
             company_id="comp-01-fpt",
             company_join_status="DA_THAM_GIA",
-            company_joined_at=now - timedelta(days=20),
+            company_joined_at=now - timedelta(days=90),
             is_health_share_consented=False,
             creator_type="COMPANY",
         )
         db.add(proxy_emp)
         db.flush()
     else:
-        proxy_emp.employee_code = "FPT-0089"
+        proxy_emp.employee_code = "DEMO-0089"
         proxy_emp.department = "Kiểm thử QA"
+        proxy_emp.company_id = "comp-01-fpt"
+        proxy_emp.company_join_status = "DA_THAM_GIA"
+        proxy_emp.company_joined_at = now - timedelta(days=90)
+        proxy_emp.is_health_share_consented = False
+        proxy_emp.creator_type = "COMPANY"
 
-    # Danh sách nhân viên mẫu FPT bổ sung để kiểm tra liên kết hệ thống
+    # Danh sách nhân viên mẫu DEMO bổ sung để kiểm tra liên kết hệ thống
     additional_employees = [
         {
             "id": "pat-emp-fpt-03",
-            "patient_code": "BN-NV-FPT03",
-            "employee_code": "FPT-0105",
+            "patient_code": "BN-NV-DEMO03",
+            "employee_code": "DEMO-0105",
             "department": "Hạ tầng Cloud & DevOps",
             "full_name": "Lê Thanh Hà",
             "date_of_birth": datetime(1995, 7, 14).date(),
@@ -836,8 +1513,8 @@ def load_seed_data():
         },
         {
             "id": "pat-emp-fpt-04",
-            "patient_code": "BN-NV-FPT04",
-            "employee_code": "FPT-0043",
+            "patient_code": "BN-NV-DEMO04",
+            "employee_code": "DEMO-0043",
             "department": "Viện Trí tuệ Nhân tạo (AI Lab)",
             "full_name": "Phạm Quốc Bảo",
             "date_of_birth": datetime(1992, 11, 3).date(),
@@ -850,8 +1527,8 @@ def load_seed_data():
         },
         {
             "id": "pat-emp-fpt-05",
-            "patient_code": "BN-NV-FPT05",
-            "employee_code": "FPT-0210",
+            "patient_code": "BN-NV-DEMO05",
+            "employee_code": "DEMO-0210",
             "department": "Tài chính Kế toán",
             "full_name": "Trần Thị Mai Anh",
             "date_of_birth": datetime(1998, 3, 25).date(),
@@ -863,9 +1540,23 @@ def load_seed_data():
             "creator_type": "PATIENT",
         },
         {
+            "id": "pat-emp-fpt-06",
+            "patient_code": "BN-NV-DEMO06",
+            "employee_code": "DEMO-0306",
+            "department": "Nhân sự",
+            "full_name": "Nguyễn Thảo Vy",
+            "date_of_birth": datetime(1994, 6, 18).date(),
+            "gender": "FEMALE",
+            "phone_number": "0918666006",
+            "id_card_number": "079194006606",
+            "company_join_status": "DA_THAM_GIA",
+            "is_health_share_consented": True,
+            "creator_type": "PATIENT",
+        },
+        {
             "id": "pat-emp-fpt-08",
-            "patient_code": "BN-NV-FPT08",
-            "employee_code": "FPT-9999",
+            "patient_code": "BN-NV-DEMO08",
+            "employee_code": "DEMO-9999",
             "department": "Ứng viên tự do",
             "full_name": "Vũ Hoàng Long",
             "date_of_birth": datetime(2000, 1, 1).date(),
@@ -873,18 +1564,19 @@ def load_seed_data():
             "phone_number": "0901234567",
             "id_card_number": "079000008899",
             "company_join_status": "TU_CHOI",
-            "rejection_reason": "Mã nhân viên không khớp với dữ liệu nhân sự FPT đang hoạt động.",
+            "rejection_reason": "Mã nhân viên không khớp với dữ liệu nhân sự DEMO đang hoạt động.",
             "is_health_share_consented": False,
             "creator_type": "PATIENT",
         },
     ]
 
+    employee_profiles = [hung_patient, proxy_emp]
     for emp_info in additional_employees:
         p = db.query(Patient).filter(Patient.id == emp_info["id"]).first()
         if not p:
             p = Patient(
                 company_id="comp-01-fpt",
-                company_joined_at=now - timedelta(days=10) if emp_info["company_join_status"] == "DA_THAM_GIA" else None,
+                company_joined_at=now - timedelta(days=60) if emp_info["company_join_status"] == "DA_THAM_GIA" else None,
                 country="Việt Nam",
                 address="TP. Hồ Chí Minh",
                 **emp_info,
@@ -893,6 +1585,18 @@ def load_seed_data():
         else:
             for k, v in emp_info.items():
                 setattr(p, k, v)
+            p.company_id = "comp-01-fpt"
+            p.company_joined_at = (
+                now - timedelta(days=60)
+                if emp_info["company_join_status"] == "DA_THAM_GIA"
+                else None
+            )
+            p.country = "Việt Nam"
+            p.address = "TP. Hồ Chí Minh"
+        employee_profiles.append(p)
+    for employee in employee_profiles:
+        if employee is not None:
+            _ensure_employee_account(db, employee, demo_password)
     db.commit()
 
     # Tạo tóm tắt sức khỏe mẫu (TOMTATSUCKHOE) cho các nhân viên đã có kết luận
@@ -945,101 +1649,173 @@ def load_seed_data():
                 setattr(hs, k, v)
     db.commit()
 
-    # 14. Dữ liệu mẫu Đợt khám doanh nghiệp (DOTKHAMDOANHNGHIEP & PHANBODOTKHAM)
-    print("-> Nạp dữ liệu mẫu Đợt khám doanh nghiệp (DOTKHAMDOANHNGHIEP)...")
-    
-    # Đợt 1: Đang diễn ra Q4/2026 (thuộc gói 1)
-    batch_fpt_q4 = db.query(CompanyExamBatch).filter(CompanyExamBatch.id == "batch-01-fpt").first()
-    if not batch_fpt_q4:
-        batch_fpt_q4 = CompanyExamBatch(
-            id="batch-01-fpt",
-            company_id="comp-01-fpt",
-            company_package_registration_id="cpr-01-fpt",
-            batch_code="DOT-FPT-2026-Q4",
-            name="Đợt Khám Sức Khỏe Định Kỳ Khối Công Nghệ Q4/2026",
-            start_date=(now - timedelta(days=5)).date(),
-            end_date=(now + timedelta(days=25)).date(),
-            general_notes="Khám sức khỏe tổng quát theo thông tư 32 cho toàn bộ kỹ sư và nhân viên FPT.",
-            status="IN_PROGRESS",
-            created_at=now - timedelta(days=10),
-            confirmed_at=now - timedelta(days=8),
-        )
-        db.add(batch_fpt_q4)
-        db.flush()
+    # 14. Approved company batches with real employee accounts and usage history.
+    print("-> N?p c?c ??t doanh nghi?p, su?t, l?ch h?n v? l?ch s? ?? s? d?ng...")
+    q4_exam_day = _business_date(today, -3)
+    q3_exam_day = _business_date(today, -45)
+    q4_start, q4_end = q4_exam_day, today + timedelta(days=25)
+    q3_start, q3_end = q3_exam_day - timedelta(days=2), q3_exam_day + timedelta(days=7)
+    lead_start, lead_end = today + timedelta(days=10), today + timedelta(days=20)
+    lead_booking_day = lead_start
+    while lead_booking_day.weekday() == 6:
+        lead_booking_day += timedelta(days=1)
 
-    # Phân bổ nhân sự vào Đợt 1
-    batch_patients_q4 = [
-        ("bp-01-hung", "batch-01-fpt", main_pat_id, "COMPLETED"),
-        ("bp-02-tuan", "batch-01-fpt", "pat-emp-proxy-01", "ASSIGNED"),
-        ("bp-03-ha", "batch-01-fpt", "pat-emp-fpt-03", "COMPLETED"),
-        ("bp-04-bao", "batch-01-fpt", "pat-emp-fpt-04", "COMPLETED"),
-        ("bp-05-maianh", "batch-01-fpt", "pat-emp-fpt-05", "ABSENT"),
-    ]
-    for bp_id, b_id, p_id, st in batch_patients_q4:
-        bp = db.query(CompanyBatchPatient).filter(CompanyBatchPatient.id == bp_id).first()
-        if not bp:
-            bp = CompanyBatchPatient(
-                id=bp_id,
-                batch_id=b_id,
-                patient_id=p_id,
-                status=st,
-                assigned_at=now - timedelta(days=7),
-            )
-            db.add(bp)
+    def upsert_batch(batch_id, values):
+        batch = db.query(CompanyExamBatch).filter_by(id=batch_id).first()
+        if batch is None:
+            batch = CompanyExamBatch(id=batch_id, **values)
+            db.add(batch)
+            db.flush()
         else:
-            bp.status = st
+            for field, value in values.items():
+                setattr(batch, field, value)
+        return batch
 
-    # Đợt 2: Đã hoàn tất Q3/2026 (thuộc gói 1)
-    batch_fpt_q3 = db.query(CompanyExamBatch).filter(CompanyExamBatch.id == "batch-02-fpt-q3").first()
-    if not batch_fpt_q3:
-        batch_fpt_q3 = CompanyExamBatch(
-            id="batch-02-fpt-q3",
-            company_id="comp-01-fpt",
-            company_package_registration_id="cpr-01-fpt",
-            batch_code="DOT-FPT-2026-Q3",
-            name="Đợt Khám Sức Khỏe Đoàn Đợt 1 - Khối Hỗ Trợ Q3/2026",
-            start_date=(now - timedelta(days=55)).date(),
-            end_date=(now - timedelta(days=35)).date(),
-            general_notes="Đợt khám cho khối hành chính, nhân sự và văn phòng đại diện. Đã nghiệm thu.",
-            status="COMPLETED",
-            created_at=now - timedelta(days=60),
-            confirmed_at=now - timedelta(days=58),
-        )
-        db.add(batch_fpt_q3)
-        db.flush()
+    q4_batch = upsert_batch("batch-01-fpt", {
+        "company_id": comp.id,
+        "company_package_registration_id": comp_reg1.id,
+        "batch_code": "DOT-DEMO-2026-Q4",
+        "name": "FPT Q4/2026 employee health screening",
+        "start_date": q4_start,
+        "end_date": q4_end,
+        "general_notes": "Approved employee screening batch; used appointments are linked to completed visits.",
+        "status": "IN_PROGRESS",
+        "is_locked": True,
+        "approval_status": "APPROVED",
+        "approved_at": now - timedelta(days=7),
+        "approved_by_id": "acc-06-manager",
+        "locked_at": now - timedelta(days=8),
+        "created_at": now - timedelta(days=10),
+        "confirmed_at": now - timedelta(days=7),
+    })
+    q3_batch = upsert_batch("batch-02-fpt-q3", {
+        "company_id": comp.id,
+        "company_package_registration_id": comp_reg1.id,
+        "batch_code": "DOT-DEMO-2026-Q3",
+        "name": "FPT completed Q3/2026 employee screening",
+        "start_date": q3_start,
+        "end_date": q3_end,
+        "general_notes": "Completed historical batch; unused employee allocation expired at batch end.",
+        "status": "COMPLETED",
+        "is_locked": True,
+        "approval_status": "APPROVED",
+        "approved_at": now - timedelta(days=55),
+        "approved_by_id": "acc-06-manager",
+        "locked_at": now - timedelta(days=56),
+        "created_at": now - timedelta(days=60),
+        "confirmed_at": now - timedelta(days=55),
+    })
+    lead_batch = upsert_batch("batch-03-fpt-lead", {
+        "company_id": comp.id,
+        "company_package_registration_id": comp_reg2.id,
+        "batch_code": "DOT-DEMO-2027-LEAD",
+        "name": "FPT leadership screening, approved and upcoming",
+        "start_date": lead_start,
+        "end_date": lead_end,
+        "general_notes": "Upcoming approved batch with one available and one booked employee allocation.",
+        "status": "CONFIRMED",
+        "is_locked": True,
+        "approval_status": "APPROVED",
+        "approved_at": now - timedelta(days=1),
+        "approved_by_id": "acc-06-manager",
+        "locked_at": now - timedelta(days=2),
+        "created_at": now - timedelta(days=3),
+        "confirmed_at": now - timedelta(days=1),
+    })
 
-        bp_q3 = CompanyBatchPatient(
-            id="bp-06-hung-q3",
-            batch_id="batch-02-fpt-q3",
-            patient_id=main_pat_id,
-            status="COMPLETED",
-            assigned_at=now - timedelta(days=50),
-        )
-        db.add(bp_q3)
+    def upsert_assignment(assignment_id, batch, patient, status, appointment_id=None, assigned_at=None):
+        assignment = db.query(CompanyBatchPatient).filter_by(id=assignment_id).first()
+        values = {
+            "batch_id": batch.id,
+            "patient_id": patient.id,
+            "status": status,
+            "appointment_id": appointment_id,
+            "assigned_at": assigned_at or now - timedelta(days=2),
+        }
+        if assignment is None:
+            assignment = CompanyBatchPatient(id=assignment_id, **values)
+            db.add(assignment)
+        else:
+            for field, value in values.items():
+                setattr(assignment, field, value)
+        return assignment
 
-    # Đợt 3: Đã xác nhận / Sắp tới cho Lãnh đạo (thuộc gói 2)
-    batch_fpt_lead = db.query(CompanyExamBatch).filter(CompanyExamBatch.id == "batch-03-fpt-lead").first()
-    if not batch_fpt_lead:
-        batch_fpt_lead = CompanyExamBatch(
-            id="batch-03-fpt-lead",
-            company_id="comp-01-fpt",
-            company_package_registration_id="cpr-02-fpt",
-            batch_code="DOT-FPT-2027-LEAD",
-            name="Đợt Tầm Soát Sức Khỏe Chuyên Sâu Cán Bộ Quản Lý 2027",
-            start_date=(now + timedelta(days=10)).date(),
-            end_date=(now + timedelta(days=20)).date(),
-            general_notes="Chương trình khám VIP dành cho Giám đốc khối và Trưởng dự án cấp cao.",
-            status="CONFIRMED",
-            created_at=now - timedelta(days=3),
-            confirmed_at=now - timedelta(days=1),
-        )
-        db.add(batch_fpt_lead)
-        db.flush()
+    main_employee = hung_patient
+    proxy_employee = proxy_emp
+    employee_ha = db.query(Patient).filter_by(id="pat-emp-fpt-03").one()
+    employee_bao = db.query(Patient).filter_by(id="pat-emp-fpt-04").one()
+    employee_maianh = db.query(Patient).filter_by(id="pat-emp-fpt-05").one()
+    employee_thaovy = db.query(Patient).filter_by(id="pat-emp-fpt-06").one()
 
+    q4_used_appointment = _ensure_seed_appointment(
+        db, "appointment-company-q4-hung", "APT-DEMO-COMP-Q4-001",
+        main_employee.id, "pkg-04-enterprise", q4_exam_day, "09:30", "CHECKED_IN",
+    )
+    q3_ha_appointment = _ensure_seed_appointment(
+        db, "appointment-company-q3-ha", "APT-DEMO-COMP-Q3-001",
+        employee_ha.id, "pkg-04-enterprise", q3_exam_day, "09:30", "CHECKED_IN",
+    )
+    q3_bao_appointment = _ensure_seed_appointment(
+        db, "appointment-company-q3-bao", "APT-DEMO-COMP-Q3-002",
+        employee_bao.id, "pkg-04-enterprise", q3_exam_day, "10:30", "CHECKED_IN",
+    )
+    lead_booked_appointment = _ensure_seed_appointment(
+        db, "appointment-demo-enterprise-booked", "APT-DEMO-ENT-BOOKED",
+        employee_ha.id, "pkg-04-enterprise", lead_booking_day, "09:30", "CONFIRMED",
+    )
+
+    q4_used_visit = _ensure_completed_package_visit(
+        db, q4_used_appointment, "visit-company-q4-hung", "VK-DEMO-COMP-Q4-001", comp_reg1.id
+    )
+    q3_ha_visit = _ensure_completed_package_visit(
+        db, q3_ha_appointment, "visit-company-q3-ha", "VK-DEMO-COMP-Q3-001", comp_reg1.id
+    )
+    q3_bao_visit = _ensure_completed_package_visit(
+        db, q3_bao_appointment, "visit-company-q3-bao", "VK-DEMO-COMP-Q3-002", comp_reg1.id
+    )
+
+    upsert_assignment("bp-01-hung", q4_batch, main_employee, "USED", q4_used_appointment.id, now - timedelta(days=10))
+    upsert_assignment("bp-02-tuan", q4_batch, proxy_employee, "AVAILABLE", assigned_at=now - timedelta(days=8))
+    upsert_assignment("bp-03-ha", q3_batch, employee_ha, "USED", q3_ha_appointment.id, now - timedelta(days=55))
+    upsert_assignment("bp-04-bao", q3_batch, employee_bao, "USED", q3_bao_appointment.id, now - timedelta(days=55))
+    upsert_assignment("bp-05-maianh", q3_batch, employee_maianh, "EXPIRED", assigned_at=now - timedelta(days=55))
+    upsert_assignment("bp-demo-available", lead_batch, proxy_employee, "AVAILABLE", assigned_at=now - timedelta(days=2))
+    upsert_assignment("bp-demo-booked", lead_batch, employee_ha, "BOOKED", lead_booked_appointment.id, now - timedelta(days=2))
+
+    for summary_id, visit in (("hs-demo-hung", q4_used_visit), ("hs-demo-ha", q3_ha_visit), ("hs-demo-bao", q3_bao_visit)):
+        summary = db.query(HealthSummary).filter_by(id=summary_id).one()
+        summary.visit_id = visit.id
+
+    pending_batch = upsert_batch("batch-04-demo-pending", {
+        "company_id": comp.id,
+        "company_package_registration_id": comp_reg1.id,
+        "batch_code": "DOT-DEMO-PENDING-01",
+        "name": "FPT company screening awaiting hospital approval",
+        "start_date": today + timedelta(days=20),
+        "end_date": today + timedelta(days=27),
+        "general_notes": "Locked and submitted for the hospital manager approval workflow.",
+        "status": "DRAFT",
+        "is_locked": True,
+        "approval_status": "PENDING_APPROVAL",
+        "approved_at": None,
+        "approved_by_id": None,
+        "locked_at": now - timedelta(hours=1),
+        "created_at": now - timedelta(hours=2),
+        "confirmed_at": None,
+    })
+    upsert_assignment(
+        "bp-pending-fpt-employee",
+        pending_batch,
+        employee_thaovy,
+        "AVAILABLE",
+        assigned_at=now - timedelta(hours=2),
+    )
+
+    _validate_seed_integrity(db)
     db.commit()
 
     db.close()
-    print("=== NẠP DỮ LIỆU MẪU HOÀN TẤT THÀNH CÔNG ===")
+    print("=== NẠP DỮ LIỆU MẪU CHUNG HOÀN TẤT ===")
 
 
 if __name__ == "__main__":

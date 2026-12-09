@@ -206,10 +206,12 @@ export interface NotificationItem {
 }
 
 export interface PatientCompanyBatchSummary {
+  assignment_id: string;
   batch_id: string;
   batch_code: string;
   batch_name: string;
   company_name: string;
+  package_id: string;
   package_name: string;
   start_date: string;
   end_date: string;
@@ -217,6 +219,10 @@ export interface PatientCompanyBatchSummary {
   approval_status: 'NOT_SUBMITTED' | 'PENDING_APPROVAL' | 'APPROVED';
   assigned_at: string;
   assignment_status: string;
+  appointment_id?: string | null;
+  appointment_time?: string | null;
+  appointment_code?: string | null;
+  appointment_status?: string | null;
   qr_payload?: string | null;
 }
 

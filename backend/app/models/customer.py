@@ -1,7 +1,20 @@
 import uuid
 import secrets
-from sqlalchemy import Column, String, Date, DateTime, ForeignKey, Text, Integer, Numeric, Boolean
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Column,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    Numeric,
+    String,
+    Text,
+)
 from sqlalchemy.orm import relationship
+
 from app.core.database import Base, get_utc_now
 
 
@@ -16,9 +29,11 @@ def generate_patient_code():
 class Patient(Base):
     """Thông tin bệnh nhân (TAIKHOANBENHNHAN trong ERD)."""
     __tablename__ = "patients"
+    __table_args__ = (Index("uq_patients_public_code", "public_code", unique=True),)
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
     account_id = Column(String(36), ForeignKey("accounts.id"), nullable=True)
+    public_code = Column(String(30), nullable=True)
     patient_code = Column(String(40), unique=True, nullable=False, default=generate_patient_code, index=True)
     full_name = Column(String(100), nullable=False)
     date_of_birth = Column(Date, nullable=False)
@@ -67,6 +82,7 @@ class PatientProfileLinkVerification(Base):
 class Company(Base):
     """Khách hàng Doanh nghiệp (TAIKHOANDOANHNGHIEP trong ERD)."""
     __tablename__ = "companies"
+    __table_args__ = (Index("uq_companies_tax_code", "tax_code", unique=True),)
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
     account_id = Column(String(36), ForeignKey("accounts.id"), nullable=True, index=True)
@@ -79,7 +95,7 @@ class Company(Base):
     address = Column(Text, nullable=True)
     status = Column(String(20), nullable=False, default="ACTIVE")
 
-    account = relationship("Account")
+    account = relationship("Account", foreign_keys=[account_id])
     employees = relationship("Patient", back_populates="company")
     package_registrations = relationship("CompanyPackageRegistration", back_populates="company")
     health_summaries = relationship("HealthSummary", back_populates="company")
@@ -122,6 +138,7 @@ class CompanyJoinCode(Base):
 
 class CompanyPackageRegistration(Base):
     """Doanh nghiệp đăng ký gói khám cho nhân viên."""
+
     __tablename__ = "company_package_registrations"
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
@@ -137,6 +154,76 @@ class CompanyPackageRegistration(Base):
     company = relationship("Company", back_populates="package_registrations")
     package = relationship("Package")
     exam_batches = relationship("CompanyExamBatch", back_populates="package_registration")
+
+
+class CompanyOnlineRequest(Base):
+    """Yêu cầu doanh nghiệp gửi online, chỉ tạo đăng ký sau khi duyệt."""
+
+    __tablename__ = "company_online_requests"
+    __table_args__ = (
+        CheckConstraint("quantity_registered > 0", name="ck_online_quantity"),
+        CheckConstraint("valid_to > valid_from", name="ck_online_dates"),
+        CheckConstraint(
+            "status IN ('PENDING', 'APPROVED', 'REJECTED')",
+            name="ck_online_status",
+        ),
+    )
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    company_id = Column(String(36), ForeignKey("companies.id"), nullable=True, index=True)
+    name = Column(String(200), nullable=False)
+    tax_code = Column(String(50), nullable=False)
+    contact_person = Column(String(100), nullable=False)
+    phone_number = Column(String(20), nullable=False)
+    email = Column(String(100), nullable=False)
+    address = Column(Text, nullable=True)
+    package_id = Column(String(36), ForeignKey("packages.id"), nullable=False)
+    target_group = Column(String(100), nullable=False)
+    quantity_registered = Column(Integer, nullable=False)
+    valid_from = Column(DateTime(timezone=True), nullable=False)
+    valid_to = Column(DateTime(timezone=True), nullable=False)
+    status = Column(String(20), nullable=False, default="PENDING", index=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=get_utc_now)
+    reviewed_at = Column(DateTime(timezone=True), nullable=True)
+    reviewed_by_id = Column(String(36), ForeignKey("accounts.id"), nullable=True)
+    review_note = Column(String(1000), nullable=True)
+    registration_id = Column(
+        String(36),
+        ForeignKey("company_package_registrations.id"),
+        nullable=True,
+        unique=True,
+    )
+
+
+class CompanyAccountRequest(Base):
+    """Thông tin pháp nhân chờ duyệt cho tài khoản doanh nghiệp."""
+
+    __tablename__ = "company_account_requests"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('PENDING', 'APPROVED', 'REJECTED')",
+            name="ck_company_account_request_status",
+        ),
+        CheckConstraint(
+            "source IN ('ONLINE', 'OFFLINE')",
+            name="ck_company_account_source",
+        ),
+    )
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    account_id = Column(String(36), ForeignKey("accounts.id"), nullable=False, unique=True)
+    source = Column(String(10), nullable=False, default="ONLINE", server_default="ONLINE")
+    name = Column(String(200), nullable=False)
+    tax_code = Column(String(50), nullable=False)
+    contact_person = Column(String(100), nullable=False)
+    phone_number = Column(String(20), nullable=False)
+    email = Column(String(100), nullable=False)
+    address = Column(Text, nullable=True)
+    status = Column(String(20), nullable=False, default="PENDING", index=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=get_utc_now)
+    reviewed_at = Column(DateTime(timezone=True), nullable=True)
+    reviewed_by_id = Column(String(36), ForeignKey("accounts.id"), nullable=True)
+    review_note = Column(String(1000), nullable=True)
 
 
 class CompanyPackageInvoice(Base):
@@ -205,7 +292,8 @@ class CompanyBatchPatient(Base):
     id = Column(String(36), primary_key=True, default=generate_uuid)
     batch_id = Column(String(36), ForeignKey("company_exam_batches.id", ondelete="CASCADE"), nullable=False, index=True)
     patient_id = Column(String(36), ForeignKey("patients.id"), nullable=False, index=True)
-    status = Column(String(20), nullable=False, default="ASSIGNED")  # ASSIGNED, CHECKED_IN, COMPLETED, ABSENT
+    status = Column(String(20), nullable=False, default="AVAILABLE")  # AVAILABLE, BOOKED, USED, EXPIRED
+    appointment_id = Column(String(36), ForeignKey("appointments.id"), nullable=True)
     assigned_at = Column(DateTime(timezone=True), default=get_utc_now, nullable=False)
 
     batch = relationship("CompanyExamBatch", back_populates="batch_patients")
@@ -247,7 +335,9 @@ class Appointment(Base):
     package_registration_id = Column(String(36), ForeignKey("patient_package_registrations.id"), nullable=True, unique=True)
     appointment_code = Column(String(40), unique=True, nullable=True, index=True)
     notes = Column(Text, nullable=True)
-    status = Column(String(20), nullable=False, default="SCHEDULED")  # SCHEDULED, CONFIRMED, CHECKED_IN, CANCELLED
+    status = Column(
+        String(20), nullable=False, default="SCHEDULED"
+    )  # SCHEDULED, CONFIRMED, CHECKED_IN, CANCELLED
 
     schedule = relationship("DoctorSchedule", back_populates="appointments")
 
@@ -283,6 +373,7 @@ class PatientPackageRegistration(Base):
 
 class MedicalRecord(Base):
     """Hồ sơ bệnh án cơ bản."""
+
     __tablename__ = "medical_records"
 
     id = Column(String(36), primary_key=True, default=generate_uuid)

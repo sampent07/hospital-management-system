@@ -32,7 +32,7 @@ class PatientRegistrationResponse(BaseModel):
 
 
 class CompanyRegistrationRequest(BaseModel):
-    """Đăng ký tài khoản quản trị Doanh nghiệp — cần Admin duyệt."""
+    """Đăng ký tài khoản doanh nghiệp và xác nhận trực tiếp bằng mã demo."""
     username: str = Field(min_length=3, max_length=50)
     password: str = Field(min_length=8, max_length=128)
     full_name: str = Field(min_length=1, max_length=100, description="Họ tên người đại diện")
@@ -47,7 +47,10 @@ class CompanyRegistrationResponse(BaseModel):
     account_id: str
     username: str
     company_name: str
-    status: str  # PENDING_APPROVAL
+    verification_required: bool
+    demo_verification_code: str
+    expires_at: datetime
+    status: str
     message: str
 
 
@@ -544,7 +547,7 @@ class CompanyBatchPatientItem(BaseModel):
     phone_number: str
     gender: str
     date_of_birth: date
-    status: str  # ASSIGNED, CHECKED_IN, COMPLETED, ABSENT
+    status: str  # ASSIGNED, BOOKED, CHECKED_IN, COMPLETED, ABSENT
     assigned_at: datetime
     is_health_share_consented: bool
 
@@ -578,7 +581,7 @@ class CompanyExamBatchResponse(BaseModel):
     total_patients: int = Field(default=0, description="[TongSoNhanVien]")
     completed_patients: int = Field(default=0, description="[SoDaKham]")
     absent_patients: int = Field(default=0, description="[SoVang]")
-    pending_patients: int = Field(default=0, description="Chưa khám (ASSIGNED + CHECKED_IN)")
+    pending_patients: int = Field(default=0, description="Chưa khám (ASSIGNED + BOOKED + CHECKED_IN)")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -678,10 +681,12 @@ class NotificationResponse(BaseModel):
 
 class PatientCompanyBatchSummary(BaseModel):
     """Tóm tắt đợt khám doanh nghiệp dành cho bệnh nhân cá nhân."""
+    assignment_id: str
     batch_id: str
     batch_code: str
     batch_name: str
     company_name: str
+    package_id: str
     package_name: str
     start_date: date
     end_date: date
@@ -689,9 +694,18 @@ class PatientCompanyBatchSummary(BaseModel):
     approval_status: str
     assigned_at: datetime
     assignment_status: str
+    appointment_id: Optional[str] = None
+    appointment_time: Optional[datetime] = None
+    appointment_code: Optional[str] = None
+    appointment_status: Optional[str] = None
     qr_payload: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class CompanyBatchAppointmentRequest(BaseModel):
+    doctor_schedule_id: str
+    appointment_time: datetime
 
 
 

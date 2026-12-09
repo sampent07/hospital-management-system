@@ -66,6 +66,7 @@ export function App() {
   const [enterpriseNotifications, setEnterpriseNotifications] = useState<NotificationItem[]>([]);
   const [enterpriseNotificationsError, setEnterpriseNotificationsError] = useState<string | null>(null);
   const [loadingCompany, setLoadingCompany] = useState(false);
+  const [enterpriseDataError, setEnterpriseDataError] = useState<string | null>(null);
   const seenEnterpriseNotificationIdsRef = useRef<Set<string>>(new Set());
 
   // Số lượng thông báo chưa đọc của bệnh nhân cá nhân
@@ -228,24 +229,29 @@ export function App() {
   const loadEnterpriseData = useCallback(async () => {
     if (!session) return;
     setLoadingCompany(true);
+    setEnterpriseDataError(null);
     try {
-      const comp = await patientApi.managedCompany(session.access_token).catch(() => null);
+      const comp = await patientApi.managedCompany(session.access_token);
+      if (!comp) {
+        throw new Error('Tài khoản chưa được liên kết với hồ sơ doanh nghiệp.');
+      }
       setCompany(comp);
 
-      if (comp) {
-        const [b, m, s, p] = await Promise.all([
-          patientApi.companyBatches(session.access_token, comp.id).catch(() => []),
-          patientApi.companyMembers(session.access_token, comp.id).catch(() => []),
-          patientApi.companyHealthSummaries(session.access_token, comp.id).catch(() => []),
-          patientApi.companyPackages(session.access_token, comp.id).catch(() => []),
-        ]);
-        setBatches(b);
-        setMembers(m);
-        setSummaries(s);
-        setPackages(p);
-      }
+      const [b, m, s, p] = await Promise.all([
+        patientApi.companyBatches(session.access_token, comp.id),
+        patientApi.companyMembers(session.access_token, comp.id),
+        patientApi.companyHealthSummaries(session.access_token, comp.id),
+        patientApi.companyPackages(session.access_token, comp.id),
+      ]);
+      setBatches(b);
+      setMembers(m);
+      setSummaries(s);
+      setPackages(p);
     } catch (err) {
       console.error('Không thể tải dữ liệu doanh nghiệp:', err);
+      setEnterpriseDataError(
+        err instanceof Error ? err.message : 'Không thể tải dữ liệu doanh nghiệp.',
+      );
     } finally {
       setLoadingCompany(false);
     }
@@ -405,6 +411,18 @@ export function App() {
 
           {/* Nội dung chính Doanh nghiệp */}
           <main className="mx-auto max-w-[28rem] px-5 pb-6 pt-5">
+            {enterpriseDataError && (
+              <div role="alert" className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                <p>{enterpriseDataError}</p>
+                <button
+                  type="button"
+                  onClick={() => void loadEnterpriseData()}
+                  className="mt-2 font-bold underline underline-offset-2"
+                >
+                  Thử tải lại dữ liệu
+                </button>
+              </div>
+            )}
             {page === 'home' && company && (
               <EnterpriseHomePage
                 token={session.access_token}

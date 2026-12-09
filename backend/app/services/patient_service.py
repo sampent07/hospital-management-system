@@ -41,6 +41,7 @@ from app.schemas.auth import TokenResponse
 from app.schemas.patient import (
     AppointmentCreateRequest,
     AppointmentResponse,
+    CompanyBatchAppointmentRequest,
     LinkPatientByCodeRequest,
     PackageRegistrationCreate,
     PackageRegistrationResponse,
@@ -141,66 +142,59 @@ class PatientService:
         }
 
     def register_company(self, req) -> dict:
-        """Đăng ký tài khoản quản trị Doanh nghiệp — tạo Account (PENDING) + Company (PENDING_APPROVAL).
-
-        Args:
-            req: CompanyRegistrationRequest chứa thông tin đăng ký.
-
-        Returns:
-            Thông tin đăng ký gồm account_id, username, company_name, status.
-
-        Raises:
-            AppException: USERNAME_EXISTS nếu tên đăng nhập đã tồn tại.
-            AppException: TAX_CODE_EXISTS nếu mã số thuế đã tồn tại.
-        """
+        """Tạo tài khoản COMPANY chờ xác nhận mã demo rồi kích hoạt trực tiếp."""
         if self.repo.get_account_by_username(req.username):
             raise AppException("USERNAME_EXISTS", "Tên đăng nhập đã tồn tại.", 409)
-        # Kiểm tra mã số thuế trùng
         existing_company = self.db.query(Company).filter(Company.tax_code == req.tax_code).first()
         if existing_company:
             raise AppException("TAX_CODE_EXISTS", "Mã số thuế đã được đăng ký bởi doanh nghiệp khác.", 409)
-        # Tạo tài khoản chờ duyệt
+
         account = Account(
             username=req.username,
             hashed_password=get_password_hash(req.password),
             full_name=req.full_name,
-            role="PATIENT",
-            status="PENDING_COMPANY",
+            role="COMPANY",
+            status="PENDING_VERIFICATION",
         )
         self.db.add(account)
         self.db.flush()
-        # Tạo company gắn vào tài khoản
         company = Company(
             account_id=account.id,
-            code=f"DN-{account.id[:8].upper()}",
+            code=f"DN-{secrets.token_hex(5).upper()}",
             name=req.company_name.strip(),
             tax_code=req.tax_code.strip(),
             contact_person=req.full_name.strip(),
             phone_number=req.phone_number.strip(),
             email=req.email,
             address=req.company_address.strip(),
-            status="PENDING_APPROVAL",
+            status="PENDING",
         )
         self.db.add(company)
-        # Tạo hồ sơ bệnh nhân chính chủ cho người đại diện
-        patient = Patient(
-            account_id=account.id,
-            is_account_owner=True,
-            full_name=req.full_name.strip(),
-            date_of_birth=date(1990, 1, 1),  # Mặc định — người dùng sửa sau
-            gender="OTHER",
-            phone_number=req.phone_number.strip(),
-            email=req.email,
+        self.db.flush()
+        account.company_id = company.id
+
+        code = f"{secrets.randbelow(1_000_000):06d}"
+        expires_at = get_utc_now() + timedelta(
+            minutes=settings.PATIENT_DEMO_VERIFICATION_TTL_MINUTES
         )
-        self.db.add(patient)
+        self.db.add(
+            PatientVerification(
+                account_id=account.id,
+                code_hash=get_password_hash(code),
+                expires_at=expires_at,
+            )
+        )
         self._log(account.id, "COMPANY_REGISTRATION_REQUESTED", "COMPANY", company.id)
         self.db.commit()
         return {
             "account_id": account.id,
             "username": account.username,
             "company_name": company.name,
-            "status": "PENDING_APPROVAL",
-            "message": "Đăng ký thành công! Vui lòng chờ Quản trị viên duyệt tài khoản.",
+            "verification_required": True,
+            "demo_verification_code": code,
+            "expires_at": expires_at,
+            "status": "PENDING_VERIFICATION",
+            "message": "Đăng ký thành công. Nhập mã xác nhận để kích hoạt tài khoản doanh nghiệp.",
         }
 
     def list_pending_company_registrations(self) -> list:
@@ -275,7 +269,7 @@ class PatientService:
     def verify_registration(self, req: PatientVerificationRequest) -> TokenResponse:
         """Xác nhận đăng ký demo và cấp token cho bệnh nhân."""
         account = self.repo.get_account_by_username(req.username)
-        if not account or account.role != "PATIENT":
+        if not account or account.role not in {"PATIENT", "COMPANY"}:
             raise ResourceNotFound("PatientAccount", req.username)
         verification = self.repo.get_verification(account.id)
         if not verification or verification.verified_at:
@@ -288,6 +282,11 @@ class PatientService:
         if not verify_password(req.code, verification.code_hash):
             raise AppException("INVALID_VERIFICATION_CODE", "Mã xác nhận không chính xác.", 400)
         account.status = "ACTIVE"
+        if account.role == "COMPANY":
+            company = self.db.query(Company).filter(Company.account_id == account.id).first()
+            if not company:
+                raise ResourceNotFound("CompanyAccount", req.username)
+            company.status = "ACTIVE"
         verification.verified_at = get_utc_now()
         self.db.commit()
         token = create_access_token(subject=account.id, role=account.role)
@@ -534,7 +533,9 @@ class PatientService:
         self.db.commit()
         return self._registration_response(registration, registration.package.name)
 
-    def create_appointment(self, account_id: str, req: AppointmentCreateRequest) -> AppointmentResponse:
+    def create_appointment(
+        self, account_id: str, req: AppointmentCreateRequest, commit: bool = True
+    ) -> AppointmentResponse:
         """Đặt lịch khám và phát hành mã hẹn dùng làm nội dung QR."""
         if req.appointment_time.tzinfo is None:
             raise AppException("TIMEZONE_REQUIRED", "Thời gian lịch hẹn phải có múi giờ.", 422)
@@ -654,7 +655,10 @@ class PatientService:
         )
         self.db.add(appointment)
         self._log(account_id, "PATIENT_APPOINTMENT_BOOKED", "APPOINTMENT", appointment.id)
-        self.db.commit()
+        if commit:
+            self.db.commit()
+        else:
+            self.db.flush()
         return self._appointment_response(appointment)
 
     def list_appointments(self, account_id: str) -> List[AppointmentResponse]:
@@ -676,6 +680,17 @@ class PatientService:
             raise ResourceNotFound("Appointment", appointment_code)
         existing_visit = self.repo.get_visit_for_appointment(appointment.id)
         if existing_visit:
+            restored = []
+            for progress in existing_visit.progress_items:
+                if progress.status == "NOT_STARTED" and progress.cancelled_at:
+                    progress.status = "WAITING"
+                    progress.queued_at = get_utc_now()
+                    progress.patient_arrived_at = progress.queued_at
+                    progress.version += 1
+                    restored.append(progress.id)
+            if restored:
+                self._log(account_id, "PATIENT_RECHECKED_IN_AFTER_CANCEL", "VISIT", existing_visit.id)
+                self.db.commit()
             return existing_visit
         if appointment.status != "CONFIRMED":
             raise AppException("APPOINTMENT_NOT_CHECKINABLE", "Lịch hẹn chưa ở trạng thái có thể check-in.", 409)
@@ -719,6 +734,14 @@ class PatientService:
             commit=False,
         )
         appointment.status = "CHECKED_IN"
+        company_assignment = (
+            self.db.query(CompanyBatchPatient)
+            .filter(CompanyBatchPatient.appointment_id == appointment.id)
+            .with_for_update()
+            .first()
+        )
+        if company_assignment:
+            company_assignment.status = "USED"
         self._log(account_id, "PATIENT_APPOINTMENT_CHECKED_IN", "APPOINTMENT", appointment.id)
         self.db.commit()
         return visit
@@ -1744,9 +1767,9 @@ class PatientService:
     def _batch_response(self, batch: CompanyExamBatch) -> CompanyExamBatchResponse:
         pts = self.db.query(CompanyBatchPatient).filter(CompanyBatchPatient.batch_id == batch.id).all()
         total = len(pts)
-        completed = sum(1 for p in pts if p.status == "COMPLETED")
+        completed = sum(1 for p in pts if p.status in {"COMPLETED", "USED"})
         absent = sum(1 for p in pts if p.status == "ABSENT")
-        pending = sum(1 for p in pts if p.status in ("ASSIGNED", "CHECKED_IN"))
+        pending = sum(1 for p in pts if p.status in ("ASSIGNED", "BOOKED", "CHECKED_IN"))
         pkg_name = "Gói khám đoàn"
         if batch.package_registration and batch.package_registration.package:
             pkg_name = batch.package_registration.package.name
@@ -2394,8 +2417,11 @@ class PatientService:
             .order_by(CompanyBatchPatient.assigned_at.desc())
             .all()
         )
+        from app.core.database import get_facility_tz
+
         res = []
         seen_batch_ids: set = set()
+        facility_today = get_utc_now().astimezone(get_facility_tz()).date()
         for a in assignments:
             b = a.batch
             if not b:
@@ -2414,21 +2440,178 @@ class PatientService:
                 if (b.package_registration and b.package_registration.package)
                 else "Gói khám sức khỏe"
             )
+            package_id = b.package_registration.package_id if b.package_registration else ""
+            appointment = (
+                self.db.query(Appointment).filter(Appointment.id == a.appointment_id).first()
+                if a.appointment_id else None
+            )
+            if a.status in {"USED", "COMPLETED", "CHECKED_IN"} or (
+                appointment and appointment.status == "CHECKED_IN"
+            ):
+                assignment_status = "USED"
+            elif b.end_date < facility_today and not (
+                appointment and appointment.status == "CHECKED_IN"
+            ):
+                assignment_status = "EXPIRED"
+            elif appointment and appointment.status == "CONFIRMED":
+                assignment_status = "BOOKED"
+            else:
+                assignment_status = "AVAILABLE"
             res.append(
                 PatientCompanyBatchSummary(
+                    assignment_id=a.id,
                     batch_id=b.id,
                     batch_code=b.batch_code,
                     batch_name=b.name,
                     company_name=c_name,
+                    package_id=package_id,
                     package_name=pkg_name,
                     start_date=b.start_date,
                     end_date=b.end_date,
                     status=b.status,
                     approval_status=b.approval_status,
                     assigned_at=a.assigned_at,
-                    assignment_status=a.status,
-                    qr_payload=b.batch_code if b.approval_status == "APPROVED" else None,
+                    assignment_status=assignment_status,
+                    appointment_id=appointment.id if appointment else None,
+                    appointment_time=appointment.appointment_time
+                    if appointment and appointment.status == "CONFIRMED" else None,
+                    appointment_code=appointment.appointment_code
+                    if appointment and appointment.status == "CONFIRMED" else None,
+                    appointment_status=appointment.status if appointment else None,
+                    qr_payload=appointment.appointment_code
+                    if b.approval_status == "APPROVED"
+                    and appointment and appointment.status == "CONFIRMED"
+                    else None,
                 )
             )
         return res
+
+    def book_company_batch_appointment(
+        self, account_id: str, assignment_id: str, req: CompanyBatchAppointmentRequest
+    ) -> AppointmentResponse:
+        """Đặt mới hoặc đổi lịch một suất khám doanh nghiệp thuộc hồ sơ đang đăng nhập."""
+        if req.appointment_time.tzinfo is None:
+            raise AppException("TIMEZONE_REQUIRED", "Thời gian lịch hẹn phải có múi giờ.", 422)
+        if req.appointment_time <= get_utc_now():
+            raise AppException("APPOINTMENT_IN_PAST", "Không thể đặt lịch khám trong quá khứ.", 422)
+        patient = self.get_profile(account_id)
+        assignment = (
+            self.db.query(CompanyBatchPatient)
+            .filter(CompanyBatchPatient.id == assignment_id, CompanyBatchPatient.patient_id == patient.id)
+            .with_for_update()
+            .first()
+        )
+        if not assignment:
+            raise ResourceNotFound("CompanyBatchAssignment", assignment_id)
+        batch = assignment.batch
+        registration = batch.package_registration if batch else None
+        if not batch or not registration or batch.approval_status != "APPROVED":
+            raise AppException("COMPANY_BATCH_NOT_APPROVED", "Đợt khám chưa được bệnh viện duyệt.", 409)
+        if assignment.status in {"USED", "COMPLETED", "CHECKED_IN", "EXPIRED"}:
+            raise AppException("COMPANY_SLOT_NOT_BOOKABLE", "Suất khám này đã được sử dụng hoặc hết hạn.", 409)
+
+        from app.core.database import get_facility_tz
+
+        facility_time = req.appointment_time.astimezone(get_facility_tz())
+        appointment_date = facility_time.date()
+        registration_from = registration.valid_from.date()
+        registration_to = registration.valid_to.date()
+        if not (batch.start_date <= appointment_date <= batch.end_date):
+            raise AppException("COMPANY_SLOT_OUTSIDE_BATCH", "Ngày hẹn phải nằm trong thời hạn đợt khám.", 422)
+        if not (registration_from <= appointment_date <= registration_to):
+            raise AppException("COMPANY_SLOT_OUTSIDE_PACKAGE", "Ngày hẹn nằm ngoài thời hạn gói khám doanh nghiệp.", 422)
+
+        schedule = (
+            self.db.query(DoctorSchedule)
+            .filter(DoctorSchedule.id == req.doctor_schedule_id)
+            .with_for_update()
+            .first()
+        )
+        if (
+            not schedule
+            or schedule.work_date != appointment_date
+            or schedule.status in {"OFF", "CANCELLED"}
+            or (schedule.package_id and schedule.package_id != registration.package_id)
+        ):
+            raise AppException("COMPANY_SLOT_UNAVAILABLE", "Khung giờ đã chọn không còn khả dụng cho gói này.", 409)
+
+        appointment = (
+            self.db.query(Appointment).filter(Appointment.id == assignment.appointment_id).with_for_update().first()
+            if assignment.appointment_id else None
+        )
+        if appointment and appointment.status == "CHECKED_IN":
+            raise AppException("COMPANY_APPOINTMENT_ALREADY_USED", "Lịch đã check-in nên không thể đổi.", 409)
+        if appointment and appointment.status == "CONFIRMED":
+            if appointment.appointment_time <= get_utc_now():
+                raise AppException("COMPANY_APPOINTMENT_EXPIRED", "Lịch hẹn đã đến giờ hoặc quá hạn, không thể đổi.", 409)
+            if schedule.current_booked >= schedule.max_slots and schedule.id != appointment.doctor_schedule_id:
+                raise AppException("SCHEDULE_FULL", "Khung giờ đã hết chỗ.", 409)
+            if schedule.id != appointment.doctor_schedule_id:
+                old_schedule = self.db.query(DoctorSchedule).filter(
+                    DoctorSchedule.id == appointment.doctor_schedule_id
+                ).with_for_update().first()
+                if old_schedule:
+                    old_schedule.current_booked = max(0, old_schedule.current_booked - 1)
+                    if old_schedule.status == "FULL" and old_schedule.current_booked < old_schedule.max_slots:
+                        old_schedule.status = "AVAILABLE"
+                schedule.current_booked += 1
+                if schedule.current_booked >= schedule.max_slots:
+                    schedule.status = "FULL"
+            slot_time = schedule.start_time.split(":")
+            if (facility_time.hour, facility_time.minute) != (int(slot_time[0]), int(slot_time[1])):
+                raise AppException("SCHEDULE_TIME_MISMATCH", "Thời gian không khớp với khung giờ đã chọn.", 422)
+            appointment.doctor_schedule_id = schedule.id
+            appointment.doctor_id = schedule.doctor_id
+            appointment.appointment_time = req.appointment_time.astimezone(timezone.utc)
+            self._log(account_id, "COMPANY_APPOINTMENT_RESCHEDULED", "APPOINTMENT", appointment.id)
+        else:
+            appointment_response = self.create_appointment(
+                account_id,
+                AppointmentCreateRequest(
+                    patient_id=patient.id,
+                    package_id=registration.package_id,
+                    doctor_schedule_id=schedule.id,
+                    appointment_time=req.appointment_time,
+                ),
+                commit=False,
+            )
+            appointment = self.db.query(Appointment).filter(
+                Appointment.id == appointment_response.id
+            ).first()
+            assignment.appointment_id = appointment.id
+        assignment.status = "BOOKED"
+        self.db.commit()
+        self.db.refresh(appointment)
+        return self._appointment_response(appointment)
+
+    def cancel_company_batch_appointment(self, account_id: str, assignment_id: str) -> None:
+        """Thu hồi lịch hẹn doanh nghiệp trước check-in và trả chỗ về lịch bác sĩ."""
+        patient = self.get_profile(account_id)
+        assignment = (
+            self.db.query(CompanyBatchPatient)
+            .filter(CompanyBatchPatient.id == assignment_id, CompanyBatchPatient.patient_id == patient.id)
+            .with_for_update()
+            .first()
+        )
+        if not assignment or not assignment.appointment_id:
+            raise ResourceNotFound("CompanyBatchAppointment", assignment_id)
+        appointment = self.db.query(Appointment).filter(
+            Appointment.id == assignment.appointment_id
+        ).with_for_update().first()
+        if not appointment or appointment.status != "CONFIRMED":
+            raise AppException("COMPANY_APPOINTMENT_NOT_CANCELLABLE", "Chỉ có thể thu hồi lịch chưa check-in.", 409)
+        if appointment.appointment_time <= get_utc_now():
+            raise AppException("COMPANY_APPOINTMENT_EXPIRED", "Không thể thu hồi lịch đã đến giờ hoặc quá hạn.", 409)
+        if appointment.doctor_schedule_id:
+            schedule = self.db.query(DoctorSchedule).filter(
+                DoctorSchedule.id == appointment.doctor_schedule_id
+            ).with_for_update().first()
+            if schedule:
+                schedule.current_booked = max(0, schedule.current_booked - 1)
+                if schedule.status == "FULL" and schedule.current_booked < schedule.max_slots:
+                    schedule.status = "AVAILABLE"
+        appointment.status = "CANCELLED"
+        assignment.status = "AVAILABLE"
+        self._log(account_id, "COMPANY_APPOINTMENT_CANCELLED", "APPOINTMENT", appointment.id)
+        self.db.commit()
 

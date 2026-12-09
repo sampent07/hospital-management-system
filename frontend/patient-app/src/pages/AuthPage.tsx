@@ -67,6 +67,17 @@ export function AuthPage({ onAuthenticated, facilityTimezone }: AuthPageProps) {
           username: res.username,
           message: res.message,
         });
+        setRegistration({
+          account_id: res.account_id,
+          username: res.username,
+          verification_required: res.verification_required,
+          demo_verification_code: res.demo_verification_code,
+          expires_at: res.expires_at,
+        });
+        setUsername(res.username);
+        setPassword('');
+        setCode(res.demo_verification_code);
+        setMode('verify');
       } else {
         const values: Record<string, string> = {
           username: String(form.get('username') ?? ''),
@@ -123,12 +134,17 @@ export function AuthPage({ onAuthenticated, facilityTimezone }: AuthPageProps) {
 
         {mode === 'verify' ? (
           <form className="space-y-4" onSubmit={handleVerify}>
-            <button type="button" onClick={() => setMode('register')} className="flex items-center gap-1 text-sm font-semibold text-blue-700">
+            <button type="button" onClick={() => { setCompanySuccess(null); setMode('register'); }} className="flex items-center gap-1 text-sm font-semibold text-blue-700">
               <ArrowLeft size={16} /> {vi.backToRegistration}
             </button>
             <div>
               <h2 className="text-lg font-bold text-slate-900">{vi.verify}</h2>
               <p className="mt-1 text-sm text-slate-600">{vi.demoCodeNote}</p>
+              {companySuccess && (
+                <p className="mt-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">
+                  Doanh nghiệp <strong>{companySuccess.company_name}</strong> đã đăng ký. Xác nhận mã này để kích hoạt tài khoản <strong>{companySuccess.username}</strong>.
+                </p>
+              )}
               {registration && <p className="mt-2 rounded-xl bg-blue-50 p-3 text-sm text-blue-900">{vi.demoCode}: <strong>{registration.demo_verification_code}</strong></p>}
               <p className="mt-2 text-xs text-slate-500">{vi.demoCodeExpires} {registration ? formatFacilityTime(registration.expires_at, facilityTimezone) : ''}</p>
             </div>
@@ -145,19 +161,19 @@ export function AuthPage({ onAuthenticated, facilityTimezone }: AuthPageProps) {
             <div className="rounded-2xl border border-blue-100 bg-blue-50/70 p-3 text-xs text-blue-900">
               <div className="flex items-center justify-between">
                 <div>
-                  <span className="block font-semibold">Tài khoản demo: <strong>patient</strong></span>
-                  <span className="text-[11px] text-blue-700">Mật khẩu: Patient@123</span>
+                  <span className="block font-semibold">{vi.demoPatientAccount}</span>
+                  <span className="text-[11px] text-blue-700">{vi.demoPasswordHint}</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => {
                     setUsername('patient');
-                    setPassword('Patient@123');
+                    setPassword('');
                     setError(null);
                   }}
                   className="rounded-lg bg-blue-600 px-2.5 py-1.5 font-bold text-white hover:bg-blue-700 shadow-sm transition"
                 >
-                  Điền nhanh
+                  {vi.fillDemoUsername}
                 </button>
               </div>
             </div>

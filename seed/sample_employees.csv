@@ -1,0 +1,5 @@
+full_name,phone_number,id_card_number,date_of_birth,gender,employee_code,department
+Lê Minh An,0900000101,000000000101,1990-04-12,MALE,DEMO-EMP-001,Kỹ thuật mẫu
+Trần Ngọc Bình,0900000102,000000000102,1992-07-23,FEMALE,DEMO-EMP-002,Văn phòng mẫu
+Phạm Quốc Cường,0900000103,000000000103,1988-11-05,MALE,DEMO-EMP-003,Vận hành mẫu
+Nguyễn Thu Dung,0900000104,000000000104,1995-02-18,FEMALE,DEMO-EMP-004,Nhân sự mẫu

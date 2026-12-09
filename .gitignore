@@ -21,6 +21,8 @@ wheels/
 .installed.cfg
 *.egg
 .pytest_cache/
+.pytest-tmp/
+pytest-run-*/
 .mypy_cache/
 .ruff_cache/
 .coverage

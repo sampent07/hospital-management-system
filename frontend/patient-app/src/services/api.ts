@@ -109,6 +109,9 @@ export const patientApi = {
       account_id: string;
       username: string;
       company_name: string;
+      verification_required: boolean;
+      demo_verification_code: string;
+      expires_at: string;
       status: string;
       message: string;
     }>('/auth/register-company', { method: 'POST', body: JSON.stringify(input) }),
@@ -471,6 +474,26 @@ export const patientApi = {
     request<import('../types/api').PatientCompanyBatchSummary[]>(
       '/patients/me/company-batches',
       {},
+      token,
+    ),
+  bookCompanyBatchAppointment: (
+    token: string,
+    assignmentId: string,
+    doctorScheduleId: string,
+    appointmentTime: string,
+  ) =>
+    request<PatientAppointment>(
+      `/patients/me/company-batches/${assignmentId}/appointments`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ doctor_schedule_id: doctorScheduleId, appointment_time: appointmentTime }),
+      },
+      token,
+    ),
+  cancelCompanyBatchAppointment: (token: string, assignmentId: string) =>
+    request<{ message: string }>(
+      `/patients/me/company-batches/${assignmentId}/appointments`,
+      { method: 'DELETE' },
       token,
     ),
 };
