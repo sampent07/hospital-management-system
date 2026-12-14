@@ -1,6 +1,6 @@
 export interface AuthSession {
   access_token: string;
-  role: 'PATIENT';
+  role: 'PATIENT' | 'COMPANY';
   username: string;
   full_name: string;
   account_id: string;
@@ -118,6 +118,9 @@ export interface CompanyPackageOption {
 export interface CompanyPackageOrderRequest {
   package_id: string;
   quantity: number;
+  max_quantity?: number;
+  valid_from?: string;
+  valid_to?: string;
   target_group?: string;
 }
 
@@ -276,7 +279,8 @@ export interface DemoRegistration {
   account_id: string;
   username: string;
   verification_required: boolean;
-  demo_verification_code: string;
+  demo_verification_code?: string | null;
+  email?: string | null;
   expires_at: string;
 }
 
@@ -379,6 +383,7 @@ export interface VisitProgress {
   status: 'NOT_STARTED' | 'WAITING' | 'IN_PROGRESS' | 'COMPLETED';
   assigned_at: string;
   queued_at: string | null;
+  patient_arrived_at?: string | null;
   started_at: string | null;
   completed_at: string | null;
   version: number;
@@ -446,7 +451,7 @@ export interface PatientQueueSummary {
 export interface ApiErrorBody {
   code?: string;
   message?: string;
-  detail?: string;
+  detail?: unknown;
 }
 
 export interface PublicConfiguration {

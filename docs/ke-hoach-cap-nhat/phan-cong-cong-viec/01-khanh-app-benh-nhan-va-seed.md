@@ -47,7 +47,7 @@
      - `POST /patients/me/enterprise-packages/{assignment_id}/cancel-booking`
    - Viết logic tự động đánh dấu `EXPIRED` khi quá `valid_to` mà chưa sử dụng.
 3. **Xác nhận bước khám phía Bệnh nhân — theo [NV-02](../nghiep-vu/02-xac-nhan-buoc-kham-chong-nham.md):**
-   - Thêm `POST /patients/me/visits/{visit_id}/progress/{progress_id}/confirm-arrival` và `.../report-done` kiểm tra đúng trạng thái hiện tại + xác thực `room_verify_code` / QR phòng + bắn sự kiện WebSocket sang nhân viên.
+   - Thêm `POST /patients/me/visits/{visit_id}/progress/{progress_id}/confirm-arrival`: xác thực QR phòng, ghi nhận bệnh nhân đến, xếp vào hàng chờ và bắn WebSocket sang nhân viên. Bệnh nhân không có API `report-done`.
 
 ---
 
@@ -66,7 +66,7 @@
    - Tab *Đã đặt lịch*: hiện QR check-in + nút **Đổi lịch** và **Thu hồi lịch** (nếu còn hạn đợt & chưa check-in).
 4. **Màn hình Lộ trình (`JourneyPage.tsx`):**
    - Hiển thị rõ bước nào đang thực hiện, bước nào thuộc nhóm có thể đi song song ([NV-05](../nghiep-vu/05-rang-buoc-dich-vu-va-goi-kham-thuc-te.md)).
-   - Tích hợp **Cơ chế chống bấm nhầm 3 lớp** ([NV-02](../nghiep-vu/02-xac-nhan-buoc-kham-chong-nham.md)): ẩn với `NOT_STARTED`, bắt buộc quét QR / nhập mã phòng 4 ký tự, hộp thoại cảnh báo + nút giữ 1.5s / trượt xác nhận, tách biệt nhãn *"Bạn đã báo xong"* và *"Bệnh viện đã hoàn tất"*.
+   - Bệnh nhân quét QR phòng để check-in khi dịch vụ ở `WAITING`; chỉ sau khi quét mới vào hàng chờ của phòng. Bệnh nhân không xác nhận đã khám xong; bác sĩ/bệnh viện cập nhật hoàn tất.
 
 ---
 

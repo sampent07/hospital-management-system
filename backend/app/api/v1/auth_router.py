@@ -3,6 +3,7 @@ from typing import Annotated, List
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.exceptions import ResourceNotFound
 from app.core.permissions import get_current_user_payload, require_permission
 from app.core.websocket import ws_manager
 from app.services.auth_service import AuthService
@@ -15,25 +16,10 @@ from app.services.patient_service import PatientService
 from app.repositories.account_repository import AccountRepository
 from app.repositories.admin_repository import AdminRepository
 from app.schemas.admin import JsonValue, ProfileChangeWrite
-from app.schemas.auth import (
-    AccountResponse,
-    LoginRequest,
-    RegisterPatientRequest,
-    RegisterStaffRequest,
-    TokenResponse,
-)
 from app.services.auth_service import AuthService
 from app.services.profile_service import ProfileService
 
 router = APIRouter(prefix="/auth", tags=["Xác thực & Tài khoản"])
-
-
-@router.post("/register-patient", response_model=AccountResponse, status_code=201)
-def register_patient(
-    request: RegisterPatientRequest, db: Annotated[Session, Depends(get_db)]
-):
-    """Nhận đăng ký của bệnh nhân; trả tài khoản PATIENT, lỗi nếu dữ liệu không hợp lệ."""
-    return AuthService(db).register_patient(request)
 
 
 @router.post("/login", response_model=TokenResponse, summary="Đăng nhập hệ thống")
@@ -55,15 +41,23 @@ def register_staff(req: RegisterStaffRequest, db: Annotated[Session, Depends(get
     return account
 
 
-@router.post("/register-patient", response_model=PatientRegistrationResponse, summary="Đăng ký demo tài khoản bệnh nhân")
+@router.post("/register-patient", response_model=PatientRegistrationResponse, summary="Đăng ký tài khoản bệnh nhân")
 def register_patient(req: PatientRegistrationRequest, db: Session = Depends(get_db)):
-    """Tạo hồ sơ bệnh nhân chờ xác nhận bằng mã demo, không gửi SMS/email."""
+    """Tạo tài khoản bệnh nhân và cấp OTP theo cấu hình gửi email hoặc demo."""
     return PatientService(db).register(req)
 
 
-@router.post("/verify-patient", response_model=TokenResponse, summary="Xác nhận demo tài khoản bệnh nhân")
+@router.post("/verify-patient", response_model=TokenResponse, summary="Xác nhận tài khoản bệnh nhân")
 def verify_patient(req: PatientVerificationRequest, db: Session = Depends(get_db)):
-    """Xác nhận mã demo và cấp phiên cho tài khoản bệnh nhân."""
+    """Xác nhận OTP và cấp phiên cho tài khoản bệnh nhân."""
+    return PatientService(db).verify_registration(req)
+
+
+@router.post("/verify-company", response_model=TokenResponse, summary="Xác nhận OTP và kích hoạt tài khoản doanh nghiệp")
+def verify_company(req: PatientVerificationRequest, db: Session = Depends(get_db)):
+    account = AccountRepository(db).get_by_username(req.username)
+    if not account or account.role != "COMPANY":
+        raise ResourceNotFound("CompanyAccount", req.username)
     return PatientService(db).verify_registration(req)
 
 
@@ -88,7 +82,7 @@ def get_current_user(
 
 @router.post("/register-company", response_model=CompanyRegistrationResponse, summary="Đăng ký tài khoản Doanh nghiệp")
 def register_company(req: CompanyRegistrationRequest, db: Session = Depends(get_db)):
-    """Tạo tài khoản quản trị Doanh nghiệp — cần Admin duyệt trước khi sử dụng."""
+    """Tạo tài khoản doanh nghiệp; cấp OTP qua email hoặc chế độ demo theo cấu hình."""
     return PatientService(db).register_company(req)
 
 

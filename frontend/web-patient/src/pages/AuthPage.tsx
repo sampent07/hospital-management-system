@@ -72,11 +72,12 @@ export function AuthPage({ onAuthenticated, facilityTimezone }: AuthPageProps) {
           username: res.username,
           verification_required: res.verification_required,
           demo_verification_code: res.demo_verification_code,
+          email: res.email,
           expires_at: res.expires_at,
         });
         setUsername(res.username);
         setPassword('');
-        setCode(res.demo_verification_code);
+        setCode(res.demo_verification_code ?? '');
         setMode('verify');
       } else {
         const values: Record<string, string> = {
@@ -95,7 +96,7 @@ export function AuthPage({ onAuthenticated, facilityTimezone }: AuthPageProps) {
         setRegistration(response);
         setUsername(response.username);
         setPassword('');
-        setCode(response.demo_verification_code);
+        setCode(response.demo_verification_code ?? '');
         setMode('verify');
       }
     } catch (reason) {
@@ -139,13 +140,17 @@ export function AuthPage({ onAuthenticated, facilityTimezone }: AuthPageProps) {
             </button>
             <div>
               <h2 className="text-lg font-bold text-slate-900">{vi.verify}</h2>
-              <p className="mt-1 text-sm text-slate-600">{vi.demoCodeNote}</p>
+              <p className="mt-1 text-sm text-slate-600">
+                {registration?.demo_verification_code
+                  ? vi.demoCodeNote
+                  : `Mã OTP đã được gửi đến ${registration?.email || 'email đã đăng ký'}. Nếu chưa thấy, hãy kiểm tra thư mục thư rác.`}
+              </p>
               {companySuccess && (
                 <p className="mt-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">
                   Doanh nghiệp <strong>{companySuccess.company_name}</strong> đã đăng ký. Xác nhận mã này để kích hoạt tài khoản <strong>{companySuccess.username}</strong>.
                 </p>
               )}
-              {registration && <p className="mt-2 rounded-xl bg-blue-50 p-3 text-sm text-blue-900">{vi.demoCode}: <strong>{registration.demo_verification_code}</strong></p>}
+              {registration?.demo_verification_code && <p className="mt-2 rounded-xl bg-blue-50 p-3 text-sm text-blue-900">{vi.demoCode}: <strong>{registration.demo_verification_code}</strong></p>}
               <p className="mt-2 text-xs text-slate-500">{vi.demoCodeExpires} {registration ? formatFacilityTime(registration.expires_at, facilityTimezone) : ''}</p>
             </div>
             <label className="block text-sm font-medium text-slate-700">
@@ -260,7 +265,7 @@ export function AuthPage({ onAuthenticated, facilityTimezone }: AuthPageProps) {
                   <FormField name="email" label={vi.email} type="email" className="col-span-2" />
                   <FormField name="address" label={vi.address} className="col-span-2" />
                 </div>
-                <p className="text-xs text-slate-500">{vi.demoCodeNote}</p>
+                <p className="text-xs text-slate-500">{vi.otpDeliveryNote}</p>
               </>
             ) : (
               <div className="space-y-4">

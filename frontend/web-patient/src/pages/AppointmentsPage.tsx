@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { CalendarClock, QrCode, RotateCw, Building2, User } from 'lucide-react';
+import { CalendarClock, QrCode, RotateCw, User } from 'lucide-react';
 import { patientApi } from '../services/api';
 import type { PatientAppointment, PatientPackageRegistration, PatientVisit, PatientCompanyBatchSummary } from '../types/api';
 import { vi } from '../i18n/vi';
