@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Clock3, MapPin, RotateCw } from 'lucide-react';
+import { CheckCircle2, Clock3, MapPin, QrCode, RotateCw } from 'lucide-react';
 import { ApiError, patientApi } from '../services/api';
 import type { PatientRoute, PatientVisit, VisitProgress } from '../types/api';
 import { vi } from '../i18n/vi';
@@ -8,6 +8,7 @@ import { PageTitle } from './ProfilePage';
 import { formatDurationMinutes } from '../utils/formatTime';
 import { usePatientWebSocket } from '../hooks/usePatientWebSocket';
 import { formatFacilityDateTime } from '../utils/facilityTime';
+import { QrScanner } from '../components/QrScanner';
 
 export function JourneyPage({ token, facilityTimezone, selectedVisitId, onSelectVisit }: {
   token: string; facilityTimezone: string; selectedVisitId: string | null; onSelectVisit: (visitId: string) => void;
@@ -19,6 +20,7 @@ export function JourneyPage({ token, facilityTimezone, selectedVisitId, onSelect
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [scanningProgressId, setScanningProgressId] = useState<string | null>(null);
 
   const loadVisits = useCallback(async () => {
     const result = await patientApi.visits(token);
@@ -75,6 +77,19 @@ export function JourneyPage({ token, facilityTimezone, selectedVisitId, onSelect
     finally { setBusy(false); }
   }
 
+  async function handleRoomQrScan(value: string) {
+    const item = selectedVisit?.progress_items.find((progress) => progress.id === scanningProgressId);
+    setScanningProgressId(null);
+    if (!item || !selectedVisit) return;
+    setBusy(true); setError(null);
+    try {
+      await patientApi.confirmProgressArrival(token, selectedVisit.id, item.id, value);
+      setNotice(`Đã check-in tại ${item.service_point_name ?? 'phòng dịch vụ'}; bạn đang ở hàng chờ.`);
+      await load();
+    } catch (reason) { setError(reason instanceof Error ? reason.message : vi.networkIssue); }
+    finally { setBusy(false); }
+  }
+
   if (loading) return <LoadingState />;
   if (error && visits.length === 0) return <ErrorState message={error} onRetry={() => { setLoading(true); void load(); }} />;
   if (visits.length === 0) return <EmptyState message={vi.noVisits} />;
@@ -95,14 +110,16 @@ export function JourneyPage({ token, facilityTimezone, selectedVisitId, onSelect
       {route && <button onClick={() => void recalculate()} disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-2xl border border-blue-200 bg-white px-4 py-3 text-sm font-bold text-blue-800 disabled:opacity-60"><RotateCw size={17} className={busy ? 'animate-spin' : ''} />{busy ? vi.loading : vi.recalculate}</button>}
       {proposedRoute && <section className="rounded-3xl border-2 border-blue-300 bg-blue-50 p-4"><h3 className="font-extrabold text-blue-950">{vi.routeSuggestion}</h3><p className="mt-1 text-sm text-blue-900">{vi.estimated}: {formatDurationMinutes(proposedRoute.estimated_total_duration_seconds)}</p><div className="mt-3 grid grid-cols-2 gap-2"><button disabled={busy} onClick={() => void decide('ACCEPTED_NEW')} className="rounded-xl bg-blue-700 px-3 py-3 text-sm font-bold text-white">{vi.acceptRoute}</button><button disabled={busy} onClick={() => void decide('KEPT_EXISTING')} className="rounded-xl border border-blue-300 bg-white px-3 py-3 text-sm font-bold text-blue-900">{vi.keepRoute}</button></div></section>}
 
-      <section className="surface-card p-5"><h3 className="mb-4 font-extrabold text-slate-900">{vi.allServices}</h3><div className="space-y-3">{selectedVisit?.progress_items.map((item) => <ProgressCard key={item.id} item={item} />)}</div></section>
+      <section className="surface-card p-5"><h3 className="mb-4 font-extrabold text-slate-900">{vi.allServices}</h3><div className="space-y-3">{selectedVisit?.progress_items.map((item) => <ProgressCard key={item.id} item={item} active={item.status === 'WAITING' || item.status === 'IN_PROGRESS'} onScan={() => setScanningProgressId(item.id)} disabled={busy} />)}</div></section>
       {route && route.steps.length > 0 && <section className="surface-card p-5"><h3 className="mb-4 font-extrabold text-slate-900">{vi.suggestedOrder}</h3><ol className="space-y-3">{route.steps.map((step) => <li key={step.id} className="flex gap-3 rounded-2xl bg-slate-50 p-3"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-black text-blue-800">{step.step_order}</span><div className="min-w-0"><p className="font-bold text-slate-900">{step.service_name}</p><p className="mt-1 flex items-center gap-1 text-xs text-slate-600"><MapPin size={13} />{step.service_point_name} · {step.room_number}</p><p className="mt-1 flex items-center gap-1 text-xs text-slate-500"><Clock3 size={13} />{vi.estimatedWait}: {formatDurationMinutes(step.estimated_wait_seconds)}</p></div></li>)}</ol></section>}
+      {scanningProgressId && <QrScanner onScan={(value) => void handleRoomQrScan(value)} onClose={() => setScanningProgressId(null)} />}
     </section>
   );
 }
 
-function ProgressCard({ item }: { item: VisitProgress }) {
+function ProgressCard({ item, active, onScan, disabled }: { item: VisitProgress; active: boolean; onScan: () => void; disabled: boolean }) {
   const labels: Record<VisitProgress['status'], string> = { NOT_STARTED: vi.notStarted, WAITING: vi.waitingStatus, IN_PROGRESS: vi.inProgressStatus, COMPLETED: vi.completed };
   const isDone = item.status === 'COMPLETED';
-  return <div className="flex items-start gap-3 rounded-2xl border border-slate-100 p-3"><span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${isDone ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-800'}`}>{isDone ? <CheckCircle2 size={17} /> : <Clock3 size={16} />}</span><div><p className="font-bold text-slate-900">{item.service_name ?? vi.serviceNameFallback}</p><p className="mt-1 text-xs text-slate-600">{item.service_point_name ?? vi.servicePointFallback}</p><span className="mt-2 inline-block rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700">{labels[item.status]}</span></div></div>;
+  const activeLabel = item.status === 'WAITING' ? 'Chờ check-in / đến lượt' : 'Bác sĩ đang khám';
+  return <div className={`rounded-2xl border p-3 ${active ? 'border-blue-300 bg-blue-50/40' : 'border-slate-100'}`}><div className="flex items-start gap-3"><span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${isDone ? 'bg-emerald-100 text-emerald-700' : active ? 'bg-blue-100 text-blue-800' : 'bg-slate-100 text-slate-500'}`}>{isDone ? <CheckCircle2 size={17} /> : <Clock3 size={16} />}</span><div><p className="font-bold text-slate-900">{item.service_name ?? vi.serviceNameFallback}{active && <span className="ml-2 rounded-full bg-blue-600 px-2 py-0.5 text-[10px] text-white">{activeLabel}</span>}</p><p className="mt-1 text-xs text-slate-600">{item.service_point_name ?? vi.servicePointFallback}</p><span className="mt-2 inline-block rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700">{labels[item.status]}</span>{item.patient_arrived_at && item.status !== 'COMPLETED' && <p className="mt-2 text-xs font-semibold text-emerald-700">Đã check-in tại phòng; đang chờ đến lượt.</p>}{item.status === 'WAITING' && !item.patient_arrived_at && <button type="button" disabled={disabled} onClick={onScan} className="mt-2 inline-flex items-center gap-2 rounded-lg border border-blue-200 bg-white px-3 py-1.5 text-xs font-bold text-blue-800 disabled:opacity-50"><QrCode size={15} />Quét QR phòng để check-in</button>}{isDone && <p className="mt-2 text-xs font-semibold text-emerald-700">Bệnh viện đã hoàn tất dịch vụ.</p>}</div></div></div>;
 }

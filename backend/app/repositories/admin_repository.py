@@ -752,7 +752,7 @@ class AdminRepository:
         """Tổng hợp hàng đợi mọi điểm bằng một truy vấn, không tải bệnh nhân."""
         period = self.visit_scope(start, end, status=status)
         waiting = func.sum(
-            case((and_(VisitProgress.status == "WAITING", *period), 1), else_=0)
+            case((and_(VisitProgress.status == "WAITING", VisitProgress.patient_arrived_at.is_not(None), *period), 1), else_=0)
         )
         running = func.sum(
             case((and_(VisitProgress.status == "IN_PROGRESS", *period), 1), else_=0)

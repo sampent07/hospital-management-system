@@ -4,6 +4,8 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from app.core.database import get_db
+from app.core.database import get_utc_now
+from app.models.account import SystemLog
 from app.core.permissions import require_permission
 from app.repositories.route_repository import RouteRepository
 from app.schemas.patient import (
@@ -22,7 +24,7 @@ from app.schemas.patient import (
     PatientProfileResponse,
     PatientProfileUpdate,
     CompanySummaryResponse,
-    CompanyProfileUpdateRequest,
+    CompanyProfileOtpUpdateRequest,
     CompanyProfileChangeRequestResponse,
     CompanyJoinCodeResponse,
     CompanyJoinRequest,
@@ -51,8 +53,10 @@ from app.schemas.visit import VisitResponse
 from app.services.patient_service import PatientService
 from app.services.route_service import RouteService
 from app.services.queue_service import QueueService
+from app.services.package_service import PackageService
 from app.core.exceptions import ResourceNotFound, PermissionDenied
 from app.models.customer import Company, MedicalRecord, Patient
+from app.models.visit import VisitProgress
 
 router = APIRouter(tags=["Nghiệp vụ bệnh nhân"])
 # v2.0 - profiles endpoints added
@@ -62,6 +66,15 @@ class StaffMedicalRecordCreate(BaseModel):
     medical_history: str | None = None
     family_history: str | None = None
     allergies: str | None = None
+
+
+class CompanyCsvImportRequest(BaseModel):
+    batch_id: str
+    csv: str
+
+
+class ConfirmArrivalRequest(BaseModel):
+    room_verify_code: str
 
 
 @router.get("/patients", response_model=List[PatientProfileResponse])
@@ -84,6 +97,47 @@ def search_patients_for_staff(
         .limit(25)
         .all()
     )
+
+
+@router.post("/patients/me/visits/{visit_id}/progress/{progress_id}/confirm-arrival")
+def confirm_visit_progress_arrival(visit_id: str, progress_id: str, req: ConfirmArrivalRequest,
+    payload: dict = Depends(require_permission("account:self_view")), db: Session = Depends(get_db)):
+    from app.models.visit import Visit
+    progress = db.query(VisitProgress).join(Visit).filter(
+        VisitProgress.id == progress_id, VisitProgress.visit_id == visit_id,
+        Visit.patient_id.in_(db.query(Patient.id).filter(Patient.account_id == payload["sub"]))
+    ).with_for_update().first()
+    if not progress:
+        raise ResourceNotFound("VisitProgress", progress_id)
+    if progress.status != "WAITING":
+        from app.core.exceptions import AppException
+        raise AppException("PROGRESS_NOT_WAITING", "Chỉ xác nhận khi dịch vụ đang chờ.", 409)
+    expected = progress.service_point.room_verify_code if progress.service_point else None
+    if not expected or req.room_verify_code.strip().upper() != expected.upper():
+        from app.core.exceptions import AppException
+        raise AppException("INVALID_ROOM_CODE", "Mã xác nhận phòng không chính xác.", 400)
+    if progress.patient_arrived_at:
+        return {"progress_id": progress_id, "status": progress.status, "patient_arrived_at": progress.patient_arrived_at}
+    waiting_count = db.query(VisitProgress.id).filter(
+        VisitProgress.service_point_id == progress.service_point_id,
+        VisitProgress.status == "WAITING",
+        VisitProgress.patient_arrived_at.is_not(None),
+    ).count()
+    if progress.service_point and waiting_count >= progress.service_point.queue_capacity:
+        from app.core.exceptions import AppException
+        raise AppException("QUEUE_FULL", "Hàng chờ tại phòng đã đủ sức chứa. Hãy hỏi nhân viên hỗ trợ.", 409)
+    now = get_utc_now()
+    progress.patient_arrived_at = now
+    progress.queued_at = now
+    progress.version += 1
+    db.add(SystemLog(actor_id=payload["sub"], action_type="PATIENT_ROOM_CHECK_IN",
+        target_type="VISIT_PROGRESS", target_id=progress.id,
+        details={"visit_id": visit_id, "service_point_id": progress.service_point_id}))
+    db.commit()
+    from app.core.websocket import ws_manager
+    ws_manager.schedule_broadcast("patient.arrived", {"visit_id": visit_id, "progress_id": progress_id})
+    ws_manager.schedule_broadcast("queue.updated", {"service_point_id": progress.service_point_id})
+    return {"progress_id": progress_id, "status": progress.status, "patient_arrived_at": progress.patient_arrived_at}
 
 
 @router.post("/patients", response_model=PatientProfileResponse, status_code=201)
@@ -542,25 +596,19 @@ def get_company_profile_change_request(
     return PatientService(db).get_latest_company_profile_change_request(company_id)
 
 
-@router.post(
-    "/companies/{company_id}/profile-change-request",
-    response_model=CompanyProfileChangeRequestResponse,
-    summary="Gửi yêu cầu thay đổi hồ sơ doanh nghiệp",
-)
-@router.patch(
-    "/companies/{company_id}",
-    response_model=CompanyProfileChangeRequestResponse,
-    summary="Gửi yêu cầu thay đổi hồ sơ doanh nghiệp",
-)
-def update_company_profile(
-    company_id: str,
-    req: CompanyProfileUpdateRequest,
-    payload: dict = Depends(require_permission("account:self_view")),
-    db: Session = Depends(get_db),
-):
-    """Gửi thông tin người đại diện và liên hệ để bệnh viện xét duyệt."""
+@router.post("/companies/{company_id}/profile-verification", summary="Cấp OTP xác nhận cập nhật hồ sơ doanh nghiệp")
+def request_company_profile_otp(company_id: str,
+    payload: dict = Depends(require_permission("account:self_view")), db: Session = Depends(get_db)):
     _check_company_access(company_id, payload, db)
-    return PatientService(db).update_company_profile(actor_id=payload["sub"], company_id=company_id, req=req)
+    return PatientService(db).issue_company_profile_otp(payload["sub"], company_id)
+
+
+@router.patch("/companies/{company_id}/profile", response_model=CompanySummaryResponse,
+             summary="Cập nhật hồ sơ doanh nghiệp sau khi xác thực OTP")
+def update_company_profile_with_otp(company_id: str, req: CompanyProfileOtpUpdateRequest,
+    payload: dict = Depends(require_permission("account:self_view")), db: Session = Depends(get_db)):
+    _check_company_access(company_id, payload, db)
+    return PatientService(db).update_company_profile_with_otp(payload["sub"], company_id, req)
 
 
 @router.get("/companies/{company_id}/members", response_model=List[CompanyMemberListItem], summary="Danh sách nhân viên doanh nghiệp")
@@ -640,7 +688,7 @@ def get_company_packages(
     return PatientService(db).list_company_packages(company_id=company_id)
 
 
-@router.post("/companies/{company_id}/packages", response_model=CompanyPackageOption, summary="Đặt mua gói khám đoàn")
+@router.post("/companies/{company_id}/packages", summary="Gửi yêu cầu đăng ký gói khám đoàn")
 def order_company_package(
     company_id: str,
     req: CompanyPackageOrderRequest,
@@ -650,6 +698,19 @@ def order_company_package(
     """Doanh nghiệp đặt mua gói khám đoàn mới."""
     _check_company_access(company_id, payload, db)
     return PatientService(db).order_company_package(actor_id=payload["sub"], company_id=company_id, req=req)
+
+
+@router.get("/companies/{company_id}/package-requests", summary="Yêu cầu gói khám doanh nghiệp")
+def list_company_package_requests(company_id: str,
+    payload: dict = Depends(require_permission("account:self_view")), db: Session = Depends(get_db)):
+    from app.models.customer import CompanyOnlineRequest
+    _check_company_access(company_id, payload, db)
+    rows = db.query(CompanyOnlineRequest).filter(CompanyOnlineRequest.company_id == company_id).order_by(
+        CompanyOnlineRequest.created_at.desc()).all()
+    return [{"id": row.id, "package_id": row.package_id, "target_group": row.target_group,
+             "quantity_registered": row.quantity_registered, "valid_from": row.valid_from,
+             "valid_to": row.valid_to, "status": "PENDING_APPROVAL" if row.status == "PENDING" else row.status,
+             "review_note": row.review_note, "created_at": row.created_at} for row in rows]
 
 
 @router.get(
@@ -766,6 +827,99 @@ def assign_patients(
     return PatientService(db).assign_patients_to_batch(actor_id=payload["sub"], company_id=company_id, batch_id=batch_id, req=req)
 
 
+@router.post("/companies/{company_id}/batches/{batch_id}/assign-all", response_model=List[CompanyBatchPatientItem], summary="Gán toàn bộ nhân viên vào đợt khám")
+def assign_all_patients(
+    company_id: str,
+    batch_id: str,
+    payload: dict = Depends(require_permission("account:self_view")),
+    db: Session = Depends(get_db),
+):
+    _check_company_access(company_id, payload, db)
+    patient_ids = [row[0] for row in db.query(Patient.id).filter(
+        Patient.company_id == company_id,
+        Patient.company_join_status == "DA_THAM_GIA",
+    ).all()]
+    if not patient_ids:
+        return []
+    return PatientService(db).assign_patients_to_batch(
+        actor_id=payload["sub"], company_id=company_id, batch_id=batch_id,
+        req=BatchAssignPatientsRequest(patient_ids=patient_ids),
+    )
+
+
+@router.post("/companies/{company_id}/members/import-csv", response_model=List[CompanyBatchPatientItem], summary="Nhập nhân viên từ CSV và gán vào đợt")
+def import_company_members_csv(company_id: str, req: CompanyCsvImportRequest,
+    payload: dict = Depends(require_permission("account:self_view")), db: Session = Depends(get_db)):
+    import csv
+    import io
+    _check_company_access(company_id, payload, db)
+    reader = csv.DictReader(io.StringIO(req.csv.lstrip("\ufeff")))
+    normalized_headers = {h.strip().lower() for h in (reader.fieldnames or [])}
+    required = {"employee_code", "full_name", "phone_number", "date_of_birth", "gender"}
+    if not reader.fieldnames or not required.issubset(normalized_headers):
+        from app.core.exceptions import ConstraintViolation
+        raise ConstraintViolation("CSV cần có cột employee_code, full_name, phone_number, date_of_birth và gender.")
+    code_header = next(h for h in reader.fieldnames if h.strip().lower() == "employee_code")
+    full_name_header = next(h for h in reader.fieldnames if h.strip().lower() == "full_name")
+    phone_header = next(h for h in reader.fieldnames if h.strip().lower() == "phone_number")
+    dob_header = next(h for h in reader.fieldnames if h.strip().lower() == "date_of_birth")
+    gender_header = next(h for h in reader.fieldnames if h.strip().lower() == "gender")
+    id_header = next((h for h in reader.fieldnames if h.strip().lower() == "id_card_number"), None)
+    department_header = next((h for h in reader.fieldnames if h.strip().lower() == "department"), None)
+    imported = [row for row in reader if row.get(code_header, "").strip()]
+    codes = [row[code_header].strip() for row in imported]
+    if len(set(codes)) != len(codes):
+        from app.core.exceptions import ConstraintViolation
+        raise ConstraintViolation("CSV có mã nhân viên bị trùng.")
+    patients = db.query(Patient).filter(Patient.company_id == company_id).all()
+    from app.core.exceptions import ConstraintViolation
+    other_company_codes = [p for p in db.query(Patient).filter(Patient.employee_code.in_(codes)).all()
+                           if p.company_id != company_id]
+    if other_company_codes:
+        raise ConstraintViolation("Một số mã nhân viên đã được ghi nhận ở doanh nghiệp khác.")
+    by_code = {p.employee_code.strip(): p for p in patients if p.employee_code}
+    code_to_id = {code: member.id for code, member in by_code.items()}
+    for row in imported:
+        code = row[code_header].strip()
+        full_name = row[full_name_header].strip()
+        phone = row[phone_header].strip()
+        if not full_name or not phone:
+            raise ConstraintViolation(f"Thiếu họ tên hoặc số điện thoại tại dòng {reader.line_num}.")
+        member = by_code.get(code)
+        if member:
+            if full_name.casefold() != member.full_name.strip().casefold() or \
+                    "".join(filter(str.isdigit, phone)) != "".join(filter(str.isdigit, member.phone_number)):
+                raise ConstraintViolation(f"Thông tin tên hoặc số điện thoại không khớp mã nhân viên {code}.")
+            if member.company_join_status != "DA_THAM_GIA":
+                member.company_join_status = "DA_THAM_GIA"
+                member.company_joined_at = get_utc_now()
+            continue
+        from datetime import date as date_type
+        try:
+            dob = date_type.fromisoformat(row[dob_header].strip())
+        except ValueError as exc:
+            raise ConstraintViolation(f"Ngày sinh không hợp lệ tại dòng CSV của {code} (dùng YYYY-MM-DD).") from exc
+        gender = row[gender_header].strip().upper()
+        if gender not in {"MALE", "FEMALE", "OTHER"}:
+            raise ConstraintViolation(f"Giới tính không hợp lệ tại dòng CSV của {code}.")
+        member = Patient(
+            full_name=full_name, phone_number=phone, date_of_birth=dob, gender=gender,
+            id_card_number=(row.get(id_header) or "").strip() or None if id_header else None,
+            employee_code=code,
+            department=(row.get(department_header) or "").strip() or None if department_header else None,
+            company_id=company_id, company_join_status="DA_THAM_GIA", company_joined_at=get_utc_now(),
+            is_health_share_consented=False, creator_type="COMPANY", account_id=None,
+        )
+        db.add(member)
+        db.flush()
+        by_code[code] = member
+        code_to_id[code] = member.id
+    if not codes:
+        return []
+    return PatientService(db).assign_patients_to_batch(payload["sub"], company_id, req.batch_id,
+        BatchAssignPatientsRequest(patient_ids=[code_to_id[code] for code in codes]))
+
+
 @router.get("/companies/{company_id}/batches/{batch_id}/patients", response_model=List[CompanyBatchPatientItem], summary="Danh sách nhân viên trong đợt khám")
 def list_batch_patients(
     company_id: str,
@@ -848,16 +1002,24 @@ def mark_all_notifications_read(
     return {"message": "Đã đánh dấu tất cả thông báo đã đọc", "updated_count": updated_count}
 
 
+@router.get("/patients/me/enterprise-packages", response_model=List[PatientCompanyBatchSummary], summary="Các suất gói khám doanh nghiệp của tôi")
 @router.get("/patients/me/company-batches", response_model=List[PatientCompanyBatchSummary], summary="Các đợt khám doanh nghiệp tôi tham gia")
 @router.get("/patient/company-batches", response_model=List[PatientCompanyBatchSummary], summary="Các đợt khám doanh nghiệp tôi tham gia (alias)")
 def get_my_company_batches(
+    status: Optional[str] = Query(None, description="AVAILABLE, BOOKED, USED hoặc EXPIRED"),
     payload: dict = Depends(require_permission("account:self_view")),
     db: Session = Depends(get_db),
 ):
     """Bệnh nhân xem danh sách đợt khám doanh nghiệp mà mình được phân bổ tham gia."""
-    return PatientService(db).list_my_company_batches(account_id=payload["sub"])
+    rows = PatientService(db).list_my_company_batches(account_id=payload["sub"])
+    return [row for row in rows if not status or row.assignment_status == status.upper()]
 
 
+@router.post(
+    "/patients/me/enterprise-packages/{assignment_id}/book",
+    response_model=AppointmentResponse,
+    summary="Đặt lịch cho suất khám doanh nghiệp",
+)
 @router.post(
     "/patients/me/company-batches/{assignment_id}/appointments",
     response_model=AppointmentResponse,
@@ -872,6 +1034,38 @@ def book_company_batch_appointment(
     return PatientService(db).book_company_batch_appointment(payload["sub"], assignment_id, req)
 
 
+@router.patch("/patients/me/enterprise-packages/{assignment_id}/reschedule", response_model=AppointmentResponse)
+def reschedule_enterprise_package(assignment_id: str, req: CompanyBatchAppointmentRequest,
+    payload: dict = Depends(require_permission("appointment:self_manage")), db: Session = Depends(get_db)):
+    return PatientService(db).book_company_batch_appointment(payload["sub"], assignment_id, req)
+
+
+@router.get("/patients/me/enterprise-packages/{assignment_id}/available-schedules")
+def enterprise_package_schedules(assignment_id: str, month: Optional[str] = Query(None),
+    payload: dict = Depends(require_permission("account:self_view")), db: Session = Depends(get_db)):
+    from app.models.customer import CompanyBatchPatient, CompanyExamBatch
+    assignment = db.query(CompanyBatchPatient).join(CompanyExamBatch).filter(
+        CompanyBatchPatient.id == assignment_id,
+        CompanyExamBatch.id == CompanyBatchPatient.batch_id,
+    ).first()
+    patient = db.query(Patient).filter(Patient.account_id == payload["sub"], Patient.is_account_owner.is_(True)).first()
+    if not assignment or not patient or assignment.patient_id != patient.id:
+        raise ResourceNotFound("CompanyBatchAssignment", assignment_id)
+    registration = assignment.batch.package_registration
+    response = PackageService(db).get_available_schedules_for_package(registration.package_id, month)
+    response.days = [day for day in response.days if assignment.batch.start_date.isoformat() <= day.date <= assignment.batch.end_date.isoformat()
+                     and registration.valid_from.date().isoformat() <= day.date <= registration.valid_to.date().isoformat()]
+    return response
+
+
+@router.post(
+    "/patients/me/enterprise-packages/{assignment_id}/cancel-booking",
+    summary="Hủy lịch suất khám doanh nghiệp",
+)
+@router.delete(
+    "/patients/me/enterprise-packages/{assignment_id}/cancel-booking",
+    summary="Hủy lịch suất khám doanh nghiệp",
+)
 @router.delete(
     "/patients/me/company-batches/{assignment_id}/appointments",
     summary="Thu hồi lịch hẹn doanh nghiệp trước check-in",

@@ -276,7 +276,8 @@ export interface DemoRegistration {
   account_id: string;
   username: string;
   verification_required: boolean;
-  demo_verification_code: string;
+  demo_verification_code?: string | null;
+  email?: string | null;
   expires_at: string;
 }
 
@@ -446,7 +447,7 @@ export interface PatientQueueSummary {
 export interface ApiErrorBody {
   code?: string;
   message?: string;
-  detail?: string;
+  detail?: unknown;
 }
 
 export interface PublicConfiguration {

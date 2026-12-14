@@ -20,6 +20,24 @@ import type {
 const API_ROOT = '/api/v1';
 const SESSION_KEY = 'smart-opd-patient-session';
 
+function errorMessage(body: ApiErrorBody, status: number): string {
+  if (typeof body.message === 'string') return body.message;
+  if (typeof body.detail === 'string') return body.detail;
+  if (Array.isArray(body.detail)) {
+    const messages = body.detail.map((item: unknown) => {
+      if (!item || typeof item !== 'object') return String(item);
+      const detail = item as { loc?: unknown[]; msg?: unknown };
+      const location = Array.isArray(detail.loc)
+        ? detail.loc.filter((part) => part !== 'body').join('.')
+        : '';
+      const message = typeof detail.msg === 'string' ? detail.msg : 'Dữ liệu không hợp lệ';
+      return location ? `${location}: ${message}` : message;
+    });
+    if (messages.length) return messages.join(' · ');
+  }
+  return `Lỗi ${status}: Không thể hoàn tất yêu cầu.`;
+}
+
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) {
     super(message);
@@ -85,7 +103,7 @@ async function request<T>(path: string, options: RequestInit = {}, token?: strin
     }
     // Log để debug
     console.error(`[API] ${options.method ?? 'GET'} ${path} → ${response.status}`, body);
-    const msg = body.message ?? body.detail ?? `Lỗi ${response.status}: Không thể hoàn tất yêu cầu.`;
+    const msg = errorMessage(body, response.status);
 
     // Khi nhận mã 401 Unauthorized -> Tự động xóa token lỗi và thông báo đăng nhập lại
     if (response.status === 401) {
@@ -110,7 +128,8 @@ export const patientApi = {
       username: string;
       company_name: string;
       verification_required: boolean;
-      demo_verification_code: string;
+      demo_verification_code?: string | null;
+      email?: string | null;
       expires_at: string;
       status: string;
       message: string;
@@ -314,14 +333,19 @@ export const patientApi = {
     token: string,
     companyId: string,
     data: import('../types/api').CompanyProfileUpdateRequest,
+    otpCode: string,
   ) =>
-    request<import('../types/api').CompanyProfileChangeRequest>(
-      `/companies/${companyId}/profile-change-request`,
+    request<import('../types/api').CompanySummary>(
+      `/companies/${companyId}/profile`,
       {
-        method: 'POST',
-        body: JSON.stringify(data),
+        method: 'PATCH',
+        body: JSON.stringify({ ...data, otp_code: otpCode }),
       },
       token,
+    ),
+  requestCompanyProfileOtp: (token: string, companyId: string) =>
+    request<{ company_id: string; demo_verification_code?: string | null; email?: string | null; expires_at: string }>(
+      `/companies/${companyId}/profile-verification`, { method: 'POST' }, token,
     ),
   companyProfileChangeRequest: (token: string, companyId: string) =>
     request<import('../types/api').CompanyProfileChangeRequest | null>(
