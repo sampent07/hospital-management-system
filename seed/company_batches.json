@@ -1,0 +1,14 @@
+[
+  {
+    "batch_name": "Đợt 1 - Khám sức khỏe định kỳ năm 2026 tại công ty",
+    "max_quantity": 30,
+    "valid_to": "2026-09-08T04:30:00Z",
+    "description": "1. Địa điểm: Tòa nhà C-House.\n2. Thời gian: 7h30 - 11h30 ngày 08/09/2026.\n3. Danh sách khám: 30 nhân viên theo file đính kèm."
+  },
+  {
+    "batch_name": "Đợt 2 - Khám bổ sung tại phòng khám (sau đợt tại công ty)",
+    "max_quantity": 30,
+    "valid_to": "2026-09-11T09:30:00Z",
+    "description": "Khám bổ sung cho nhân viên chưa tham gia ngày 08/09/2026:\n- Địa điểm: Phòng khám Việt Hàn, số 36 Phan Chu Trinh, Phường Nha Trang.\n- Thời gian: Sáng 7h30 - 11h00; Chiều 13h30 - 16h30 các ngày 09, 10, 11/09/2026.\n- Lưu ý: Sau thời gian trên, nhân viên không khám theo quy định tự chịu chi phí, nộp kết quả về Phòng Hành chính Nhân sự và xếp loại B."
+  }
+]
