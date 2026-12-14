@@ -39,7 +39,12 @@ function errorMessage(body: ApiErrorBody, status: number): string {
 }
 
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code?: string,
+    readonly details?: Record<string, unknown>,
+  ) {
     super(message);
   }
 }
@@ -111,7 +116,7 @@ async function request<T>(path: string, options: RequestInit = {}, token?: strin
       window.dispatchEvent(new CustomEvent('auth:unauthorized', { detail: { message: msg } }));
     }
 
-    throw new ApiError(msg, response.status);
+    throw new ApiError(msg, response.status, body.code, body.details);
   }
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;

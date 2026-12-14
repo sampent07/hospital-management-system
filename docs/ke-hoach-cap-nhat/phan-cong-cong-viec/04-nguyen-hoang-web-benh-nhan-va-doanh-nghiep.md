@@ -38,11 +38,12 @@
    - Form chọn gói khám đoàn, nhập `Số lượng nhân viên tối đa`, `Thời gian hiệu lực (Từ ngày → Đến ngày)`, xem tổng chi phí dự kiến và gửi **Ban Điều Hành bệnh viện** duyệt.
    - Bảng theo dõi trạng thái các gói đã đăng ký (*Chờ duyệt*, *Đã duyệt*, *Từ chối kèm lý do*).
 2. **Mở đợt khám & Quản lý nhân viên quy mô lớn:**
-   - Tạo đợt khám (`CompanyExamBatch`) từ các gói đã được duyệt.
-   - **Nút "Gán toàn bộ nhân viên":** Chọn nhanh tất cả nhân viên đang hoạt động của công ty đưa vào đợt (hiển thị bộ đếm `đã gán / tối đa`).
+   - Tạo đợt khám (`CompanyExamBatch`) từ các gói đã được duyệt; đợt mở ngay ở trạng thái `CONFIRMED` để HR tiếp tục gán nhân viên, không có tab/trạng thái bản nháp. Trạng thái duyệt bệnh viện hiển thị riêng (`NOT_SUBMITTED`, `PENDING_APPROVAL`, `APPROVED`); không thể gửi duyệt nếu chưa gán nhân viên. `max_quantity` được giữ chỗ ngay khi tạo. Chỉ cho nhập tối đa bằng số suất còn có thể dành (`quantity_registered` trừ hạn mức các đợt chưa hủy/chưa hoàn thành và số người đã khám ở đợt hoàn thành). Hiển thị số đã dành, còn có thể dành, và số đã gán/hạn mức đợt. Hủy đợt giải phóng chỗ; hoàn thành đợt chỉ giữ số suất đã khám.
+   - Ngày đợt phải nằm trong thời hạn gói. Nếu ngày của đợt giao với một đợt chưa hủy thuộc cùng đăng ký gói, hiển thị cảnh báo và tên/khoảng ngày đợt liên quan; yêu cầu HR nhập lý do tối thiểu 5 ký tự rồi xác nhận. Cho phép tiếp tục sau xác nhận, không cấm đợt trùng ngày vô điều kiện.
+   - **Nút "Gán toàn bộ nhân viên":** Chỉ chọn nhân viên chưa được phân bổ vào đợt khác thuộc cùng đăng ký gói. Trước khi gán, hiển thị số còn khả dụng theo cả hạn mức đợt và gói; nếu danh sách vượt sức chứa thì báo và không ghi một phần.
    - **Import danh sách nhân viên bằng file CSV (trọng tâm trên Web):**
      - Cho phép tải file `.csv` mẫu (dùng chuẩn của `seed/sample_employees.csv`).
-     - Kéo-thả hoặc chọn file CSV → **hiển thị bảng xem trước (Preview)** đánh dấu rõ dòng hợp lệ / dòng lỗi (thiếu SĐT, sai định dạng ngày sinh, trùng CCCD...) trước khi bấm xác nhận gửi lên Backend.
+     - Kéo-thả hoặc chọn file CSV → **hiển thị bảng xem trước (Preview)** đánh dấu rõ dòng hợp lệ / dòng lỗi (thiếu SĐT, sai định dạng ngày sinh, trùng CCCD, nhân viên đã được phân bổ vào đợt khác trong cùng gói...) trước khi bấm xác nhận gửi lên Backend.
 3. **Theo dõi tiến độ khám đoàn:**
    - Bảng thống kê số nhân viên theo 4 trạng thái (*Chưa đặt lịch*, *Đã đặt lịch*, *Đã khám*, *Hết hạn*) và chỉ xem kết quả sức khỏe tổng hợp đối với nhân viên đã đồng ý chia sẻ (`is_health_share_consented`).
 
@@ -67,4 +68,5 @@
 - [ ] Flow Import CSV hiển thị preview lỗi/hợp lệ chuẩn và nạp thành công danh sách nhân viên vào đợt.
 - [ ] Mục *Gói khám doanh nghiệp* hiển thị đúng 4 tab trạng thái và đồng bộ dữ liệu với App của Khánh.
 - [ ] Đăng ký tài khoản mới (cá nhân & doanh nghiệp) xác thực trực tiếp và đăng nhập được ngay.
+- [ ] Tạo/sửa đợt có hạn mức riêng, kiểm tra ngày thuộc hiệu lực gói, cảnh báo chồng ngày cần lý do, và chặn gán nhân viên trùng giữa các đợt cùng đăng ký gói.
 - [ ] Build & typecheck trên Web Bệnh nhân pass hoàn toàn không lỗi.

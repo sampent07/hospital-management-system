@@ -18,6 +18,7 @@ class ConnectionManager:
     def __init__(self):
         self.active_connections: list[WebSocket] = []
         self.patient_connections: dict[WebSocket, tuple[str, str]] = {}
+        self.notification_connections: dict[WebSocket, str] = {}
         self.admin_connections: dict[WebSocket, str] = {}
         self._event_loop: asyncio.AbstractEventLoop | None = None
 
@@ -52,10 +53,16 @@ class ConnectionManager:
         await websocket.accept()
         self.patient_connections[websocket] = (account_id, visit_id)
 
+    async def connect_notifications(self, websocket: WebSocket, account_id: str):
+        """Đăng ký kênh thông báo riêng tư cho một tài khoản đã xác thực."""
+        await websocket.accept()
+        self.notification_connections[websocket] = account_id
+
     def disconnect(self, websocket: WebSocket):
         if websocket in self.active_connections:
             self.active_connections.remove(websocket)
         self.patient_connections.pop(websocket, None)
+        self.notification_connections.pop(websocket, None)
         self.admin_connections.pop(websocket, None)
 
     async def broadcast_event(self, event_type: str, payload: dict[str, Any]):
@@ -66,6 +73,20 @@ class ConnectionManager:
             "occurred_at": get_utc_now().isoformat(),
             "payload": payload,
         }
+
+        if event_type == "notification.created":
+            recipient_id = payload.get("recipient_account_id")
+            disconnected_notifications = []
+            for connection, account_id in list(self.notification_connections.items()):
+                if account_id != recipient_id:
+                    continue
+                try:
+                    await connection.send_json(event_message)
+                except (RuntimeError, WebSocketDisconnect, OSError):
+                    disconnected_notifications.append(connection)
+            for connection in disconnected_notifications:
+                self.disconnect(connection)
+            return
 
         disconnected = []
         for connection in self.active_connections:

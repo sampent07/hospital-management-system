@@ -517,6 +517,8 @@ class CompanyExamBatchCreate(BaseModel):
     company_package_registration_id: str = Field(description="ID gói khám đoàn đã đăng ký")
     start_date: date = Field(description="Từ ngày")
     end_date: date = Field(description="Đến ngày")
+    max_quantity: Optional[int] = Field(default=None, ge=1, description="Số nhân viên tối đa của đợt")
+    overlap_reason: Optional[str] = Field(default=None, min_length=5, max_length=1000)
     general_notes: Optional[str] = None
 
     @field_validator("end_date")
@@ -533,8 +535,10 @@ class CompanyExamBatchUpdate(BaseModel):
     name: Optional[str] = Field(default=None, max_length=200)
     start_date: Optional[date] = None
     end_date: Optional[date] = None
+    max_quantity: Optional[int] = Field(default=None, ge=1)
+    overlap_reason: Optional[str] = Field(default=None, min_length=5, max_length=1000)
     general_notes: Optional[str] = None
-    status: Optional[str] = Field(default=None, pattern="^(DRAFT|CONFIRMED|IN_PROGRESS|COMPLETED|CANCELLED)$")
+    status: Optional[str] = Field(default=None, pattern="^(CONFIRMED|IN_PROGRESS|COMPLETED|CANCELLED)$")
 
 
 class BatchAssignPatientsRequest(BaseModel):
@@ -571,6 +575,8 @@ class CompanyExamBatchResponse(BaseModel):
     name: str
     start_date: date
     end_date: date
+    max_quantity: int
+    overlap_reason: Optional[str] = None
     general_notes: Optional[str] = None
     status: str
     is_locked: bool = False
@@ -600,6 +606,7 @@ class CompanyPackageOption(BaseModel):
     target_group: str
     quantity_registered: int
     quantity_used: int
+    quantity_reserved: int = 0
     quantity_available: int
     valid_from: datetime
     valid_to: datetime

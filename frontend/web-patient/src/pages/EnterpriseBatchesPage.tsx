@@ -12,7 +12,7 @@ import {
   AlertTriangle,
   CheckCircle2,
 } from 'lucide-react';
-import { patientApi } from '../services/api';
+import { ApiError, patientApi } from '../services/api';
 import type {
   CompanyExamBatchItem,
   CompanyPackageOption,
@@ -32,6 +32,14 @@ interface EnterpriseBatchesPageProps {
   onCloseCreateModalInit?: () => void;
 }
 
+interface BatchOverlapWarning { id: string; name: string; start_date: string; end_date: string; }
+
+function getBatchOverlapWarning(error: unknown): BatchOverlapWarning[] | null {
+  if (!(error instanceof ApiError) || error.code !== 'BATCH_DATE_OVERLAP') return null;
+  const batches = error.details?.overlapping_batches;
+  return Array.isArray(batches) ? batches as BatchOverlapWarning[] : [];
+}
+
 export function EnterpriseBatchesPage({
   token,
   companyId,
@@ -46,18 +54,22 @@ export function EnterpriseBatchesPage({
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [activeBatch, setActiveBatch] = useState<CompanyExamBatchItem | null>(null);
+  const [pendingPatientRemoval, setPendingPatientRemoval] = useState<{ patientId: string; name: string } | null>(null);
   const [batchPatients, setBatchPatients] = useState<CompanyBatchPatientItem[]>([]);
   const [selectedPatientIds, setSelectedPatientIds] = useState<string[]>([]);
   const [loadingBatchPatients, setLoadingBatchPatients] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [overlapWarning, setOverlapWarning] = useState<BatchOverlapWarning[]>([]);
 
   const [createForm, setCreateForm] = useState<CreateBatchRequest>({
     name: '',
     company_package_registration_id: packages[0]?.registration_id || '',
     start_date: new Date().toISOString().split('T')[0],
     end_date: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
+    max_quantity: Math.max(1, packages[0]?.quantity_available ?? 1),
+    overlap_reason: '',
     general_notes: '',
   });
 
@@ -70,6 +82,8 @@ export function EnterpriseBatchesPage({
       company_package_registration_id: packages[0]?.registration_id || '',
       start_date: new Date().toISOString().split('T')[0],
       end_date: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
+      max_quantity: Math.max(1, packages[0]?.quantity_available ?? 1),
+      overlap_reason: '',
       general_notes: '',
     });
     setShowCreateModal(true);
@@ -89,13 +103,23 @@ export function EnterpriseBatchesPage({
     setActionBusy(true);
     setError(null);
     try {
-      await patientApi.createCompanyBatch(token, companyId, createForm);
+      await patientApi.createCompanyBatch(token, companyId, {
+        ...createForm,
+        overlap_reason: createForm.overlap_reason?.trim() || undefined,
+      });
       setShowCreateModal(false);
+      setOverlapWarning([]);
       onCloseCreateModalInit?.();
       setNotice(`Đã tạo đợt khám "${createForm.name}" thành công!`);
       await onRefresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Lỗi khi tạo đợt khám');
+      const warning = getBatchOverlapWarning(err);
+      if (warning) {
+        setOverlapWarning(warning);
+        setError(null);
+      } else {
+        setError(err instanceof Error ? err.message : 'Lỗi khi tạo đợt khám');
+      }
     } finally {
       setActionBusy(false);
     }
@@ -135,11 +159,16 @@ export function EnterpriseBatchesPage({
   // Xóa nhân viên khỏi đợt khám (D06.1)
   async function handleRemovePatientFromBatch(patientId: string, patientName: string) {
     if (!activeBatch) return;
-    if (!window.confirm(`Xóa nhân viên "${patientName}" khỏi đợt này?`)) return;
+    setPendingPatientRemoval({ patientId, name: patientName });
+  }
+
+  async function handleConfirmRemovePatientFromBatch() {
+    if (!activeBatch || !pendingPatientRemoval) return;
     setActionBusy(true);
     try {
-      await patientApi.removeBatchPatient(token, companyId, activeBatch.id, patientId);
-      setNotice(`Đã xóa ${patientName} khỏi đợt khám.`);
+      await patientApi.removeBatchPatient(token, companyId, activeBatch.id, pendingPatientRemoval.patientId);
+      setNotice(`Đã xóa ${pendingPatientRemoval.name} khỏi đợt khám.`);
+      setPendingPatientRemoval(null);
       const updated = await patientApi.batchPatients(token, companyId, activeBatch.id);
       setBatchPatients(updated);
       await onRefresh();
@@ -289,7 +318,7 @@ export function EnterpriseBatchesPage({
                           ? 'Hoàn thành'
                           : b.status === 'CANCELLED'
                           ? 'Đã hủy'
-                          : 'Bản nháp'}
+                          : b.status}
                       </span>
                     </div>
                     <h3 className="font-black text-slate-900 text-sm mt-1">{b.name}</h3>
@@ -371,6 +400,7 @@ export function EnterpriseBatchesPage({
                   </div>
                 )}
               </div>
+
             );
           })}
         </div>
@@ -409,13 +439,14 @@ export function EnterpriseBatchesPage({
                     required
                     value={createForm.company_package_registration_id}
                     onChange={(e) =>
-                      setCreateForm({ ...createForm, company_package_registration_id: e.target.value })
+                      setCreateForm({ ...createForm, company_package_registration_id: e.target.value,
+                        max_quantity: Math.max(1, packages.find((pkg) => pkg.registration_id === e.target.value)?.quantity_available ?? 1) })
                     }
                     className="w-full rounded-xl border border-slate-200 p-2.5 outline-none focus:border-blue-500 font-medium"
                   >
                     {packages.map((pkg) => (
                       <option key={pkg.registration_id} value={pkg.registration_id}>
-                        {pkg.package_name} (Còn {pkg.quantity_available}/{pkg.quantity_registered} suất)
+                        {pkg.package_name} · ĐK {pkg.registration_id.slice(0, 8)} (đã dành {pkg.quantity_reserved}, còn {pkg.quantity_available}/{pkg.quantity_registered} suất)
                       </option>
                     ))}
                   </select>
@@ -458,6 +489,27 @@ export function EnterpriseBatchesPage({
               </div>
 
               <div>
+                <label className="block font-semibold text-slate-700 mb-1">Số nhân viên tối đa của đợt *</label>
+                <input type="number" min={1} max={packages.find((pkg) => pkg.registration_id === createForm.company_package_registration_id)?.quantity_available} required disabled={(packages.find((pkg) => pkg.registration_id === createForm.company_package_registration_id)?.quantity_available ?? 0) <= 0}
+                  value={createForm.max_quantity}
+                  onChange={(e) => setCreateForm({ ...createForm, max_quantity: Number(e.target.value) })}
+                  className="w-full rounded-xl border border-slate-200 p-2.5 outline-none focus:border-blue-500" />
+              </div>
+
+              {overlapWarning.length > 0 && (
+                <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-950">
+                  <p className="font-bold">Khoảng ngày này giao với đợt khám chưa hủy:</p>
+                  <ul className="list-disc space-y-1 pl-5">
+                    {overlapWarning.map((batch) => <li key={batch.id}>{batch.name} ({batch.start_date} → {batch.end_date})</li>)}
+                  </ul>
+                  <label className="block font-semibold">Lý do vẫn mở đợt giao ngày (ít nhất 5 ký tự) *</label>
+                  <textarea required minLength={5} maxLength={1000} value={createForm.overlap_reason ?? ''}
+                    onChange={(e) => setCreateForm({ ...createForm, overlap_reason: e.target.value })}
+                    className="w-full rounded-lg border border-amber-300 bg-white p-2 outline-none" />
+                </div>
+              )}
+
+              <div>
                 <label className="block font-semibold text-slate-700 mb-1">Ghi chú chung cho đợt</label>
                 <textarea
                   rows={2}
@@ -481,7 +533,7 @@ export function EnterpriseBatchesPage({
                 </button>
                 <button
                   type="submit"
-                  disabled={actionBusy || packages.length === 0}
+                  disabled={actionBusy || (packages.find((pkg) => pkg.registration_id === createForm.company_package_registration_id)?.quantity_available ?? 0) <= 0}
                   className="rounded-xl bg-blue-600 px-4 py-2 font-bold text-white hover:bg-blue-700 disabled:opacity-50"
                 >
                   {actionBusy ? 'Đang tạo...' : 'Xác nhận tạo đợt'}
@@ -693,6 +745,14 @@ export function EnterpriseBatchesPage({
                 Đóng
               </button>
             </div>
+          </div>
+        </div>
+      )}
+      {pendingPatientRemoval && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm">
+          <div role="dialog" aria-modal="true" aria-labelledby="remove-patient-title" className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl">
+            <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-100 text-rose-700"><Trash2 size={18} /></span><div className="min-w-0 flex-1"><h3 id="remove-patient-title" className="text-sm font-extrabold text-slate-900">Xóa nhân viên khỏi đợt khám?</h3><p className="mt-2 text-xs leading-relaxed text-slate-600">Bạn có chắc muốn xóa <strong className="text-slate-900">{pendingPatientRemoval.name}</strong> khỏi đợt này không?</p></div><button type="button" aria-label="Đóng hộp thoại" disabled={actionBusy} onClick={() => setPendingPatientRemoval(null)} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 disabled:opacity-50"><X size={17} /></button></div>
+            <div className="mt-5 flex justify-end gap-2 border-t border-slate-100 pt-3"><button type="button" disabled={actionBusy} onClick={() => setPendingPatientRemoval(null)} className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50">Giữ lại</button><button type="button" disabled={actionBusy} onClick={() => void handleConfirmRemovePatientFromBatch()} className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-50"><Trash2 size={14} />{actionBusy ? 'Đang xóa...' : 'Xóa nhân viên'}</button></div>
           </div>
         </div>
       )}

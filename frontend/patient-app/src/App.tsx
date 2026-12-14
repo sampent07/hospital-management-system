@@ -8,6 +8,7 @@ import {
   LogOut,
   Shapes,
   Users,
+  X,
 } from 'lucide-react';
 import { AuthPage } from './pages/AuthPage';
 import { AppointmentsPage } from './pages/AppointmentsPage';
@@ -44,6 +45,7 @@ import type {
 import type { PatientPage, PreviewFeature } from './types/navigation';
 import { vi } from './i18n/vi';
 import { DEFAULT_FACILITY_TIMEZONE } from './utils/facilityTime';
+import { useNotificationWebSocket } from './hooks/useNotificationWebSocket';
 
 /** Các trang gốc của cổng bệnh nhân cá nhân */
 const ROOT_PATIENT_PAGES: ReadonlySet<PatientPage> = new Set(['home', 'features', 'notifications', 'profile']);
@@ -71,6 +73,7 @@ export function App() {
 
   // Số lượng thông báo chưa đọc của bệnh nhân cá nhân
   const [patientUnreadNotifsCount, setPatientUnreadNotifsCount] = useState<number>(0);
+  const [patientNotificationToast, setPatientNotificationToast] = useState<NotificationItem | null>(null);
 
   // Navigation history stack
   const pageHistoryRef = useRef<PatientPage[]>([]);
@@ -205,6 +208,29 @@ export function App() {
       // Bỏ qua lỗi
     }
   }, [session, isEnterpriseUser]);
+
+  const handlePatientNotificationCreated = useCallback(async (event: { payload: { notification_id: string } }) => {
+    if (!session || isEnterpriseUser) return;
+    try {
+      const notifications = await patientApi.myNotifications(session.access_token);
+      setPatientUnreadNotifsCount(notifications.filter((notification) => !notification.is_read).length);
+      const created = notifications.find((notification) => notification.id === event.payload.notification_id);
+      if (created) setPatientNotificationToast(created);
+    } catch {
+      void loadPatientNotificationsCount();
+    }
+  }, [session, isEnterpriseUser, loadPatientNotificationsCount]);
+
+  useNotificationWebSocket(
+    session && !isEnterpriseUser ? session.access_token : undefined,
+    handlePatientNotificationCreated,
+  );
+
+  useEffect(() => {
+    if (!patientNotificationToast) return undefined;
+    const timeoutId = window.setTimeout(() => setPatientNotificationToast(null), 9000);
+    return () => window.clearTimeout(timeoutId);
+  }, [patientNotificationToast]);
 
   useEffect(() => {
     void loadPatientNotificationsCount();
@@ -609,6 +635,18 @@ export function App() {
             <FeaturePreviewPage feature={previewFeature} />
           )}
         </main>
+
+        {patientNotificationToast && (
+          <div role="status" aria-live="polite" className="fixed bottom-[calc(5.8rem+env(safe-area-inset-bottom))] left-4 right-4 z-50 mx-auto flex max-w-[28rem] items-start gap-3 rounded-2xl border border-blue-200 bg-white p-4 shadow-xl">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-100 text-blue-700"><Bell size={19} /></span>
+            <button type="button" onClick={() => { setPatientNotificationToast(null); navigateTo('notifications'); }} className="min-w-0 flex-1 text-left">
+              <strong className="block text-xs font-extrabold text-slate-900">Thông báo mới</strong>
+              <span className="mt-1 block text-xs leading-relaxed text-slate-600">{patientNotificationToast.content}</span>
+              <span className="mt-2 block text-[11px] font-bold text-blue-700">Xem trong mục Thông báo</span>
+            </button>
+            <button type="button" aria-label="Đóng thông báo" onClick={() => setPatientNotificationToast(null)} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"><X size={16} /></button>
+          </div>
+        )}
 
         {/* Thanh điều hướng Bệnh nhân cá nhân (Trang chủ, Chức năng, Thông báo, Hồ sơ) */}
         <nav aria-label="Điều hướng chính" className="bottom-navigation">

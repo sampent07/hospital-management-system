@@ -216,6 +216,38 @@ async def websocket_endpoint(websocket: WebSocket):
         ws_manager.disconnect(websocket)
 
 
+@app.websocket("/ws/notifications")
+async def notification_websocket_endpoint(websocket: WebSocket):
+    """Realtime notification channel scoped to the authenticated account."""
+    token = websocket.query_params.get("token")
+    payload = decode_access_token(token) if token else None
+    if not payload:
+        await websocket.close(code=4401)
+        return
+
+    account_id = payload.get("sub")
+    db = SessionLocal()
+    try:
+        account = db.query(Account).filter(
+            Account.id == account_id,
+            Account.status == "ACTIVE",
+        ).first()
+        if not account:
+            await websocket.close(code=4403)
+            return
+    finally:
+        db.close()
+
+    await ws_manager.connect_notifications(websocket, account_id)
+    try:
+        while True:
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        ws_manager.disconnect(websocket)
+    except Exception:
+        ws_manager.disconnect(websocket)
+
+
 @app.websocket("/ws/patient")
 async def patient_websocket_endpoint(websocket: WebSocket):
     """Kênh realtime của bệnh nhân; chỉ nhận queue tổng hợp và lượt khám sở hữu."""

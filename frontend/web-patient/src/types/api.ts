@@ -109,6 +109,7 @@ export interface CompanyPackageOption {
   target_group: string;
   quantity_registered: number;
   quantity_used: number;
+  quantity_reserved: number;
   quantity_available: number;
   valid_from: string;
   valid_to: string;
@@ -148,8 +149,10 @@ export interface CompanyExamBatchItem {
   name: string;
   start_date: string;
   end_date: string;
+  max_quantity: number;
+  overlap_reason?: string | null;
   general_notes?: string | null;
-  status: 'DRAFT' | 'CONFIRMED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+  status: 'CONFIRMED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
   is_locked: boolean;
   approval_status: 'NOT_SUBMITTED' | 'PENDING_APPROVAL' | 'APPROVED';
   approved_at?: string | null;
@@ -185,6 +188,8 @@ export interface CreateBatchRequest {
   company_package_registration_id: string;
   start_date: string;
   end_date: string;
+  max_quantity: number;
+  overlap_reason?: string;
   general_notes?: string;
 }
 
@@ -192,6 +197,8 @@ export interface CompanyExamBatchUpdate {
   name?: string;
   start_date?: string;
   end_date?: string;
+  max_quantity?: number;
+  overlap_reason?: string;
   general_notes?: string;
 }
 
@@ -448,6 +455,7 @@ export interface ApiErrorBody {
   code?: string;
   message?: string;
   detail?: unknown;
+  details?: Record<string, unknown>;
 }
 
 export interface PublicConfiguration {
