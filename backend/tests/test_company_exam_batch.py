@@ -740,9 +740,11 @@ def test_overlapping_batch_requires_reason_and_blocks_duplicate_employee_assignm
             company_package_registration_id=reg.id,
             start_date=start_d,
             end_date=end_d,
+            max_quantity=10,
         ),
     )
     assert batch_a.status == "CONFIRMED"
+    assert batch_a.max_quantity == 10
 
     # Tạo đợt B trùng lịch nhưng không nhập lý do -> bị chặn
     with pytest.raises(AppException) as exc_reason:
@@ -754,12 +756,13 @@ def test_overlapping_batch_requires_reason_and_blocks_duplicate_employee_assignm
                 company_package_registration_id=reg.id,
                 start_date=start_d + timedelta(days=1),
                 end_date=end_d + timedelta(days=1),
+                max_quantity=10,
             ),
         )
-    assert exc_reason.value.code == "OVERLAP_REASON_REQUIRED"
-    assert exc_reason.value.status_code == 400
+    assert exc_reason.value.code == "BATCH_DATE_OVERLAP"
+    assert exc_reason.value.status_code == 409
 
-    # Tạo đợt B trùng lịch có lý do -> thành công, ghi chú & system_logs lưu lý do
+    # Tạo đợt B trùng lịch có lý do >= 5 ký tự -> thành công, lưu overlap_reason
     batch_b = service.create_exam_batch(
         actor_id=actor_id,
         company_id=company.id,
@@ -768,12 +771,13 @@ def test_overlapping_batch_requires_reason_and_blocks_duplicate_employee_assignm
             company_package_registration_id=reg.id,
             start_date=start_d + timedelta(days=1),
             end_date=end_d + timedelta(days=1),
+            max_quantity=10,
             overlap_reason="Chia thêm ca khám cho khối sản xuất",
         ),
     )
-    assert "[Lý do trùng lịch]: Chia thêm ca khám cho khối sản xuất" in (batch_b.general_notes or "")
+    assert batch_b.overlap_reason == "Chia thêm ca khám cho khối sản xuất"
 
-    # Gán nhân viên 1 vào đợt A thành công, gán cùng nhân viên 1 vào đợt B trùng lịch -> bị chặn
+    # Gán nhân viên 1 vào đợt A thành công, gán cùng nhân viên 1 vào đợt B cùng gói -> bị chặn
     service.assign_patients_to_batch(
         actor_id=actor_id,
         company_id=company.id,
@@ -787,7 +791,7 @@ def test_overlapping_batch_requires_reason_and_blocks_duplicate_employee_assignm
             batch_id=batch_b.id,
             req=BatchAssignPatientsRequest(patient_ids=[p1.id]),
         )
-    assert exc_assign.value.code == "PATIENT_BATCH_OVERLAP"
+    assert exc_assign.value.code == "EMPLOYEE_ALREADY_ASSIGNED_TO_PACKAGE"
     assert exc_assign.value.status_code == 409
 
     # Gán nhân viên 2 (chưa thuộc đợt A) vào đợt B -> thành công

@@ -234,7 +234,7 @@ export function EnterpriseProfilePage({
                 <div className="flex items-center justify-between text-[11px] text-slate-600">
                   <span>Đối tượng: <strong>{pkg.target_group}</strong></span>
                   <span>
-                    Khả dụng: <strong className="text-blue-700">{pkg.quantity_available}</strong> / {pkg.quantity_registered} suất
+                    Có thể dành cho đợt mới: <strong className="text-blue-700">{pkg.quantity_available}</strong> / {pkg.quantity_registered} suất (đã dành {pkg.quantity_reserved})
                   </span>
                 </div>
 

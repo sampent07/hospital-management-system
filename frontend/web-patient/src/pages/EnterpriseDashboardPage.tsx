@@ -417,7 +417,7 @@ export function EnterpriseDashboardPage({
                   <span className="font-black text-blue-700 block">
                     {pkg.quantity_available} / {pkg.quantity_registered}
                   </span>
-                  <span className="text-[9px] text-slate-400">suất khả dụng</span>
+                  <span className="text-[9px] text-slate-400">suất còn dành cho đợt mới</span>
                 </div>
               </div>
             ))}

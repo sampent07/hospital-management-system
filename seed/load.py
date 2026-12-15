@@ -4,6 +4,7 @@ import json
 import sys
 import uuid
 from datetime import date, datetime, timedelta, time as clock_time, timezone
+from sqlalchemy import func
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
@@ -304,6 +305,8 @@ def _upsert_reference_batches(db, fixture, company, registration):
             "name": batch_data["name"],
             "start_date": date.fromisoformat(batch_data["start_date"]),
             "end_date": date.fromisoformat(batch_data["end_date"]),
+            "max_quantity": batch_data["max_quantity"],
+            "overlap_reason": None,
             "general_notes": (
                 f"{batch_data['description']}\nLocation: {batch_data['location']}.\n"
                 f"Reference quota: {batch_data['max_quantity']} employees.\n"
@@ -1848,6 +1851,7 @@ def load_seed_data():
         "name": "FPT Q4/2026 employee health screening",
         "start_date": q4_start,
         "end_date": q4_end,
+        "max_quantity": comp_reg1.quantity_registered,
         "general_notes": "Approved employee screening batch; used appointments are linked to completed visits.",
         "status": "IN_PROGRESS",
         "is_locked": True,
@@ -1865,6 +1869,7 @@ def load_seed_data():
         "name": "FPT completed Q3/2026 employee screening",
         "start_date": q3_start,
         "end_date": q3_end,
+        "max_quantity": comp_reg1.quantity_registered,
         "general_notes": "Completed historical batch; unused employee allocation expired at batch end.",
         "status": "COMPLETED",
         "is_locked": True,
@@ -1882,6 +1887,7 @@ def load_seed_data():
         "name": "FPT leadership screening, approved and upcoming",
         "start_date": lead_start,
         "end_date": lead_end,
+        "max_quantity": comp_reg2.quantity_registered,
         "general_notes": "Upcoming approved batch with one available and one booked employee allocation.",
         "status": "CONFIRMED",
         "is_locked": True,
@@ -1964,14 +1970,14 @@ def load_seed_data():
         "start_date": today + timedelta(days=20),
         "end_date": today + timedelta(days=27),
         "general_notes": "Locked and submitted for the hospital manager approval workflow.",
-        "status": "DRAFT",
+        "status": "CONFIRMED",
         "is_locked": True,
         "approval_status": "PENDING_APPROVAL",
         "approved_at": None,
         "approved_by_id": None,
         "locked_at": now - timedelta(hours=1),
         "created_at": now - timedelta(hours=2),
-        "confirmed_at": None,
+        "confirmed_at": now - timedelta(hours=2),
     })
     upsert_assignment(
         "bp-pending-fpt-employee",
@@ -1979,6 +1985,30 @@ def load_seed_data():
         employee_thaovy,
         "AVAILABLE",
         assigned_at=now - timedelta(hours=2),
+    )
+
+    completed_package_usage = (
+        db.query(func.count(func.distinct(CompanyBatchPatient.patient_id)))
+        .filter(
+            CompanyBatchPatient.batch_id == q3_batch.id,
+            CompanyBatchPatient.status.in_(("USED", "COMPLETED", "CHECKED_IN")),
+        )
+        .scalar()
+        or 0
+    )
+    other_active_batch_capacity = (
+        db.query(func.coalesce(func.sum(CompanyExamBatch.max_quantity), 0))
+        .filter(
+            CompanyExamBatch.company_package_registration_id == comp_reg1.id,
+            CompanyExamBatch.status != "CANCELLED",
+            CompanyExamBatch.status != "COMPLETED",
+            CompanyExamBatch.id != q4_batch.id,
+        )
+        .scalar()
+        or 0
+    )
+    q4_batch.max_quantity = max(
+        1, comp_reg1.quantity_registered - completed_package_usage - other_active_batch_capacity
     )
 
     _seed_company_rounds_reference(db, demo_password, now)

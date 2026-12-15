@@ -55,7 +55,7 @@ from app.services.route_service import RouteService
 from app.services.queue_service import QueueService
 from app.services.package_service import PackageService
 from app.core.exceptions import ResourceNotFound, PermissionDenied
-from app.models.customer import Company, MedicalRecord, Patient
+from app.models.customer import Company, CompanyBatchPatient, CompanyExamBatch, MedicalRecord, Patient
 from app.models.visit import VisitProgress
 
 router = APIRouter(tags=["Nghiệp vụ bệnh nhân"])
@@ -835,12 +835,27 @@ def assign_all_patients(
     db: Session = Depends(get_db),
 ):
     _check_company_access(company_id, payload, db)
-    patient_ids = [row[0] for row in db.query(Patient.id).filter(
+    batch = db.query(CompanyExamBatch).filter(
+        CompanyExamBatch.id == batch_id,
+        CompanyExamBatch.company_id == company_id,
+    ).first()
+    if not batch:
+        raise ResourceNotFound("CompanyExamBatch", batch_id)
+    already_assigned_ids = [row[0] for row in db.query(CompanyBatchPatient.patient_id)
+        .join(CompanyExamBatch, CompanyExamBatch.id == CompanyBatchPatient.batch_id)
+        .filter(
+            CompanyExamBatch.company_package_registration_id == batch.company_package_registration_id,
+            CompanyExamBatch.status != "CANCELLED",
+        ).distinct().all()]
+    patient_query = db.query(Patient.id).filter(
         Patient.company_id == company_id,
         Patient.company_join_status == "DA_THAM_GIA",
-    ).all()]
+    )
+    if already_assigned_ids:
+        patient_query = patient_query.filter(~Patient.id.in_(already_assigned_ids))
+    patient_ids = [row[0] for row in patient_query.all()]
     if not patient_ids:
-        return []
+        return PatientService(db).list_batch_patients(company_id=company_id, batch_id=batch_id)
     return PatientService(db).assign_patients_to_batch(
         actor_id=payload["sub"], company_id=company_id, batch_id=batch_id,
         req=BatchAssignPatientsRequest(patient_ids=patient_ids),

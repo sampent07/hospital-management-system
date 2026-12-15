@@ -46,6 +46,7 @@
      - `PATCH /patients/me/enterprise-packages/{assignment_id}/reschedule`
      - `POST /patients/me/enterprise-packages/{assignment_id}/cancel-booking`
    - Viết logic tự động đánh dấu `EXPIRED` khi quá `valid_to` mà chưa sử dụng.
+   - Cập nhật `CompanyExamBatch` có hạn mức riêng `max_quantity` và lý do xác nhận giao ngày `overlap_reason`; backend kiểm tra khoảng ngày nằm trong hiệu lực gói, giới hạn đợt/gói, nhân viên không được phân bổ trùng trong cùng đăng ký gói (trừ đợt đã hủy), và trả chi tiết đợt giao ngày để Web yêu cầu HR xác nhận.
 3. **Xác nhận bước khám phía Bệnh nhân — theo [NV-02](../nghiep-vu/02-xac-nhan-buoc-kham-chong-nham.md):**
    - Thêm `POST /patients/me/visits/{visit_id}/progress/{progress_id}/confirm-arrival`: xác thực QR phòng, ghi nhận bệnh nhân đến, xếp vào hàng chờ và bắn WebSocket sang nhân viên. Bệnh nhân không có API `report-done`.
 

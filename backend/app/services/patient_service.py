@@ -9,6 +9,7 @@ from app.core.database import get_utc_now
 from app.core.exceptions import AppException, PermissionDenied, ResourceNotFound
 from app.core.security import create_access_token, get_password_hash, verify_password
 from app.services.email_service import send_otp_email
+from app.services.notifications_service import NotificationsService
 from app.models.account import Account, Doctor, SystemLog
 from app.models.customer import (
     Appointment,
@@ -1754,15 +1755,17 @@ class PatientService:
         res = []
         for r in regs:
             used_count = (
-                self.db.query(CompanyBatchPatient)
+                self.db.query(func.count(func.distinct(CompanyBatchPatient.patient_id)))
                 .join(CompanyExamBatch, CompanyExamBatch.id == CompanyBatchPatient.batch_id)
                 .filter(
                     CompanyExamBatch.company_package_registration_id == r.id,
                     CompanyExamBatch.status != "CANCELLED",
                 )
-                .count()
+                .scalar()
+                or 0
             )
-            avail = max(0, r.quantity_registered - used_count)
+            reserved_count = self._reserved_company_batch_capacity(r.id)
+            avail = max(0, r.quantity_registered - reserved_count)
             pkg_name = r.package.name if r.package else "Gói khám"
             res.append(
                 CompanyPackageOption(
@@ -1772,6 +1775,7 @@ class PatientService:
                     target_group=r.target_group,
                     quantity_registered=r.quantity_registered,
                     quantity_used=used_count,
+                    quantity_reserved=reserved_count,
                     quantity_available=avail,
                     valid_from=r.valid_from,
                     valid_to=r.valid_to,
@@ -1779,6 +1783,38 @@ class PatientService:
                 )
             )
         return res
+
+    def _reserved_company_batch_capacity(
+        self,
+        registration_id: str,
+        exclude_batch_id: Optional[str] = None,
+    ) -> int:
+        query = self.db.query(CompanyExamBatch).filter(
+            CompanyExamBatch.company_package_registration_id == registration_id,
+            CompanyExamBatch.status != "CANCELLED",
+        )
+        if exclude_batch_id:
+            query = query.filter(CompanyExamBatch.id != exclude_batch_id)
+        batches = query.all()
+        if not batches:
+            return 0
+
+        completed_ids = [batch.id for batch in batches if batch.status == "COMPLETED"]
+        completed_usage = 0
+        if completed_ids:
+            completed_usage = (
+                self.db.query(func.count(func.distinct(CompanyBatchPatient.patient_id)))
+                .filter(
+                    CompanyBatchPatient.batch_id.in_(completed_ids),
+                    CompanyBatchPatient.status.in_(("USED", "COMPLETED", "CHECKED_IN")),
+                )
+                .scalar()
+                or 0
+            )
+        active_capacity = sum(
+            batch.max_quantity for batch in batches if batch.status != "COMPLETED"
+        )
+        return active_capacity + completed_usage
 
     def list_company_package_invoices(self, company_id: str) -> List[CompanyPackageInvoice]:
         return (
@@ -1841,6 +1877,8 @@ class PatientService:
             name=batch.name,
             start_date=batch.start_date,
             end_date=batch.end_date,
+            max_quantity=batch.max_quantity,
+            overlap_reason=batch.overlap_reason,
             general_notes=batch.general_notes,
             status=batch.status,
             is_locked=bool(batch.is_locked),
@@ -1858,81 +1896,120 @@ class PatientService:
             pending_patients=pending,
         )
 
-    def _find_overlapping_batches(
+    def _overlapping_company_batches(
         self,
         company_id: str,
+        registration_id: str,
         start_date: date,
         end_date: date,
         exclude_batch_id: Optional[str] = None,
     ) -> List[CompanyExamBatch]:
-        """Tìm các đợt khám đang hiệu lực của cùng công ty có khoảng thời gian giao nhau."""
         query = self.db.query(CompanyExamBatch).filter(
             CompanyExamBatch.company_id == company_id,
+            CompanyExamBatch.company_package_registration_id == registration_id,
             CompanyExamBatch.status != "CANCELLED",
             CompanyExamBatch.start_date <= end_date,
             CompanyExamBatch.end_date >= start_date,
         )
         if exclude_batch_id:
             query = query.filter(CompanyExamBatch.id != exclude_batch_id)
-        return query.all()
+        return query.order_by(CompanyExamBatch.start_date.asc()).all()
 
     @staticmethod
-    def _merge_overlap_reason_notes(general_notes: Optional[str], overlap_reason: str) -> str:
-        """Gắn lý do trùng thời gian vào ghi chú đợt khám để tiện đối chiếu."""
-        reason_line = f"[Lý do trùng lịch]: {overlap_reason.strip()}"
-        base = (general_notes or "").strip()
-        if not base:
-            return reason_line
-        if reason_line in base:
-            return base
-        return f"{base}\n{reason_line}"
+    def _overlap_details(batches: List[CompanyExamBatch]) -> List[dict]:
+        return [
+            {
+                "id": batch.id,
+                "name": batch.name,
+                "start_date": batch.start_date.isoformat(),
+                "end_date": batch.end_date.isoformat(),
+            }
+            for batch in batches
+        ]
+
+    @staticmethod
+    def _validate_batch_window(reg: CompanyPackageRegistration, start_date: date, end_date: date) -> None:
+        if end_date < start_date:
+            raise AppException("INVALID_DATE_RANGE", "Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.", 400)
+        valid_from = reg.valid_from.date()
+        valid_to = reg.valid_to.date()
+        if start_date < valid_from or end_date > valid_to:
+            raise AppException(
+                "BATCH_OUTSIDE_PACKAGE_VALIDITY",
+                f"Thời gian đợt phải nằm trong hiệu lực gói ({valid_from.isoformat()} đến {valid_to.isoformat()}).",
+                422,
+            )
+
+    @staticmethod
+    def _require_overlap_confirmation(overlaps: List[CompanyExamBatch], reason: Optional[str]) -> str:
+        normalized_reason = (reason or "").strip()
+        if overlaps and len(normalized_reason) < 5:
+            raise AppException(
+                "BATCH_DATE_OVERLAP",
+                "Thời gian đợt giao với đợt chưa hủy khác. Hãy xem các đợt liên quan và nhập lý do xác nhận (ít nhất 5 ký tự).",
+                409,
+                {"overlapping_batches": PatientService._overlap_details(overlaps)},
+            )
+        return normalized_reason
 
     def create_exam_batch(self, actor_id: str, company_id: str, req: CompanyExamBatchCreate) -> CompanyExamBatchResponse:
         reg = (
             self.db.query(CompanyPackageRegistration)
             .filter(CompanyPackageRegistration.id == req.company_package_registration_id, CompanyPackageRegistration.company_id == company_id)
+            .with_for_update()
             .first()
         )
         if not reg:
             raise ResourceNotFound("CompanyPackageRegistration", req.company_package_registration_id)
-        if req.end_date < req.start_date:
-            raise AppException("INVALID_DATE_RANGE", "Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.", 400)
-
-        overlapping = self._find_overlapping_batches(company_id, req.start_date, req.end_date)
-        overlap_reason = (req.overlap_reason or "").strip()
-        if overlapping and not overlap_reason:
-            names = ", ".join(b.name for b in overlapping[:3])
+        self._validate_batch_window(reg, req.start_date, req.end_date)
+        available_capacity = max(
+            0,
+            reg.quantity_registered - self._reserved_company_batch_capacity(reg.id),
+        )
+        max_quantity = req.max_quantity if req.max_quantity is not None else available_capacity
+        if max_quantity > available_capacity:
             raise AppException(
-                "OVERLAP_REASON_REQUIRED",
-                f"Khoảng thời gian đợt khám bị trùng với đợt khác ({names}). Vui lòng nhập lý do trùng lịch.",
-                400,
+                "BATCH_QUOTA_EXCEEDS_PACKAGE",
+                f"Gói chỉ còn {available_capacity} suất có thể dành cho đợt mới (tổng gói: {reg.quantity_registered}).",
+                422,
+                {"quantity_available": available_capacity, "quantity_registered": reg.quantity_registered},
             )
-
-        notes = req.general_notes.strip() if req.general_notes else None
-        if overlapping:
-            notes = self._merge_overlap_reason_notes(notes, overlap_reason)
-
-        now = get_utc_now()
+        if max_quantity < 1:
+            raise AppException(
+                "PACKAGE_CAPACITY_RESERVED",
+                "Gói đã dành hết số suất cho các đợt khám hiện có.",
+                409,
+                {"quantity_available": 0, "quantity_registered": reg.quantity_registered},
+            )
+        overlaps = self._overlapping_company_batches(
+            company_id, reg.id, req.start_date, req.end_date
+        )
+        overlap_reason = self._require_overlap_confirmation(overlaps, req.overlap_reason)
         batch = CompanyExamBatch(
             company_id=company_id,
             company_package_registration_id=reg.id,
             name=req.name.strip(),
             start_date=req.start_date,
             end_date=req.end_date,
-            general_notes=notes,
+            max_quantity=max_quantity,
+            overlap_reason=overlap_reason or None,
+            general_notes=req.general_notes.strip() if req.general_notes else None,
             status="CONFIRMED",
-            confirmed_at=now,
+            confirmed_at=get_utc_now(),
         )
         self.db.add(batch)
         self.db.flush()
-        log_details = None
-        if overlapping:
-            log_details = {
-                "overlap_reason": overlap_reason,
-                "overlapping_batch_ids": [b.id for b in overlapping],
-                "overlapping_batch_codes": [b.batch_code for b in overlapping],
-            }
-        self._log(actor_id, "COMPANY_EXAM_BATCH_CREATED", "COMPANY_EXAM_BATCH", batch.id, details=log_details)
+        self._log(
+            actor_id,
+            "COMPANY_EXAM_BATCH_CREATED",
+            "COMPANY_EXAM_BATCH",
+            batch.id,
+            details={
+                "max_quantity": max_quantity,
+                "overlap_reason": overlap_reason or None,
+                "overlapping_batch_ids": [item.id for item in overlaps],
+            },
+        )
         self.db.commit()
         self.db.refresh(batch)
         return self._batch_response(batch)
@@ -1975,38 +2052,67 @@ class PatientService:
             raise AppException("BATCH_LOCKED", "Đợt khám đang bị khóa. Vui lòng mở lại đợt trước khi chỉnh sửa thông tin.", 400)
         if batch.status in ("COMPLETED", "CANCELLED"):
             raise AppException("INVALID_BATCH_STATUS", "Không thể chỉnh sửa đợt khám đã hoàn thành hoặc đã hủy.", 400)
+        reg = (
+            self.db.query(CompanyPackageRegistration)
+            .filter(CompanyPackageRegistration.id == batch.company_package_registration_id)
+            .with_for_update()
+            .first()
+        )
+        if not reg:
+            raise ResourceNotFound("CompanyPackageRegistration", batch.company_package_registration_id)
+        next_start_date = req.start_date if req.start_date is not None else batch.start_date
+        next_end_date = req.end_date if req.end_date is not None else batch.end_date
+        next_max_quantity = req.max_quantity if req.max_quantity is not None else batch.max_quantity
+        self._validate_batch_window(reg, next_start_date, next_end_date)
+        available_capacity = max(
+            0,
+            reg.quantity_registered
+            - self._reserved_company_batch_capacity(reg.id, exclude_batch_id=batch.id),
+        )
+        if next_max_quantity > available_capacity:
+            raise AppException(
+                "BATCH_QUOTA_EXCEEDS_PACKAGE",
+                f"Gói chỉ còn {available_capacity} suất có thể dành cho đợt này sau khi tính các đợt khác (tổng gói: {reg.quantity_registered}).",
+                422,
+                {"quantity_available": available_capacity, "quantity_registered": reg.quantity_registered},
+            )
+        current_batch_count = self.db.query(CompanyBatchPatient).filter(
+            CompanyBatchPatient.batch_id == batch.id
+        ).count()
+        if next_max_quantity < current_batch_count:
+            raise AppException(
+                "BATCH_QUOTA_BELOW_ASSIGNED",
+                f"Hạn mức mới không thể thấp hơn số nhân viên đã gán ({current_batch_count}).",
+                422,
+            )
+        date_changed = next_start_date != batch.start_date or next_end_date != batch.end_date
+        overlaps = (
+            self._overlapping_company_batches(
+                company_id, reg.id, next_start_date, next_end_date, exclude_batch_id=batch.id
+            )
+            if date_changed else []
+        )
+        overlap_reason = self._require_overlap_confirmation(overlaps, req.overlap_reason)
         if req.name is not None:
             batch.name = req.name.strip()
-        if req.start_date is not None:
-            batch.start_date = req.start_date
-        if req.end_date is not None:
-            batch.end_date = req.end_date
+        batch.start_date = next_start_date
+        batch.end_date = next_end_date
+        batch.max_quantity = next_max_quantity
+        if date_changed:
+            batch.overlap_reason = overlap_reason or None
         if req.general_notes is not None:
             batch.general_notes = req.general_notes.strip()
-        if batch.end_date < batch.start_date:
-            raise AppException("INVALID_DATE_RANGE", "Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.", 400)
-
-        overlapping = self._find_overlapping_batches(
-            company_id, batch.start_date, batch.end_date, exclude_batch_id=batch.id
+        self._log(
+            actor_id,
+            "COMPANY_EXAM_BATCH_UPDATED",
+            "COMPANY_EXAM_BATCH",
+            batch.id,
+            details={
+                "max_quantity": batch.max_quantity,
+                "overlap_reason": overlap_reason or batch.overlap_reason,
+                "overlapping_batch_ids": [item.id for item in overlaps],
+            },
         )
-        overlap_reason = (req.overlap_reason or "").strip()
-        dates_changed = req.start_date is not None or req.end_date is not None
-        if overlapping and dates_changed and not overlap_reason:
-            names = ", ".join(b.name for b in overlapping[:3])
-            raise AppException(
-                "OVERLAP_REASON_REQUIRED",
-                f"Khoảng thời gian đợt khám bị trùng với đợt khác ({names}). Vui lòng nhập lý do trùng lịch.",
-                400,
-            )
-        log_details = None
-        if overlapping and overlap_reason:
-            batch.general_notes = self._merge_overlap_reason_notes(batch.general_notes, overlap_reason)
-            log_details = {
-                "overlap_reason": overlap_reason,
-                "overlapping_batch_ids": [b.id for b in overlapping],
-                "overlapping_batch_codes": [b.batch_code for b in overlapping],
-            }
-        self._log(actor_id, "COMPANY_EXAM_BATCH_UPDATED", "COMPANY_EXAM_BATCH", batch.id, details=log_details)
         self.db.commit()
         self.db.refresh(batch)
         return self._batch_response(batch)
@@ -2110,91 +2216,131 @@ class PatientService:
             raise AppException("BATCH_LOCKED", "Đợt khám đang bị khóa. Vui lòng mở lại đợt trước khi chỉnh sửa thông tin.", 400)
         if batch.status in ("COMPLETED", "CANCELLED"):
             raise AppException("INVALID_BATCH_STATUS", "Không thể gán nhân sự vào đợt khám đã kết thúc hoặc đã hủy.", 400)
-        reg = batch.package_registration
+        reg = (
+            self.db.query(CompanyPackageRegistration)
+            .filter(CompanyPackageRegistration.id == batch.company_package_registration_id)
+            .with_for_update()
+            .first()
+        )
         if not reg:
             raise ResourceNotFound("CompanyPackageRegistration", batch.company_package_registration_id)
-        used_count = (
-            self.db.query(CompanyBatchPatient)
-            .join(CompanyExamBatch, CompanyExamBatch.id == CompanyBatchPatient.batch_id)
-            .filter(
-                CompanyExamBatch.company_package_registration_id == reg.id,
-                CompanyExamBatch.status != "CANCELLED",
-            )
-            .count()
-        )
         existing_in_batch = {
             bp.patient_id
             for bp in self.db.query(CompanyBatchPatient).filter(CompanyBatchPatient.batch_id == batch.id).all()
         }
-        new_patient_ids = [pid for pid in req.patient_ids if pid not in existing_in_batch]
-        if used_count + len(new_patient_ids) > reg.quantity_registered:
+        new_patient_ids = list(dict.fromkeys(pid for pid in req.patient_ids if pid not in existing_in_batch))
+        if not new_patient_ids:
+            return self.list_batch_patients(company_id=company_id, batch_id=batch.id)
+
+        eligible_patients = (
+            self.db.query(Patient)
+            .filter(
+                Patient.id.in_(new_patient_ids),
+                Patient.company_id == company_id,
+                Patient.company_join_status == "DA_THAM_GIA",
+            )
+            .all()
+        )
+        eligible_by_id = {patient.id: patient for patient in eligible_patients}
+        new_patient_ids = [patient_id for patient_id in new_patient_ids if patient_id in eligible_by_id]
+
+        already_assigned_rows = (
+            self.db.query(CompanyBatchPatient, CompanyExamBatch)
+            .join(CompanyExamBatch, CompanyExamBatch.id == CompanyBatchPatient.batch_id)
+            .filter(
+                CompanyExamBatch.company_package_registration_id == reg.id,
+                CompanyExamBatch.status != "CANCELLED",
+                CompanyBatchPatient.batch_id != batch.id,
+                CompanyBatchPatient.patient_id.in_(new_patient_ids),
+            )
+            .all()
+        ) if new_patient_ids else []
+        if already_assigned_rows:
+            conflicts = [
+                f"{assignment.patient.full_name if assignment.patient else assignment.patient_id} (đợt {assigned_batch.name})"
+                for assignment, assigned_batch in already_assigned_rows[:10]
+            ]
             raise AppException(
-                "QUOTA_EXCEEDED",
-                f"Vượt quá hạn mức số lượng của gói (Còn lại: {max(0, reg.quantity_registered - used_count)}, Cần gán: {len(new_patient_ids)}).",
+                "EMPLOYEE_ALREADY_ASSIGNED_TO_PACKAGE",
+                "Nhân viên đã được phân bổ vào đợt khác thuộc cùng gói: "
+                + "; ".join(conflicts)
+                + ". Gỡ họ khỏi đợt cũ trước khi chuyển.",
+                409,
+                {
+                    "assignments": [
+                        {
+                            "patient_id": assignment.patient_id,
+                            "patient_name": assignment.patient.full_name if assignment.patient else None,
+                            "batch_id": assigned_batch.id,
+                            "batch_name": assigned_batch.name,
+                        }
+                        for assignment, assigned_batch in already_assigned_rows
+                    ]
+                },
+            )
+
+        current_batch_count = self.db.query(CompanyBatchPatient).filter(
+            CompanyBatchPatient.batch_id == batch.id
+        ).count()
+        if current_batch_count + len(new_patient_ids) > batch.max_quantity:
+            raise AppException(
+                "BATCH_QUOTA_EXCEEDED",
+                f"Vượt hạn mức của đợt khám (Đã gán: {current_batch_count}/{batch.max_quantity}, cần thêm: {len(new_patient_ids)}).",
                 400,
             )
 
-        # Chặn gán cùng một nhân viên vào nhiều đợt khám có khoảng thời gian giao nhau
-        overlapping_batches = self._find_overlapping_batches(
-            company_id, batch.start_date, batch.end_date, exclude_batch_id=batch.id
-        )
-        if overlapping_batches and new_patient_ids:
-            overlapping_ids = [b.id for b in overlapping_batches]
-            conflicts = (
-                self.db.query(CompanyBatchPatient)
+        assigned_patient_ids = {
+            patient_id
+            for (patient_id,) in (
+                self.db.query(CompanyBatchPatient.patient_id)
+                .join(CompanyExamBatch, CompanyExamBatch.id == CompanyBatchPatient.batch_id)
                 .filter(
-                    CompanyBatchPatient.batch_id.in_(overlapping_ids),
-                    CompanyBatchPatient.patient_id.in_(new_patient_ids),
+                    CompanyExamBatch.company_package_registration_id == reg.id,
+                    CompanyExamBatch.status != "CANCELLED",
                 )
+                .distinct()
                 .all()
             )
-            if conflicts:
-                conflict_names = sorted({
-                    (c.patient.full_name if c.patient else c.patient_id) for c in conflicts
-                })
-                batch_names = ", ".join(sorted({
-                    (c.batch.name if c.batch else c.batch_id) for c in conflicts
-                }))
-                preview_names = ", ".join(conflict_names[:5])
-                suffix = f" và {len(conflict_names) - 5} người khác" if len(conflict_names) > 5 else ""
-                raise AppException(
-                    "PATIENT_BATCH_OVERLAP",
-                    f"Không thể gán nhân viên đang có lịch trùng ở đợt khác ({batch_names}): {preview_names}{suffix}.",
-                    409,
-                )
-        assigned_now = []
-        for pid in new_patient_ids:
-            p = (
-                self.db.query(Patient)
-                .filter(Patient.id == pid, Patient.company_id == company_id, Patient.company_join_status == "DA_THAM_GIA")
-                .first()
+        }
+        if len(assigned_patient_ids) + len(new_patient_ids) > reg.quantity_registered:
+            raise AppException(
+                "QUOTA_EXCEEDED",
+                f"Vượt quá hạn mức số lượng của gói (Đã phân bổ: {len(assigned_patient_ids)}/{reg.quantity_registered}, cần thêm: {len(new_patient_ids)}).",
+                400,
             )
-            if not p:
-                continue
+
+        notification_recipient_ids = []
+        for pid in new_patient_ids:
+            p = eligible_by_id[pid]
             bp = CompanyBatchPatient(
                 batch_id=batch.id,
                 patient_id=p.id,
                 status="ASSIGNED",
             )
             self.db.add(bp)
-            assigned_now.append(p)
 
             # Chỉ gửi thông báo nếu hồ sơ là chính chủ (is_account_owner),
             # hồ sơ phụ thuộc doanh nghiệp khác thì do tài khoản riêng quản lý
             if p.account_id and p.is_account_owner:
-                comp_name = batch.company.name if batch.company else "Doanh nghiệp"
-                start_fmt = batch.start_date.strftime("%d/%m/%Y")
-                end_fmt = batch.end_date.strftime("%d/%m/%Y")
-                notif = Notification(
-                    recipient_account_id=p.account_id,
-                    notification_type="COMPANY_BATCH_ASSIGNED",
-                    content=f"Bạn đã được công ty '{comp_name}' thêm vào đợt khám sức khỏe '{batch.name}' (từ ngày {start_fmt} đến ngày {end_fmt}). Vui lòng kiểm tra lịch khám và thông tin sức khỏe.",
-                    channel="IN_APP",
-                    status="SENT",
-                    is_read=False,
-                )
-                self.db.add(notif)
+                notification_recipient_ids.append(p.account_id)
         self.db.commit()
+        if notification_recipient_ids:
+            comp_name = batch.company.name if batch.company else "Doanh nghiệp"
+            start_fmt = batch.start_date.strftime("%d/%m/%Y")
+            end_fmt = batch.end_date.strftime("%d/%m/%Y")
+            NotificationsService(self.db).dispatch_notifications(
+                recipient_account_ids=notification_recipient_ids,
+                notification_type="COMPANY_BATCH_ASSIGNED",
+                title="Bạn được thêm vào đợt khám doanh nghiệp",
+                content=(
+                    f"Bạn đã được công ty '{comp_name}' thêm vào đợt khám sức khỏe "
+                    f"'{batch.name}' (từ ngày {start_fmt} đến ngày {end_fmt}). "
+                    "Vui lòng mở mục Thông báo để xem chi tiết."
+                ),
+                related_entity_type="COMPANY_EXAM_BATCH",
+                related_entity_id=batch.id,
+                metadata={"batch_id": batch.id, "batch_name": batch.name},
+            )
         return self.list_batch_patients(company_id=company_id, batch_id=batch.id)
 
     def list_batch_patients(self, company_id: str, batch_id: str) -> List[CompanyBatchPatientItem]:
@@ -2288,6 +2434,15 @@ class PatientService:
             )
         if batch.status in ("COMPLETED", "CANCELLED"):
             raise AppException("INVALID_BATCH_STATUS", "Không thể khóa đợt khám đã hoàn thành hoặc đã hủy.", 400)
+        assignment_count = self.db.query(CompanyBatchPatient).filter(
+            CompanyBatchPatient.batch_id == batch.id
+        ).count()
+        if assignment_count == 0:
+            raise AppException(
+                "BATCH_EMPTY",
+                "Hãy thêm ít nhất một nhân viên trước khi gửi đợt khám sang bệnh viện duyệt.",
+                409,
+            )
         should_notify_members = not batch.is_locked
         if should_notify_members:
             batch.is_locked = True
