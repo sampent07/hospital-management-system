@@ -56,7 +56,7 @@ class ConnectionManager:
             try:
                 with SessionLocal() as db:
                     payload = get_current_user_payload(token, db)
-                    require_permission("dashboard:view")(payload)
+                    require_permission("admin:access")(payload)
                 await connection.send_json(
                     {
                         "event_id": str(uuid.uuid4()),

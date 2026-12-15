@@ -3,6 +3,9 @@ import { vi } from './adminResources';
 
 const REPORT_URL_RELEASE_DELAY_MS = 1000;
 let accessToken = '';
+let accountRole = 'SYSTEM_ADMIN';
+export function getAccountRole() { return accountRole; }
+export function canOpenPage(page: string) { return page === 'dashboard' || (accountRole === 'HOSPITAL_MANAGER' ? ['packages', 'package-tiers', 'registrations', 'company-requests', 'constraints', 'visits', 'decisions'] : ['accounts','patient-accounts','profile-requests','companies','company-account-requests','service-points','exam-services','constraints','logs','settings']).includes(page); }
 let onExpired: (() => void) | undefined;
 export class ApiError extends Error {
   constructor(message: string, public fields: Record<string, string> = {}) { super(message); }
@@ -10,7 +13,7 @@ export class ApiError extends Error {
 const pendingOptions = new Map<string, Promise<RecordPage['items']>>();
 const optionCache = new Map<string, RecordPage['items']>();
 export function clearOptionCache() { pendingOptions.clear(); optionCache.clear(); }
-export function setAdminSession(token: string, expired?: () => void) { clearOptionCache(); accessToken = token; onExpired = expired; }
+export function setAdminSession(token: string, expired?: () => void, role?: string) { clearOptionCache(); accountRole = role || accountRole; accessToken = token; onExpired = expired; }
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
   let response: Response;
   try {
@@ -36,7 +39,7 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
 }
 export async function login(username: string, password: string) {
   const session = await api<TokenResponse>('/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) });
-  if (!['ADMIN', 'DOCTOR', 'COORDINATOR', 'PATIENT', 'COMPANY'].includes(session.role)) throw new Error(vi.adminOnly);
+  if (!['SYSTEM_ADMIN', 'HOSPITAL_MANAGER', 'DOCTOR', 'COORDINATOR', 'PATIENT', 'COMPANY'].includes(session.role)) throw new Error(vi.adminOnly);
   return session;
 }
 export async function loadOptions(resource: string) {

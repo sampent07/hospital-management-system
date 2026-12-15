@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { AccountResponse, RecordPage, ProfessionalProfileWrite, EligibilityRoom } from '../types/admin-api';
-import { api, loadOptions } from '../utils/adminApi';
+import { api, loadOptions, getAccountRole } from '../utils/adminApi';
 import { resources, accountCreateFields, vi, values, type FieldSpec } from '../utils/adminResources';
 import { fieldLabel } from '../utils/adminFormat';
 import { DoctorCredentialsEditor } from './DoctorCredentialsEditor';
@@ -21,10 +21,15 @@ function initialValue(field: FieldSpec, row?: Row): unknown {
 function GenericAdminEditor({ resource, row, onClose, onSaved }: { resource: string; row?: Row; onClose: () => void; onSaved: (warnings?: string[]) => void }) {
   const spec = resources[resource];
   const isAccount = ['accounts', 'patient-accounts', 'company-accounts'].includes(resource);
-  const fields = isAccount && !row ? accountCreateFields : spec.fields;
+  const fields = useMemo(() => {
+    const list = isAccount && !row ? accountCreateFields : spec.fields;
+    if (resource !== 'constraints') return list;
+    const technical = getAccountRole() === 'SYSTEM_ADMIN';
+    return list.filter(field => !technical || field.key !== 'package_tier_id').map(field => field.key === 'scope' ? {...field, options: technical ? ['STEP'] : ['PACKAGE','TIER','STEP_PACKAGE']} : technical && ['source_id','target_id'].includes(field.key) ? {...field,reference:'exam-services'} : field);
+  }, [isAccount, row, spec.fields, resource]);
   const [initialForm] = useState<Record<string, unknown>>(() => Object.fromEntries(fields.map(field => [field.key, initialValue(field, row)])));
   const [form, setForm] = useState(initialForm);
-  const visibleFields = fields.filter(field => !(isAccount && form.role === 'PATIENT' && ['employee_code', 'assigned_service_point_id'].includes(field.key))).filter(field => ['specialty', 'license_number', 'degree_name', 'qualified_service_point_ids'].includes(field.key) ? form.role === 'DOCTOR' : !['date_of_birth', 'gender', 'phone_number'].includes(field.key) || form.role === 'PATIENT');
+  const visibleFields = fields.filter(field => !(isAccount && ['PATIENT','HOSPITAL_MANAGER'].includes(String(form.role)) && ['employee_code', 'assigned_service_point_id'].includes(field.key))).filter(field => ['specialty', 'license_number', 'degree_name', 'qualified_service_point_ids'].includes(field.key) ? form.role === 'DOCTOR' : !['date_of_birth', 'gender', 'phone_number'].includes(field.key) || form.role === 'PATIENT');
   const [professionalProfile, setProfessionalProfile] = useState<ProfessionalProfileWrite>();
   const [professionalDirty, setProfessionalDirty] = useState(false);
   const [professionalLoading, setProfessionalLoading] = useState(false);
@@ -39,7 +44,7 @@ function GenericAdminEditor({ resource, row, onClose, onSaved }: { resource: str
   useEffect(() => {
     let active = true;
     const references = new Set(fields.flatMap(field => field.reference ? [field.reference] : []));
-    if (resource === 'constraints') { references.add('exam-services'); references.add('package-tiers'); }
+    if (resource === 'constraints') { references.add('exam-services'); if (getAccountRole() === 'HOSPITAL_MANAGER') references.add('package-tiers'); }
     Promise.all([...references].map(async reference => [reference, await loadOptions(reference)] as const)).then(entries => { if (active) setOptions(Object.fromEntries(entries)); }).catch(err => { if (active) setError(err instanceof Error ? err.message : vi.error); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [resource, fields]);
@@ -69,7 +74,7 @@ function GenericAdminEditor({ resource, row, onClose, onSaved }: { resource: str
       if (isAccount && row && !['role', 'status'].includes(field.key) && JSON.stringify(form[field.key]) === JSON.stringify(initialForm[field.key])) continue;
       const value = form[field.key];
       if (field.type === 'multi' && field.required && (!Array.isArray(value) || value.length === 0)) { setError(`${fieldLabel(field.key)}: ${vi.invalid}`); return; }
-      payload[field.key] = field.type === 'number' ? Number(value) : field.type === 'datetime-local' ? new Date(String(value)).toISOString() : value === '' ? null : value;
+      payload[field.key] = field.type === 'number' ? (value === '' && !field.required ? null : Number(value)) : field.type === 'datetime-local' ? new Date(String(value)).toISOString() : value === '' ? null : value;
     }
     if (isAccount && form.role === 'DOCTOR') {
       if (professionalProfile && (!row || professionalDirty)) payload.professional_profile = professionalProfile;

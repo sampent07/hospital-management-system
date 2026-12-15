@@ -58,7 +58,7 @@ def find_seed_account(db, original_username):
 def rename_account_usernames(db, actor_id):
     """Lập tên duy nhất theo họ tên và cập nhật cùng audit; caller quản lý transaction."""
     actor = db.get(Account, actor_id)
-    if not actor or actor.role != "ADMIN" or actor.status != "ACTIVE":
+    if not actor or actor.role != "SYSTEM_ADMIN" or actor.status != "ACTIVE":
         raise ValueError("Cần Admin đang hoạt động để đổi tên đăng nhập mẫu.")
     accounts = db.query(Account).order_by(Account.created_at, Account.id).all()
     targets = [a for a in accounts if a.role in ACCOUNT_ROLES]
@@ -122,7 +122,9 @@ if __name__ == "__main__":
     from app.core.database import SessionLocal
 
     with SessionLocal.begin() as db:
-        actor = db.query(Account).filter_by(role="ADMIN", status="ACTIVE").first()
+        actor = (
+            db.query(Account).filter_by(role="SYSTEM_ADMIN", status="ACTIVE").first()
+        )
         if actor is None:
             raise ValueError("Chưa có Admin đang hoạt động.")
         changes = rename_account_usernames(db, actor.id)

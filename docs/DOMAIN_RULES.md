@@ -219,3 +219,27 @@ Ghi chú: tên `ExamService` tránh nhầm với tầng `services/` ở backend.
 - Làm rõ của người dùng thay cho phương án chặn khi thiếu người: khóa/xóa mềm vẫn được thực hiện với lý do và các kiểm tra nghiệp vụ hiện có. Nếu phòng còn thiếu bác sĩ, trả cảnh báo số cần/có/thiếu; khi thao tác làm tăng số thiếu, gửi thông báo cho Admin trong cùng transaction. Thông báo dẫn tới điểm dịch vụ để bổ sung nhân sự. Không tự phân công người hoặc tạo tài khoản giả.
 - Mở lại/phân công thêm/thay số chỗ cập nhật số thiếu. Nhật ký và thông báo cũ được giữ như lịch sử, còn số thiếu hiện tại luôn truy vấn lại từ CSDL. Không thay năng lực hàng đợi bằng số nhân viên; thiếu bác sĩ là cảnh báo quản trị, không tự điều chỉnh lộ trình/bệnh nhân.
 - Điểm chưa có cấu hình nhân sự hiển thị rõ chưa cấu hình, không kết luận là đủ người. Quầy tiếp nhận không bị áp yêu cầu bác sĩ.
+
+
+### Tách Quản trị hệ thống và Ban điều hành — xác nhận 09/12/2026
+
+Phần này thay thế quy định ADMIN kiêm toàn bộ quyền và duyệt tài khoản trước đăng nhập ở các mục trước, theo tài liệu phân công Huy Hoàng được người dùng chấp thuận.
+
+- `SYSTEM_ADMIN`: tài khoản nhân viên (kể cả HOSPITAL_MANAGER), cấu hình kỹ thuật, dịch vụ/điểm khám, ràng buộc thứ tự dịch vụ, nhật ký và hậu kiểm doanh nghiệp. Không duyệt đợt khám hoặc truy cập báo cáo kinh tế.
+- `HOSPITAL_MANAGER`: gói/cấp độ, ràng buộc gói, duyệt đợt khám, thống kê kinh tế/công suất và theo dõi lượt khám chỉ đọc. Không quản lý tài khoản, cấu hình hệ thống hoặc nhật ký kỹ thuật. Vai trò không được đổi từ màn hình sửa tài khoản.
+- Migration chuyển ADMIN hiện có sang SYSTEM_ADMIN, giữ mã/ID, thu hồi phiên, thêm nhật ký mới; không sửa nhật ký cũ. Không giữ ADMIN như vai trò toàn quyền.
+- Đăng ký doanh nghiệp mới tạo pháp nhân và tài khoản ACTIVE, hồ sơ PENDING để hậu kiểm. Không tự liên kết vào mã số thuế đã tồn tại: cần bệnh viện xác minh đại diện. Chấp nhận hậu kiểm giữ ACTIVE; từ chối khóa tài khoản và thu hồi phiên kèm lý do. Hồ sơ cũ chưa kích hoạt vẫn duyệt được, không tự chuyển toàn bộ dữ liệu cũ.
+- Chỉ Ban điều hành duyệt/từ chối yêu cầu đợt khám; lý do bắt buộc, quyết định nguyên tử, không xử lý hai lần. API management và màn hình quản lý dùng cùng service và cùng bản ghi.
+- Giá trị báo cáo là giá trị gói đăng ký theo giá chốt lúc tiếp nhận/duyệt, chưa phải tiền đã thanh toán. Giá lịch sử thiếu hiển thị số bản ghi chưa có giá, không dùng giá hiện tại điền giả. Loại lượt đã hủy và đợt ngừng hoạt động khỏi tổng giá trị. Số suất đã dùng tính lượt không hủy; suất hết hạn chưa dùng bằng phần còn lại của đợt đã kết thúc.
+- Công suất ước lượng từ lịch bác sĩ SCHEDULED đang hoạt động, cắt theo khoảng xem, giới hạn đồng thời bằng số chỗ của phòng. Nhu cầu là số dịch vụ của các đợt ACTIVE trùng khoảng, thêm yêu cầu đang xét. Thiếu lịch trả null; không coi là 0 hay tự giả định giờ mở cửa. Chưa tính lượt cá nhân chưa đặt lịch, không tự quyết định duyệt.
+- Cấp độ cấu hình max_services, required_service_ids, excluded_service_ids; không cho bắt buộc và loại trừ cùng dịch vụ, không vượt giới hạn và kiểm tra toàn bộ gói đang hoạt động trước khi lưu. Thứ tự/phụ thuộc/loại trừ dùng quan hệ ràng buộc hiện hữu; stage_level/parallel_group là nhãn mức/nhóm cho người quản trị, không tự tạo thứ tự khám hoặc bỏ qua quan hệ đã lưu.
+- Bảng ràng buộc ghi updated_by_id/updated_at và audit trước/sau bất biến; mỗi vai trò chỉ sửa phạm vi được giao, không đổi scope để chiếm quyền sửa của vai trò khác.
+
+### Đối chiếu NV-02, NV-03 và NV-05 — cập nhật 14/12/2026
+
+- Tài khoản bệnh nhân và doanh nghiệp mới ở `UNVERIFIED` cho tới khi nhập đúng mã xác thực trực tiếp. Khi thành công, tài khoản chuyển `ACTIVE`, cờ `SELF_VERIFIED`; doanh nghiệp có thể đăng nhập và gửi yêu cầu gói ngay. Hậu kiểm của Quản trị hệ thống chỉ thực hiện sau xác thực, không chặn đăng nhập. Lý do khóa và người thực hiện luôn ghi nhật ký; khóa thu hồi phiên hiện có.
+- Bệnh nhân có thể gửi hai **tín hiệu riêng** cho bước khám: báo có mặt khi `WAITING`, báo đã thực hiện xong khi `IN_PROGRESS` hoặc sau khi đã báo có mặt ở phòng. Hai tín hiệu chỉ ghi `patient_arrived_at`/`patient_reported_done_at` theo UTC và phát sự kiện; chúng **không** đổi `VisitProgress.status`, `completed_at` hoặc người thực hiện chuyên môn. Chỉ nhân viên có quyền mới xác nhận `COMPLETED`.
+- Mọi tín hiệu bệnh nhân phải kèm PIN bốn chữ số hoặc mã QR của đúng điểm dịch vụ. Mã được sinh từ khóa riêng của phòng theo ngày và ca địa phương `Asia/Ho_Chi_Minh`; độ dài ca là cấu hình `ROOM_VERIFY_SHIFT_HOURS`. Nhân viên chỉ xem mã phòng đang được phân công. Bệnh nhân chỉ xem lượt khám của hồ sơ thuộc tài khoản mình.
+- Quan hệ `StepConstraint` loại `PRECEDES` đang bật và `STRICT` chặn bắt đầu bước sau tới khi bước trước `COMPLETED`. Khi AI đề xuất thứ tự chưa đúng, backend sắp lại theo các quan hệ đang lưu, giữ ưu tiên AI giữa các bước độc lập. `stage_level`/`parallel_group` là nhãn dữ liệu, không tự tạo chỉ định hoặc điều kiện lâm sàng mới. Gói mẫu lưu mức giới hạn 8/15/25/35 dịch vụ trong CSDL.
+- Bác sĩ chỉ định thêm dịch vụ cho lượt đang mở; không cho thêm dịch vụ đã có, dịch vụ ngừng hoạt động hoặc cặp dịch vụ thuộc quan hệ `MUTEX` đang bật và `STRICT`. Chỉ định và nhật ký cùng transaction; không bỏ qua mã dịch vụ sai.
+- Lộ trình tính lại có trạng thái `PROPOSED`; lộ trình cũ còn `ACTIVE` cho tới khi bệnh nhân hoặc người được hỗ trợ xác nhận. Không tự áp dụng đề xuất mới.

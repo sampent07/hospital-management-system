@@ -8,8 +8,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from seed.account_names import find_seed_account
-
 from app.core.database import SessionLocal
 from app.models import Account
 from app.schemas.admin import AccountCreate
@@ -17,12 +15,16 @@ from app.schemas.auth import RegisterPatientRequest
 from app.services.admin_service import AdminService
 from app.services.auth_service import AuthService
 
+from seed.account_names import find_seed_account
+
 
 def create_access_test_accounts(password):
     """Nhận mật khẩu mẫu, tạo bác sĩ/điều phối viên/bệnh nhân nếu thiếu; trả tên mới, lỗi nếu thiếu Admin."""
     created = []
     with SessionLocal() as db:
-        actor = db.query(Account).filter_by(role="ADMIN", status="ACTIVE").first()
+        actor = (
+            db.query(Account).filter_by(role="SYSTEM_ADMIN", status="ACTIVE").first()
+        )
         if actor is None:
             raise ValueError("Cần có Admin đang hoạt động trước khi tạo tài khoản thử.")
         if not find_seed_account(db, "doctor-lock-test"):

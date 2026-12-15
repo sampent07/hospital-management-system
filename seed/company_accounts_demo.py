@@ -16,7 +16,9 @@ from app.services.company_account_service import CompanyAccountService
 def load(password):
     """Nạp bốn trạng thái demo qua service; mật khẩu nhận ngoài code, không ghi log."""
     with SessionLocal() as db:
-        actor = db.query(Account).filter_by(role="ADMIN", status="ACTIVE").first()
+        actor = (
+            db.query(Account).filter_by(role="SYSTEM_ADMIN", status="ACTIVE").first()
+        )
         if actor is None:
             raise ValueError("Cần có Admin hoạt động trước khi nạp demo.")
         service = CompanyAccountService(db)
@@ -62,7 +64,7 @@ def load(password):
                     ),
                     actor.id,
                 )
-            print(username, status)
+            print(username, "ACTIVE / PENDING AUDIT" if status == "PENDING" else status)
 
 
 if __name__ == "__main__":

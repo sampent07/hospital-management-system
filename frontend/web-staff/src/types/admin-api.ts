@@ -1,11 +1,18 @@
 // Tự động sinh bởi backend/generate_admin_types.py. Không sửa tay.
+export type AccountChangeWrite = {
+  "current_password": string;
+  "purpose": "PASSWORD" | "PHONE" | "EMAIL" | "REPRESENTATIVE" | "LINK_PATIENT";
+  "value": string;
+  "identity"?: string | null;
+};
+
 export type AccountCreate = {
   "professional_profile"?: ProfessionalProfileWrite | null;
   "transfer_reason"?: string | null;
   "username": string;
   "full_name": string;
   "password": string;
-  "role": "DOCTOR" | "COORDINATOR" | "PATIENT";
+  "role": "DOCTOR" | "COORDINATOR" | "PATIENT" | "HOSPITAL_MANAGER";
   "status"?: "ACTIVE";
   "employee_code"?: string | null;
   "assigned_service_point_id"?: string | null;
@@ -36,7 +43,7 @@ export type AccountUpdate = {
   "disable_note"?: string | null;
   "professional_profile"?: ProfessionalProfileWrite | null;
   "transfer_reason"?: string | null;
-  "role": "DOCTOR" | "COORDINATOR" | "PATIENT" | "COMPANY";
+  "role": "DOCTOR" | "COORDINATOR" | "PATIENT" | "COMPANY" | "HOSPITAL_MANAGER";
   "status": "ACTIVE" | "DISABLED" | "DELETED";
   "assigned_service_point_id"?: string | null;
   "full_name"?: string | null;
@@ -44,6 +51,67 @@ export type AccountUpdate = {
   "license_number"?: string | null;
   "degree_name"?: string | null;
   "qualified_service_point_ids"?: Array<string> | null;
+};
+
+export type AssignWrite = {
+  "patient_ids": Array<string>;
+};
+
+export type BatchWrite = {
+  "registration_id": string;
+  "name": string;
+  "valid_from": string;
+  "valid_to": string;
+};
+
+export type BookWrite = {
+  "slot_id": string;
+  "expected_version": number;
+};
+
+export type BusinessDay = {
+  "date": string;
+  "individual_value": number;
+  "company_value": number;
+  "individual_packages": number;
+  "company_slots": number;
+};
+
+export type BusinessSummary = {
+  "start_date": string;
+  "end_date": string;
+  "generated_at": string;
+  "individual_value": number;
+  "company_value": number;
+  "individual_packages": number;
+  "reserved_slots": number;
+  "used_slots": number;
+  "expired_unused_slots": number;
+  "utilization_percent": number;
+  "missing_price_records": number;
+  "avg_stay_minutes": number | null;
+  "days": Array<BusinessDay>;
+  "capacity": Array<CapacityRow>;
+};
+
+export type CancelBookingWrite = {
+  "expected_version": number;
+};
+
+export type CapacityRow = {
+  "service_point_id": string;
+  "name": string;
+  "places": number;
+  "scheduled_minutes": number | null;
+  "estimated_slots": number | null;
+  "committed_services": number;
+  "requested_services": number;
+  "remaining_slots": number | null;
+  "occupancy_percent": number | null;
+};
+
+export type CheckinWrite = {
+  "token": string;
 };
 
 export type CompanyAccountProfile = {
@@ -64,7 +132,7 @@ export type CompanyAccountWrite = {
 
 export type CompanyOnlineReceipt = {
   "id": string;
-  "status": "PENDING";
+  "status": "PENDING" | "ACTIVE";
 };
 
 export type CompanyOnlineWrite = {
@@ -100,6 +168,8 @@ export type ConstraintWrite = {
   "change_reason"?: string | null;
   "code": string;
   "name": string;
+  "stage_level"?: number | null;
+  "parallel_group"?: string | null;
   "kind": "constraints";
   "description"?: string | null;
   "constraint_level"?: "STRICT" | "WARNING";
@@ -109,6 +179,12 @@ export type ConstraintWrite = {
   "target_id": string;
   "package_tier_id"?: string | null;
   "status"?: "ACTIVE" | "DISABLED";
+};
+
+export type CsvImportWrite = {
+  "content": string;
+  "preview"?: boolean;
+  "batch_id"?: string | null;
 };
 
 export type DashboardResponse = {
@@ -166,6 +242,8 @@ export type ExamServiceWrite = {
   "code": string;
   "name": string;
   "kind": "exam-services";
+  "stage_level"?: number | null;
+  "parallel_group"?: string | null;
   "category": string;
   "description"?: string | null;
   "default_service_point_id": string;
@@ -269,6 +347,15 @@ export type RegistrationWrite = {
   "status"?: "ACTIVE" | "DISABLED";
 };
 
+export type ResendWrite = {
+  "username": string;
+  "password": string;
+};
+
+export type ReviewReason = {
+  "reason": string;
+};
+
 export type RoomCoverage = {
   "service_point_id": string;
   "required_doctors": number;
@@ -314,6 +401,12 @@ export type SettingWrite = {
   "value": number;
 };
 
+export type SlotWrite = {
+  "starts_at": string;
+  "ends_at": string;
+  "capacity": number;
+};
+
 export type TierWrite = {
   "change_reason"?: string | null;
   "code": string;
@@ -321,6 +414,9 @@ export type TierWrite = {
   "kind": "package-tiers";
   "description"?: string | null;
   "tier_order": number;
+  "max_services"?: number | null;
+  "required_service_ids"?: Array<string>;
+  "excluded_service_ids"?: Array<string>;
 };
 
 export type TokenResponse = {
@@ -343,6 +439,18 @@ export type ValidationError = {
 export type ValidationResponse = {
   "valid": boolean;
   "issues": Array<string>;
+};
+
+export type VerificationReceipt = {
+  "id": string;
+  "status"?: "UNVERIFIED";
+  "expires_at": string;
+  "demo_code"?: string | null;
+};
+
+export type VerifyWrite = {
+  "challenge_id": string;
+  "code": string;
 };
 
 export type VisitStatusSummary = {

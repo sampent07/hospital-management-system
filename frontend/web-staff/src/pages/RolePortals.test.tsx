@@ -40,7 +40,7 @@ it.each(['DOCTOR', 'COORDINATOR'])('routes %s from one login to read-only profil
 
 it('returns a patient to the shared login after session revocation', async () => {
   let revoked = false;
-  fetchMock.mockImplementation(async url => String(url).endsWith('/login') ? json({ role: 'PATIENT', access_token: 'sample', full_name: 'Người mẫu', account_id: 'patient' }) : revoked ? json({ message: 'Phiên đã bị thu hồi.' }, 401) : json({ public_code: 'ID1', username: 'sample.patient', full_name: 'Người mẫu', status: 'ACTIVE' }));
+  fetchMock.mockImplementation(async url => String(url).endsWith('/login') ? json({ role: 'PATIENT', access_token: 'sample', full_name: 'Người mẫu', account_id: 'patient' }) : revoked ? json({ message: 'Phiên đã bị thu hồi.' }, 401) : String(url).includes('/enterprise-packages') || String(url).includes('/patients/me/visits') ? json({items:[],total:0,page:1,page_size:12}) : json({ public_code: 'ID1', username: 'sample.patient', full_name: 'Người mẫu', status: 'ACTIVE' }));
   render(<AdminApp/>); signIn();
   await screen.findByText('ID1'); revoked = true;
   fireEvent.click(screen.getByRole('button', { name: vi.refresh }));

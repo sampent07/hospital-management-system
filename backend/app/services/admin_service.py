@@ -16,6 +16,7 @@ from app.core.exceptions import (
     InvalidStatusTransition,
     PermissionDenied,
 )
+from app.core.permissions import RESOURCE_PERMISSIONS, assert_permission
 from app.core.security import get_password_hash
 from app.models import (
     Account,
@@ -168,7 +169,9 @@ class AdminService:
         if self.repo.get(ServicePoint, point_id).status != "ACTIVE":
             raise ConstraintViolation("Điểm phụ trách phải đang hoạt động.")
 
-    def list_records(self, resource: str, filters: RecordFilters):
+    def list_records(
+        self, resource: str, filters: RecordFilters, role: str | None = None
+    ):
         """Lọc danh sách theo ngày cơ sở; trả phân trang, ném lỗi nếu ngày không hợp lệ."""
         if (
             filters.start_date
@@ -186,6 +189,8 @@ class AdminService:
         values = filters.model_dump()
         now = get_utc_now()
         values["as_of"] = now
+        if resource == "constraints" and role:
+            values["scope_group"] = "TECH" if role == "SYSTEM_ADMIN" else "PACKAGE"
         zone = ZoneInfo(settings.FACILITY_TIMEZONE)
         if filters.start_date:
             values["start"] = datetime.combine(
@@ -212,6 +217,15 @@ class AdminService:
             }
             for item in result["items"]:
                 item.update(coverage.get(item["id"], {}))
+        if resource == "companies" and role == "HOSPITAL_MANAGER":
+            for item in result["items"]:
+                item.pop("linked_accounts", None)
+        if resource == "company-requests":
+            prices = self.repo.request_prices([item["id"] for item in result["items"]])
+            for item in result["items"]:
+                item["estimated_total_value"] = (
+                    float(prices.get(item["id"], 0)) * item["quantity_registered"]
+                )
         if resource == "registrations":
             for item in result["items"]:
                 starts = datetime.fromisoformat(item["valid_from"])
@@ -235,7 +249,7 @@ class AdminService:
         try:
             self._lock_actor(actor_id)
             account = self.repo.get(Account, account_id, lock=True)
-            if account.role == "ADMIN":
+            if account.role in {"ADMIN", "SYSTEM_ADMIN"}:
                 raise PermissionDenied(
                     "Tài khoản Admin không thuộc phạm vi kiểm soát tài khoản nhân sự."
                 )
@@ -449,7 +463,30 @@ class AdminService:
         if resource != request.kind:
             raise ConstraintViolation("Loại dữ liệu không khớp danh mục.")
         try:
-            self._lock_actor(actor_id)
+            permission = RESOURCE_PERMISSIONS.get(resource, "unavailable")
+            if request.kind == "constraints":
+                permission = (
+                    "constraint:tech_manage"
+                    if request.scope == "STEP"
+                    else "constraint:package_manage"
+                )
+                if record_id:
+                    old_rule = next(
+                        (
+                            r
+                            for r in self.repo.rules()
+                            if r["constraint_id"] == record_id
+                        ),
+                        None,
+                    )
+                    if old_rule:
+                        self._lock_actor(
+                            actor_id,
+                            "constraint:tech_manage"
+                            if old_rule["scope"] == "STEP"
+                            else "constraint:package_manage",
+                        )
+            self._lock_actor(actor_id, permission)
             data = request.model_dump(exclude={"kind"})
             if (
                 resource == "service-points"
@@ -464,6 +501,10 @@ class AdminService:
             self._validate_references(resource, data, record_id)
             model = CATALOG_MODELS[resource]
             row = self.repo.get(model, record_id, lock=True) if record_id else model()
+            if resource == "registrations" and not record_id:
+                row.agreed_unit_price = self.repo.get(
+                    Package, data["package_id"]
+                ).base_price
             if resource == "registrations" and record_id:
                 starts = row.valid_from.replace(tzinfo=row.valid_from.tzinfo or UTC)
                 if get_utc_now() >= starts:
@@ -513,6 +554,8 @@ class AdminService:
             for key, value in data.items():
                 if key not in special:
                     setattr(row, key, value)
+            if resource == "constraints":
+                row.updated_by_id, row.updated_at = actor_id, get_utc_now()
             self.db.add(row)
             self.db.flush()
             if resource == "packages":
@@ -520,7 +563,7 @@ class AdminService:
             if resource == "constraints":
                 self.repo.replace_rule(row.id, data)
             self.db.flush()
-            if resource in {"packages", "constraints"}:
+            if resource in {"packages", "constraints", "package-tiers"}:
                 issues = self.validate_constraints()["issues"]
                 if issues:
                     raise ConstraintViolation(
@@ -662,6 +705,19 @@ class AdminService:
                         ):
                             continue
                     raise ConstraintViolation("Dữ liệu tham chiếu phải đang hoạt động.")
+        if resource == "package-tiers":
+            required, excluded = (
+                set(data["required_service_ids"]),
+                set(data["excluded_service_ids"]),
+            )
+            if required & excluded:
+                raise ConstraintViolation(
+                    "Dịch vụ không thể vừa bắt buộc vừa bị loại trừ."
+                )
+            if data["max_services"] and len(required) > data["max_services"]:
+                raise ConstraintViolation("Số dịch vụ bắt buộc vượt giới hạn cấp độ.")
+            for service_id in required | excluded:
+                self.repo.get(ExamService, service_id)
         if resource == "packages":
             if record_id and self.repo.package_has_visits(record_id):
                 existing = self.repo.get(Package, record_id)
@@ -810,6 +866,14 @@ class AdminService:
     def _package_issues(package, rules: list[dict]):
         ids = {part.exam_service_id for part in package.service_items}
         issues = []
+        tier = package.tier
+        if tier:
+            if tier.max_services and len(ids) > tier.max_services:
+                issues.append(f"{package.name}: vượt số dịch vụ tối đa của cấp độ.")
+            if not set(tier.required_service_ids or []).issubset(ids):
+                issues.append(f"{package.name}: thiếu dịch vụ bắt buộc của cấp độ.")
+            if set(tier.excluded_service_ids or []) & ids:
+                issues.append(f"{package.name}: chứa dịch vụ bị cấp độ loại trừ.")
         allowed_tiers = {
             r["target_id"]
             for r in rules
@@ -1152,7 +1216,7 @@ class AdminService:
                 f"Giá trị phải nằm trong {low}–{high}; thời gian phải là số nguyên."
             )
         try:
-            self._lock_actor(actor_id)
+            self._lock_actor(actor_id, "system:config")
             row = self.repo.setting(key)
             old = row.value if row else getattr(settings, key)
             if row is None:
@@ -1235,7 +1299,8 @@ class AdminService:
             )
         )
 
-    def _lock_actor(self, actor_id: str):
-        admins = self.repo.active_admins()
-        if not any(account.id == actor_id for account in admins):
+    def _lock_actor(self, actor_id: str, permission: str = "account:manage"):
+        actor = self.repo.get(Account, actor_id, lock=True)
+        if actor.status != "ACTIVE":
             raise PermissionDenied("Tài khoản quản trị không còn hoạt động.")
+        assert_permission(actor.role, permission)

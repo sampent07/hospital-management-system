@@ -1,0 +1,27 @@
+{
+  "sample_data_only": true,
+  "exam_services": [
+    {"code": "DV-XN-MAU", "stage_level": 1},
+    {"code": "DV-DUONG-HUYET", "stage_level": 1},
+    {"code": "DV-NUOC-TIEU", "stage_level": 1},
+    {"code": "DV-SA-BUNG", "stage_level": 1},
+    {"code": "DV-XQ-NGUC", "stage_level": 2, "parallel_group": "INDEPENDENT_DIAGNOSTICS"},
+    {"code": "DV-DIEN-TIM", "stage_level": 2, "parallel_group": "INDEPENDENT_DIAGNOSTICS"},
+    {"code": "DV-MAT", "stage_level": 2, "parallel_group": "INDEPENDENT_DIAGNOSTICS"},
+    {"code": "DV-RHM", "stage_level": 2, "parallel_group": "INDEPENDENT_DIAGNOSTICS"},
+    {"code": "DV-TMH", "stage_level": 2},
+    {"code": "DV-CO-XUONG", "stage_level": 2},
+    {"code": "DV-TIM-MACH", "stage_level": 2},
+    {"code": "DV-HO-HAP", "stage_level": 2},
+    {"code": "DV-DINH-DUONG", "stage_level": 2},
+    {"code": "DV-CHUC-NANG-GAN", "stage_level": 2},
+    {"code": "DV-CHUC-NANG-THAN", "stage_level": 2},
+    {"code": "DV-DA-LIEU", "stage_level": 2},
+    {"code": "DV-MO-MAU", "stage_level": 2},
+    {"code": "DV-NOI", "stage_level": 3}
+  ],
+  "service_constraints": [
+    {"code": "DEMO-STEP-BLOOD-BEFORE-INTERNAL", "name": "Hoàn tất xét nghiệm máu trước khám Nội tổng hợp", "type": "PRECEDES", "source_code": "DV-XN-MAU", "target_code": "DV-NOI", "description": "Trong gói mẫu có cả hai dịch vụ, xét nghiệm máu phải được hoàn tất trước bước khám Nội tổng hợp. Bác sĩ xác nhận kết quả chuyên môn; hệ thống chỉ kiểm tra thứ tự tiến độ."},
+    {"code": "DEMO-STEP-ULTRASOUND-BEFORE-INTERNAL", "name": "Hoàn tất siêu âm bụng trước khám Nội tổng hợp", "type": "PRECEDES", "source_code": "DV-SA-BUNG", "target_code": "DV-NOI", "description": "Trong gói mẫu có cả hai dịch vụ, siêu âm bụng được hoàn tất trước bước khám Nội tổng hợp. Đây là thứ tự vận hành mẫu, không thay thế chỉ định của bác sĩ."}
+  ]
+}

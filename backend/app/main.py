@@ -1,7 +1,7 @@
 import asyncio
 import uuid
 
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.api import api_router
@@ -30,8 +30,16 @@ if settings.BACKEND_CORS_ORIGINS:
         allow_headers=["*"],
     )
 
+
 # Đăng ký Exception Handler toàn cục
-app.add_exception_handler(AppException, app_exception_handler)
+async def handle_app_exception(request: Request, exc: Exception):
+    """Đưa ngoại lệ nghiệp vụ qua handler chuẩn sau khi FastAPI phân loại."""
+    if not isinstance(exc, AppException):
+        raise exc
+    return await app_exception_handler(request, exc)
+
+
+app.add_exception_handler(AppException, handle_app_exception)
 
 # Đăng ký Router API v1
 app.include_router(api_router, prefix=settings.API_V1_STR)
@@ -55,7 +63,7 @@ async def admin_events(websocket: WebSocket):
         token = message.get("token", "")
         with SessionLocal() as db:
             payload = get_current_user_payload(token, db)
-            require_permission("dashboard:view")(payload)
+            require_permission("admin:access")(payload)
         ws_manager.admin_connections[websocket] = token
         from app.core.database import get_utc_now
 

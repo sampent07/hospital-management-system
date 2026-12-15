@@ -145,11 +145,13 @@ class AdminRepository:
         if resource == "company-accounts":
             query = query.filter(Account.role == "COMPANY")
         if resource == "staff-accounts":
-            query = query.filter(Account.role.in_(["DOCTOR", "COORDINATOR"]))
+            query = query.filter(
+                Account.role.in_(["DOCTOR", "COORDINATOR", "HOSPITAL_MANAGER"])
+            )
         if resource == "patient-accounts":
             query = query.filter(Account.role == "PATIENT")
         if resource in {"accounts", "staff-accounts", "patient-accounts"}:
-            query = query.filter(Account.role != "ADMIN")
+            query = query.filter(Account.role.notin_(["ADMIN", "SYSTEM_ADMIN"]))
         columns = [
             getattr(model, name)
             for name in (
@@ -247,6 +249,13 @@ class AdminRepository:
             if matches:
                 query = query.filter(or_(*matches))
         filters = filters or {}
+        if resource == "constraints" and filters.get("scope_group"):
+            technical_ids: Query = self.db.query(StepConstraint.constraint_id)
+            query = query.filter(
+                Constraint.id.in_(technical_ids)
+                if filters["scope_group"] == "TECH"
+                else Constraint.id.notin_(technical_ids)
+            )
         if resource == "registrations" and status in {"APPROVED", "ONGOING", "EXPIRED"}:
             now = filters["as_of"]
             lifecycle = case(
@@ -461,10 +470,10 @@ class AdminRepository:
                 if record is None:
                     row["target_record"] = "Bản ghi không còn tồn tại"
                     continue
-                person = people.get(
-                    getattr(record, "account_id", None)
-                    or getattr(record, "recipient_account_id", None)
+                person_id = getattr(record, "account_id", None) or getattr(
+                    record, "recipient_account_id", None
                 )
+                person = people.get(person_id) if isinstance(person_id, str) else None
                 code = (
                     getattr(record, "public_code", None)
                     or getattr(record, "display_code", None)
@@ -584,10 +593,24 @@ class AdminRepository:
 
     def registration_counts(self, ids: list[str]) -> dict[str, int]:
         """Đếm lượt sử dụng hợp đồng bằng một truy vấn tổng hợp."""
-        return dict(
+        rows = (
             self.db.query(Visit.company_registration_id, func.count(Visit.id))
             .filter(Visit.company_registration_id.in_(ids), Visit.status != "CANCELLED")
             .group_by(Visit.company_registration_id)
+            .all()
+        )
+        return {
+            registration_id: int(count)
+            for registration_id, count in rows
+            if registration_id is not None
+        }
+
+    def request_prices(self, ids):
+        """Lấy giá dự kiến của các yêu cầu trên trang bằng một truy vấn."""
+        return dict(
+            self.db.query(CompanyOnlineRequest.id, Package.base_price)
+            .join(Package, CompanyOnlineRequest.package_id == Package.id)
+            .filter(CompanyOnlineRequest.id.in_(ids))
             .all()
         )
 
@@ -595,7 +618,7 @@ class AdminRepository:
         """Khóa các Admin đang hoạt động để bảo vệ quản trị viên cuối cùng."""
         return (
             self.db.query(Account)
-            .filter(Account.role == "ADMIN", Account.status == "ACTIVE")
+            .filter(Account.role == "SYSTEM_ADMIN", Account.status == "ACTIVE")
             .order_by(Account.id)
             .with_for_update()
             .all()
@@ -723,7 +746,7 @@ class AdminRepository:
 
     def report_progress(self, visit_ids):
         """Trả chi tiết dịch vụ cho một trang báo cáo bằng một truy vấn chung."""
-        result = {}
+        result: dict[str, list[dict[str, Any]]] = {}
         rows: Any = (
             self.db.query(VisitProgress, ExamService.name, ServicePoint.name)
             .join(ExamService, VisitProgress.exam_service_id == ExamService.id)

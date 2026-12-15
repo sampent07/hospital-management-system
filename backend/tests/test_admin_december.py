@@ -62,11 +62,11 @@ def test_registration_edit_uses_original_start(db_session, monkeypatch, days):
     service = AdminService(db_session)
     if days <= 0:
         with pytest.raises(ConstraintViolation, match="không thể chỉnh sửa"):
-            service.save_catalog("registrations", request, ADMIN, "r")
+            service.save_catalog("registrations", request, "acc-manager-01", "r")
         assert db_session.get(CompanyPackageRegistration, "r").quantity_registered == 10
         assert db_session.query(SystemLog).count() == 0
     else:
-        service.save_catalog("registrations", request, ADMIN, "r")
+        service.save_catalog("registrations", request, "acc-manager-01", "r")
         audit = db_session.query(SystemLog).one().details
         assert audit["before"]["quantity_registered"] == 10
         assert audit["after"]["quantity_registered"] == 20

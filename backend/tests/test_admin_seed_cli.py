@@ -131,7 +131,7 @@ def test_reseeding_preserves_existing_password_and_records(
             Account(
                 username=username,
                 full_name="Admin mẫu",
-                role="ADMIN",
+                role="SYSTEM_ADMIN",
                 status="ACTIVE",
                 hashed_password=original_hash,
                 session_version=4,
@@ -153,7 +153,7 @@ def test_reseeding_preserves_existing_password_and_records(
             assert all(
                 patient.account.role == "PATIENT" for patient in db.query(Patient)
             )
-            assert db.query(Account).filter(Account.role == "ADMIN").count() == 1
+            assert db.query(Account).filter(Account.role == "SYSTEM_ADMIN").count() == 1
             assert db.query(SystemLog).count() == 1
             assert db.query(CompanyPackageRegistration).count() == 6
             assert {visit.reception_channel for visit in db.query(Visit)} == {

@@ -11,7 +11,7 @@ from app.repositories.admin_repository import AdminRepository, record_dict
 
 
 class CompanyOnlineRepository(AdminRepository):
-    def packages(self, page, size):
+    def enterprise_packages(self, page, size):
         """Trả danh sách gói doanh nghiệp hoạt động có giá hợp lệ, có phân trang."""
         query = self.db.query(Package).filter(
             Package.status == "ACTIVE",

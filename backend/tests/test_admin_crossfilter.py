@@ -39,6 +39,9 @@ def add_visit(db, code, at, status="REGISTERED", point="sp-internal", **extra):
 
 
 def test_crossfilter_uses_admission_date_for_every_visit_metric(client, db_session):
+    client.headers["Authorization"] = "Bearer " + create_access_token(
+        "acc-manager-01", "HOSPITAL_MANAGER"
+    )
     boundary = datetime(2026, 11, 25, 17, tzinfo=UTC)
     _, old = add_visit(
         db_session, "PREVIOUS", boundary - timedelta(seconds=1), "COMPLETED"
@@ -122,7 +125,11 @@ def test_company_filter_and_export_do_not_mix_companies_or_individuals(
     add_visit(db_session, "INDIVIDUAL", when)
     db_session.commit()
     trend = client.get(
-        "/admin/dashboard-stats?start_date=2026-11-26&end_date=2026-11-27"
+        "/admin/dashboard-stats?start_date=2026-11-26&end_date=2026-11-27",
+        headers={
+            "Authorization": "Bearer "
+            + create_access_token("acc-manager-01", "HOSPITAL_MANAGER")
+        },
     ).json()["trend"]
     assert trend[0]["enterprise"] == 2
     assert trend[0]["individual"] == 1
@@ -130,19 +137,47 @@ def test_company_filter_and_export_do_not_mix_companies_or_individuals(
     assert trend[1]["enterprise"] == trend[1]["individual"] == 0
 
     response = client.get(
-        "/admin/visits?company_id=A&visit_kind=ENTERPRISE&start_date=2026-11-26&end_date=2026-11-26"
+        "/admin/visits?company_id=A&visit_kind=ENTERPRISE&start_date=2026-11-26&end_date=2026-11-26",
+        headers={
+            "Authorization": "Bearer "
+            + create_access_token("acc-manager-01", "HOSPITAL_MANAGER")
+        },
     )
     assert response.json()["total"] == 1
     assert response.json()["items"][0]["company_name"] == "Công ty A"
-    csv = client.get("/admin/company-visits.csv?company_id=A").text
+    csv = client.get(
+        "/admin/company-visits.csv?company_id=A",
+        headers={
+            "Authorization": "Bearer "
+            + create_access_token("acc-manager-01", "HOSPITAL_MANAGER")
+        },
+    ).text
     assert response.json()["items"][0]["display_code"] in csv
     assert "Công ty B" not in csv
     assert (
         db_session.query(Visit).filter_by(visit_code="INDIVIDUAL").one().display_code
         not in csv
     )
-    assert client.get("/admin/company-visits.csv").status_code == 400
-    assert client.get("/admin/visits?visit_kind=INDIVIDUAL").json()["total"] == 1
+    assert (
+        client.get(
+            "/admin/company-visits.csv",
+            headers={
+                "Authorization": "Bearer "
+                + create_access_token("acc-manager-01", "HOSPITAL_MANAGER")
+            },
+        ).status_code
+        == 400
+    )
+    assert (
+        client.get(
+            "/admin/visits?visit_kind=INDIVIDUAL",
+            headers={
+                "Authorization": "Bearer "
+                + create_access_token("acc-manager-01", "HOSPITAL_MANAGER")
+            },
+        ).json()["total"]
+        == 1
+    )
 
 
 def test_profile_submission_creates_real_private_notification_and_read_is_persistent(

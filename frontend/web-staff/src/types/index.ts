@@ -1,4 +1,4 @@
-export type Role = 'ADMIN' | 'COORDINATOR' | 'DOCTOR' | 'PATIENT';
+export type Role = 'SYSTEM_ADMIN' | 'HOSPITAL_MANAGER' | 'COMPANY' | 'COORDINATOR' | 'DOCTOR' | 'PATIENT';
 
 export interface Account {
   id: string;
@@ -29,6 +29,8 @@ export interface QueuePatient {
   queuedAt: string;
   status: 'WAITING' | 'IN_PROGRESS' | 'COMPLETED';
   version: number;
+  patientArrivedAt?: string | null;
+  patientReportedDoneAt?: string | null;
 }
 
 export interface ServicePointQueueSummary {

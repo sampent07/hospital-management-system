@@ -134,6 +134,7 @@ export const MyServicePoint: React.FC<MyServicePointProps> = ({
                         )}
                       </div>
                       <span className="text-xs text-slate-500 font-mono">Mã khám: {p.visitCode}</span>
+                      {p.patientReportedDoneAt && <span className="block mt-1 text-xs font-semibold text-blue-700">Bệnh nhân báo đã thực hiện xong · Cần kiểm tra và xác nhận</span>}
                     </div>
                     <span className="text-xs font-mono font-bold bg-white px-2 py-1 rounded border border-slate-200">
                       STT: #{p.queueNumber}
@@ -194,6 +195,8 @@ export const MyServicePoint: React.FC<MyServicePointProps> = ({
                       <div className="text-[11px] text-slate-500 mt-0.5">
                         Giờ vào hàng: {formatFacilityTimeOnly(p.queuedAt)}
                       </div>
+                      {p.patientArrivedAt && <span className="text-xs font-semibold text-amber-700">Bệnh nhân đã báo có mặt tại phòng</span>}
+                      {p.patientReportedDoneAt && <span className="block text-xs font-semibold text-blue-700">Bệnh nhân nhắc đã thực hiện xong · Cần kiểm tra</span>}
                     </div>
                     <span className="text-xs font-mono font-bold bg-white px-2 py-0.5 rounded border border-slate-200">
                       STT {p.queueNumber}

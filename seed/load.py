@@ -1,127 +1,122 @@
+"""Nạp seed nguyên tử; schema phải được chuẩn bị bằng Alembic trước."""
+
 import json
-import os
 import sys
-from datetime import datetime, date
+from datetime import date
+from pathlib import Path
 
-# Thêm đường dẫn backend vào sys.path
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "backend")))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 
-from app.core.database import SessionLocal, Base, engine, get_utc_now
+from app.core.database import SessionLocal
 from app.core.security import get_password_hash
 from app.models import (
     Account,
-    StaffMember,
     Doctor,
-    ServicePoint,
     ExamService,
-    PackageTier,
     Package,
     PackageServiceItem,
+    PackageTier,
     Patient,
-    Constraint,
+    ServicePoint,
+    StaffMember,
+    SystemLog,
 )
 
 
-def load_seed_data():
-    print("=== ĐANG NẠP DỮ LIỆU MẪU (SEED DATA) ===")
-    Base.metadata.create_all(bind=engine)
-    db = SessionLocal()
+def insert_catalog(db, model, rows):
+    """Thêm bản ghi thiếu theo ID; xung đột mã sẽ rollback cả lần nạp."""
+    for row in rows:
+        if db.get(model, row["id"]) is None:
+            db.add(model(**row))
+    db.flush()
 
-    seed_file = os.path.join(os.path.dirname(__file__), "seed_data.json")
-    with open(seed_file, "r", encoding="utf-8") as f:
-        data = json.load(f)
 
-    # 1. Điểm dịch vụ
-    print("-> Nạp điểm dịch vụ...")
-    for sp_data in data["service_points"]:
-        sp = db.query(ServicePoint).filter(ServicePoint.id == sp_data["id"]).first()
-        if not sp:
-            sp = ServicePoint(**sp_data)
-            db.add(sp)
-    db.commit()
-
-    # 2. Dịch vụ khám
-    print("-> Nạp danh mục dịch vụ khám...")
-    for es_data in data["exam_services"]:
-        es = db.query(ExamService).filter(ExamService.id == es_data["id"]).first()
-        if not es:
-            es = ExamService(**es_data)
-            db.add(es)
-    db.commit()
-
-    # 3. Cấp độ gói
-    print("-> Nạp cấp độ gói...")
-    for tier_data in data["package_tiers"]:
-        tier = db.query(PackageTier).filter(PackageTier.id == tier_data["id"]).first()
-        if not tier:
-            tier = PackageTier(**tier_data)
-            db.add(tier)
-    db.commit()
-
-    # 4. Gói khám và bảng nối dịch vụ
-    print("-> Nạp gói khám...")
-    for pkg_data in data["packages"]:
-        pkg = db.query(Package).filter(Package.id == pkg_data["id"]).first()
-        if not pkg:
-            services = pkg_data.pop("services", [])
-            pkg = Package(**pkg_data)
-            db.add(pkg)
-            db.flush()
-            for s_id in services:
-                psi = PackageServiceItem(
-                    package_id=pkg.id,
-                    exam_service_id=s_id,
-                    is_mandatory=True
+def insert_packages(db, rows):
+    """Tạo gói cùng dịch vụ, không sửa gói đã tồn tại hoặc JSON đầu vào."""
+    for original in rows:
+        if db.get(Package, original["id"]) is not None:
+            continue
+        row = dict(original)
+        services = row.pop("services", [])
+        package = Package(**row)
+        db.add(package)
+        db.flush()
+        db.add_all(
+            [
+                PackageServiceItem(
+                    package_id=package.id, exam_service_id=service_id, is_mandatory=True
                 )
-                db.add(psi)
-    db.commit()
+                for service_id in dict.fromkeys(services)
+            ]
+        )
+    db.flush()
 
-    # 5. Tài khoản
-    print("-> Nạp tài khoản và nhân viên...")
-    for acc_data in data["accounts"]:
-        acc = db.query(Account).filter(Account.id == acc_data["id"]).first()
-        if not acc:
-            raw_password = acc_data.pop("password")
-            specialty = acc_data.pop("specialty", None)
-            license_number = acc_data.pop("license_number", None)
 
-            acc = Account(
-                hashed_password=get_password_hash(raw_password),
-                **acc_data
-            )
-            db.add(acc)
+def insert_accounts(db, rows):
+    """Tạo tài khoản thiếu và hồ sơ; không đổi mật khẩu tài khoản có sẵn."""
+    for original in rows:
+        if db.get(Account, original["id"]) is not None:
+            continue
+        row = dict(original)
+        password = row.pop("password")
+        specialty = row.pop("specialty", None)
+        license_number = row.pop("license_number", None)
+        if row["role"] == "ADMIN":
+            row["role"] = "SYSTEM_ADMIN"
+        account = Account(hashed_password=get_password_hash(password), **row)
+        db.add(account)
+        db.flush()
+        if account.role in {
+            "DOCTOR",
+            "COORDINATOR",
+            "SYSTEM_ADMIN",
+            "HOSPITAL_MANAGER",
+        }:
+            db.add(StaffMember(id=account.id, staff_type=account.role))
             db.flush()
-
-            if acc.role in ["DOCTOR", "COORDINATOR", "ADMIN"]:
-                staff = StaffMember(
-                    id=acc.id,
-                    staff_type=acc.role
-                )
-                db.add(staff)
-                db.flush()
-
-                if acc.role == "DOCTOR":
-                    doc = Doctor(
-                        id=acc.id,
+            if account.role == "DOCTOR":
+                db.add(
+                    Doctor(
+                        id=account.id,
                         specialty=specialty or "Đa khoa",
-                        license_number=license_number or "CCHN-001"
+                        license_number=license_number or "CCHN-001",
                     )
-                    db.add(doc)
-    db.commit()
+                )
+        db.add(
+            SystemLog(
+                actor_id=account.id,
+                action_type="ACCOUNT_CREATE",
+                target_type="accounts",
+                target_id=account.id,
+                details={"source": "shared_seed", "role": account.role},
+            )
+        )
+    db.flush()
 
-    # 6. Bệnh nhân mẫu
-    print("-> Nạp thông tin bệnh nhân...")
-    for pat_data in data["patients"]:
-        pat = db.query(Patient).filter(Patient.id == pat_data["id"]).first()
-        if not pat:
-            dob_str = pat_data.pop("date_of_birth")
-            dob = datetime.strptime(dob_str, "%Y-%m-%d").date()
-            pat = Patient(date_of_birth=dob, **pat_data)
-            db.add(pat)
-    db.commit()
 
-    db.close()
-    print("=== NẠP DỮ LIỆU MẪU HOÀN TẤT THÀNH CÔNG ===")
+def load_seed_data(seed_file=None, session_factory=None):
+    """Nạp JSON trong một transaction; lỗi dữ liệu hoàn tác toàn bộ lần nạp.
+
+    Nhận đường dẫn và session factory tùy chọn để kiểm thử độc lập. Không tạo schema,
+    không ghi đè tài khoản/danh mục hiện có và không in mật khẩu.
+    """
+    source = (
+        Path(seed_file) if seed_file else Path(__file__).with_name("seed_data.json")
+    )
+    data = json.loads(source.read_text(encoding="utf-8"))
+    factory = session_factory or SessionLocal
+    with factory() as db, db.begin():
+        insert_catalog(db, ServicePoint, data["service_points"])
+        insert_catalog(db, ExamService, data["exam_services"])
+        insert_catalog(db, PackageTier, data["package_tiers"])
+        insert_packages(db, data["packages"])
+        insert_accounts(db, data["accounts"])
+        patients = [
+            dict(row, date_of_birth=date.fromisoformat(row["date_of_birth"]))
+            for row in data["patients"]
+        ]
+        insert_catalog(db, Patient, patients)
+    print("Nạp dữ liệu mẫu thành công; giữ nguyên các bản ghi đã có.")
 
 
 if __name__ == "__main__":

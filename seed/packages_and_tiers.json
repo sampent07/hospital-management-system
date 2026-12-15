@@ -1,0 +1,231 @@
+{
+  "sample_data_only": true,
+  "researched_on": "2026-12-09",
+  "notes": "Tên nhóm/thành phần tham khảo nguồn bệnh viện; cấu hình cấp độ, giới hạn và giá do Smart OPD đặt cho demo. Không dùng làm chỉ định y khoa. COMPANY ánh xạ ENTERPRISE khi nạp.",
+  "sources": [
+    {
+      "url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+      "used_for": "Nhóm tổng quát, khám nội, mắt, tai mũi họng, xét nghiệm, hình ảnh."
+    },
+    {
+      "url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+      "used_for": "Tham khảo nhóm dịch vụ khám và xét nghiệm; không sao chép gói hay giá."
+    }
+  ],
+  "package_tiers": [
+    {
+      "tier_code": "BASIC",
+      "name": "Cơ bản",
+      "max_services": 8,
+      "description": "Cấu hình mẫu Smart OPD; giới hạn vận hành, không phải phân hạng chính thức của bệnh viện.",
+      "required_service_codes": [
+        "DV-NOI"
+      ],
+      "excluded_service_codes": []
+    },
+    {
+      "tier_code": "STANDARD",
+      "name": "Tiêu chuẩn",
+      "max_services": 15,
+      "description": "Cấu hình mẫu Smart OPD; giới hạn vận hành, không phải phân hạng chính thức của bệnh viện.",
+      "required_service_codes": [
+        "DV-NOI"
+      ],
+      "excluded_service_codes": []
+    },
+    {
+      "tier_code": "ADVANCED",
+      "name": "Nâng cao",
+      "max_services": 25,
+      "description": "Cấu hình mẫu Smart OPD; giới hạn vận hành, không phải phân hạng chính thức của bệnh viện.",
+      "required_service_codes": [
+        "DV-NOI"
+      ],
+      "excluded_service_codes": []
+    },
+    {
+      "tier_code": "VIP",
+      "name": "Chăm sóc toàn diện",
+      "max_services": 35,
+      "description": "Cấu hình mẫu Smart OPD; giới hạn vận hành, không phải phân hạng chính thức của bệnh viện.",
+      "required_service_codes": [
+        "DV-NOI"
+      ],
+      "excluded_service_codes": []
+    }
+  ],
+  "packages": [
+    {
+      "code": "DEMO-IND-BASIC",
+      "name": "Khám sức khỏe tổng quát cơ bản cá nhân · Mẫu",
+      "tier_code": "BASIC",
+      "package_type": "INDIVIDUAL",
+      "base_price": 900000,
+      "required_service_codes": [
+        "DV-NOI",
+        "DV-MAT",
+        "DV-TMH",
+        "DV-XN-MAU",
+        "DV-NUOC-TIEU",
+        "DV-XQ-NGUC"
+      ],
+      "excluded_service_codes": [],
+      "description": "Gói mẫu gồm Khám Nội tổng quát, Khám chuyên khoa Mắt, Khám Tai Mũi Họng, Tổng phân tích tế bào máu, Tổng phân tích nước tiểu, Chụp X-quang ngực thẳng. Giá chỉ phục vụ demo Smart OPD."
+    },
+    {
+      "code": "DEMO-COM-BASIC",
+      "name": "Khám sức khỏe tổng quát cơ bản doanh nghiệp · Mẫu",
+      "tier_code": "BASIC",
+      "package_type": "COMPANY",
+      "base_price": 900000,
+      "required_service_codes": [
+        "DV-NOI",
+        "DV-MAT",
+        "DV-TMH",
+        "DV-XN-MAU",
+        "DV-NUOC-TIEU",
+        "DV-XQ-NGUC"
+      ],
+      "excluded_service_codes": [],
+      "description": "Gói mẫu gồm Khám Nội tổng quát, Khám chuyên khoa Mắt, Khám Tai Mũi Họng, Tổng phân tích tế bào máu, Tổng phân tích nước tiểu, Chụp X-quang ngực thẳng. Giá chỉ phục vụ demo Smart OPD."
+    },
+    {
+      "code": "DEMO-IND-STANDARD",
+      "name": "Khám sức khỏe tổng quát tiêu chuẩn cá nhân · Mẫu",
+      "tier_code": "STANDARD",
+      "package_type": "INDIVIDUAL",
+      "base_price": 1500000,
+      "required_service_codes": [
+        "DV-NOI",
+        "DV-MAT",
+        "DV-TMH",
+        "DV-XN-MAU",
+        "DV-NUOC-TIEU",
+        "DV-XQ-NGUC",
+        "DV-SA-BUNG",
+        "DV-DUONG-HUYET",
+        "DV-MO-MAU"
+      ],
+      "excluded_service_codes": [],
+      "description": "Gói mẫu gồm Khám Nội tổng quát, Khám chuyên khoa Mắt, Khám Tai Mũi Họng, Tổng phân tích tế bào máu, Tổng phân tích nước tiểu, Chụp X-quang ngực thẳng, Siêu âm ổ bụng tổng quát, Xét nghiệm đường huyết, Xét nghiệm bộ mỡ máu. Giá chỉ phục vụ demo Smart OPD."
+    },
+    {
+      "code": "DEMO-COM-STANDARD",
+      "name": "Khám sức khỏe tổng quát tiêu chuẩn doanh nghiệp · Mẫu",
+      "tier_code": "STANDARD",
+      "package_type": "COMPANY",
+      "base_price": 1500000,
+      "required_service_codes": [
+        "DV-NOI",
+        "DV-MAT",
+        "DV-TMH",
+        "DV-XN-MAU",
+        "DV-NUOC-TIEU",
+        "DV-XQ-NGUC",
+        "DV-SA-BUNG",
+        "DV-DUONG-HUYET",
+        "DV-MO-MAU"
+      ],
+      "excluded_service_codes": [],
+      "description": "Gói mẫu gồm Khám Nội tổng quát, Khám chuyên khoa Mắt, Khám Tai Mũi Họng, Tổng phân tích tế bào máu, Tổng phân tích nước tiểu, Chụp X-quang ngực thẳng, Siêu âm ổ bụng tổng quát, Xét nghiệm đường huyết, Xét nghiệm bộ mỡ máu. Giá chỉ phục vụ demo Smart OPD."
+    },
+    {
+      "code": "DEMO-IND-ADVANCED",
+      "name": "Khám sức khỏe tổng quát nâng cao cá nhân · Mẫu",
+      "tier_code": "ADVANCED",
+      "package_type": "INDIVIDUAL",
+      "base_price": 2300000,
+      "required_service_codes": [
+        "DV-NOI",
+        "DV-MAT",
+        "DV-TMH",
+        "DV-XN-MAU",
+        "DV-NUOC-TIEU",
+        "DV-XQ-NGUC",
+        "DV-SA-BUNG",
+        "DV-DUONG-HUYET",
+        "DV-MO-MAU",
+        "DV-DIEN-TIM",
+        "DV-CHUC-NANG-GAN",
+        "DV-CHUC-NANG-THAN"
+      ],
+      "excluded_service_codes": [],
+      "description": "Gói mẫu gồm Khám Nội tổng quát, Khám chuyên khoa Mắt, Khám Tai Mũi Họng, Tổng phân tích tế bào máu, Tổng phân tích nước tiểu, Chụp X-quang ngực thẳng, Siêu âm ổ bụng tổng quát, Xét nghiệm đường huyết, Xét nghiệm bộ mỡ máu, Điện tâm đồ, Xét nghiệm chức năng gan, Xét nghiệm chức năng thận. Giá chỉ phục vụ demo Smart OPD."
+    },
+    {
+      "code": "DEMO-COM-ADVANCED",
+      "name": "Khám sức khỏe tổng quát nâng cao doanh nghiệp · Mẫu",
+      "tier_code": "ADVANCED",
+      "package_type": "COMPANY",
+      "base_price": 2300000,
+      "required_service_codes": [
+        "DV-NOI",
+        "DV-MAT",
+        "DV-TMH",
+        "DV-XN-MAU",
+        "DV-NUOC-TIEU",
+        "DV-XQ-NGUC",
+        "DV-SA-BUNG",
+        "DV-DUONG-HUYET",
+        "DV-MO-MAU",
+        "DV-DIEN-TIM",
+        "DV-CHUC-NANG-GAN",
+        "DV-CHUC-NANG-THAN"
+      ],
+      "excluded_service_codes": [],
+      "description": "Gói mẫu gồm Khám Nội tổng quát, Khám chuyên khoa Mắt, Khám Tai Mũi Họng, Tổng phân tích tế bào máu, Tổng phân tích nước tiểu, Chụp X-quang ngực thẳng, Siêu âm ổ bụng tổng quát, Xét nghiệm đường huyết, Xét nghiệm bộ mỡ máu, Điện tâm đồ, Xét nghiệm chức năng gan, Xét nghiệm chức năng thận. Giá chỉ phục vụ demo Smart OPD."
+    },
+    {
+      "code": "DEMO-IND-VIP",
+      "name": "Khám sức khỏe tổng quát toàn diện cá nhân · Mẫu",
+      "tier_code": "VIP",
+      "package_type": "INDIVIDUAL",
+      "base_price": 3200000,
+      "required_service_codes": [
+        "DV-NOI",
+        "DV-MAT",
+        "DV-TMH",
+        "DV-XN-MAU",
+        "DV-NUOC-TIEU",
+        "DV-XQ-NGUC",
+        "DV-SA-BUNG",
+        "DV-DUONG-HUYET",
+        "DV-MO-MAU",
+        "DV-DIEN-TIM",
+        "DV-CHUC-NANG-GAN",
+        "DV-CHUC-NANG-THAN",
+        "DV-RHM",
+        "DV-DA-LIEU",
+        "DV-DINH-DUONG"
+      ],
+      "excluded_service_codes": [],
+      "description": "Gói mẫu gồm Khám Nội tổng quát, Khám chuyên khoa Mắt, Khám Tai Mũi Họng, Tổng phân tích tế bào máu, Tổng phân tích nước tiểu, Chụp X-quang ngực thẳng, Siêu âm ổ bụng tổng quát, Xét nghiệm đường huyết, Xét nghiệm bộ mỡ máu, Điện tâm đồ, Xét nghiệm chức năng gan, Xét nghiệm chức năng thận, Khám Răng Hàm Mặt, Khám Da liễu, Tư vấn Dinh dưỡng. Giá chỉ phục vụ demo Smart OPD."
+    },
+    {
+      "code": "DEMO-COM-VIP",
+      "name": "Khám sức khỏe tổng quát toàn diện doanh nghiệp · Mẫu",
+      "tier_code": "VIP",
+      "package_type": "COMPANY",
+      "base_price": 3200000,
+      "required_service_codes": [
+        "DV-NOI",
+        "DV-MAT",
+        "DV-TMH",
+        "DV-XN-MAU",
+        "DV-NUOC-TIEU",
+        "DV-XQ-NGUC",
+        "DV-SA-BUNG",
+        "DV-DUONG-HUYET",
+        "DV-MO-MAU",
+        "DV-DIEN-TIM",
+        "DV-CHUC-NANG-GAN",
+        "DV-CHUC-NANG-THAN",
+        "DV-RHM",
+        "DV-DA-LIEU",
+        "DV-DINH-DUONG"
+      ],
+      "excluded_service_codes": [],
+      "description": "Gói mẫu gồm Khám Nội tổng quát, Khám chuyên khoa Mắt, Khám Tai Mũi Họng, Tổng phân tích tế bào máu, Tổng phân tích nước tiểu, Chụp X-quang ngực thẳng, Siêu âm ổ bụng tổng quát, Xét nghiệm đường huyết, Xét nghiệm bộ mỡ máu, Điện tâm đồ, Xét nghiệm chức năng gan, Xét nghiệm chức năng thận, Khám Răng Hàm Mặt, Khám Da liễu, Tư vấn Dinh dưỡng. Giá chỉ phục vụ demo Smart OPD."
+    }
+  ]
+}

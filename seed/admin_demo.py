@@ -101,7 +101,7 @@ def read_demo_password() -> str:
 def _existing_admin(db):
     return (
         db.query(Account)
-        .filter(Account.role == "ADMIN", Account.status == "ACTIVE")
+        .filter(Account.role == "SYSTEM_ADMIN", Account.status == "ACTIVE")
         .order_by(Account.created_at, Account.id)
         .first()
     )
@@ -525,13 +525,13 @@ def load_admin_demo(password: str | None = None) -> None:
             admin = Account(
                 username="admin-demo",
                 full_name="Quản trị viên mẫu",
-                role="ADMIN",
+                role="SYSTEM_ADMIN",
                 status="ACTIVE",
                 hashed_password=get_password_hash(password or ""),
             )
             db.add(admin)
             db.flush()
-            db.add(StaffMember(id=admin.id, staff_type="ADMIN"))
+            db.add(StaffMember(id=admin.id, staff_type="SYSTEM_ADMIN"))
         maps = _catalog(db, data)
         staff, profiles_added = _staff(db, data, maps)
         registrations = _companies(db, data, maps, today, zone)

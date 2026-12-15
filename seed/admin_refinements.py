@@ -7,16 +7,16 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from seed.account_names import find_seed_account
-
 from app.core.database import SessionLocal, get_utc_now
 from app.models import Account, Company, ExamService, SystemLog, Visit, VisitProgress
+
+from seed.account_names import find_seed_account
 
 
 def refine_admin_demo(db, actor_id):
     """Sửa đúng giá trị seed cũ, thêm lượt hủy idempotent; caller quản lý transaction."""
     actor = db.get(Account, actor_id)
-    if not actor or actor.role != "ADMIN" or actor.status != "ACTIVE":
+    if not actor or actor.role != "SYSTEM_ADMIN" or actor.status != "ACTIVE":
         raise ValueError("Cần Admin hoạt động để cập nhật dữ liệu mẫu.")
     data = json.loads(
         Path(__file__).with_name("admin_hospital_data.json").read_text(encoding="utf-8")
@@ -119,7 +119,9 @@ def refine_admin_demo(db, actor_id):
 
 if __name__ == "__main__":
     with SessionLocal.begin() as db:
-        actor = db.query(Account).filter_by(role="ADMIN", status="ACTIVE").first()
+        actor = (
+            db.query(Account).filter_by(role="SYSTEM_ADMIN", status="ACTIVE").first()
+        )
         if actor is None:
             raise ValueError("Chưa có Admin hoạt động.")
         changed = refine_admin_demo(db, actor.id)

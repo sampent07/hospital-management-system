@@ -1,3 +1,5 @@
+from app.core.security import create_access_token
+
 """Kiểm tra khóa/mở, tìm người quyết định và danh mục bổ sung có ràng buộc."""
 
 import json
@@ -49,14 +51,38 @@ def test_test_account_can_be_locked_and_reopened_but_old_token_stays_revoked(
             },
         )
     assert created.status_code == 201
-    account = created.json()
+    if role == "PATIENT":
+        receipt = created.json()
+        assert (
+            client.post(
+                "/auth/login",
+                json={"username": payload["username"], "password": password},
+            ).status_code
+            == 403
+        )
+        assert (
+            client.post(
+                "/auth/verify",
+                json={"challenge_id": receipt["id"], "code": receipt["demo_code"]},
+            ).status_code
+            == 200
+        )
+        account = client.get(
+            "/admin/patient-accounts", params={"search": payload["username"]}
+        ).json()["items"][0]
+    else:
+        account = created.json()
     credentials = {k: payload[k] for k in ("username", "password")}
     session = client.post("/auth/login", json=credentials).json()
     old_headers = {"Authorization": "Bearer " + session["access_token"]}
     assert (
         client.put(
             f"/admin/accounts/{account['id']}",
-            json={"role": role, "status": "DISABLED"},
+            json={
+                "role": role,
+                "status": "DISABLED",
+                "disable_note": "Tạm khóa kiểm thử",
+            },
         ).status_code
         == 200
     )
@@ -94,9 +120,25 @@ def test_decisions_searches_actor_name_and_public_code(client, db_session):
     )
     db_session.commit()
     for query in ("An", "AN bình", "BS999", "LK-TEST-123"):
-        response = client.get("/admin/decisions", params={"search": query})
+        response = client.get(
+            "/admin/decisions",
+            params={"search": query},
+            headers={
+                "Authorization": "Bearer "
+                + create_access_token("acc-manager-01", "HOSPITAL_MANAGER")
+            },
+        )
         assert response.json()["total"] == 1
-    assert client.get("/admin/decisions?search=nonexistent").json()["total"] == 0
+    assert (
+        client.get(
+            "/admin/decisions?search=nonexistent",
+            headers={
+                "Authorization": "Bearer "
+                + create_access_token("acc-manager-01", "HOSPITAL_MANAGER")
+            },
+        ).json()["total"]
+        == 0
+    )
 
 
 def test_catalog_extension_is_valid_repeatable_and_preserves_user_edits(db_session):
@@ -120,7 +162,7 @@ def test_catalog_extension_is_valid_repeatable_and_preserves_user_edits(db_sessi
             )
         )
     db_session.commit()
-    result = extend_catalog(db_session, "acc-admin-01")
+    result = extend_catalog(db_session, "acc-manager-01")
     assert result == {
         "packages": len(config["packages"]),
         "constraints": len(config["constraints"]),
@@ -132,7 +174,7 @@ def test_catalog_extension_is_valid_repeatable_and_preserves_user_edits(db_sessi
     package = db_session.query(Package).filter_by(code="PKG-GENERAL-BASIC").one()
     package.description = "Nội dung Admin chỉnh riêng"
     db_session.commit()
-    assert extend_catalog(db_session, "acc-admin-01") == {
+    assert extend_catalog(db_session, "acc-manager-01") == {
         "packages": 0,
         "constraints": 0,
     }
@@ -152,7 +194,7 @@ def test_catalog_extension_is_valid_repeatable_and_preserves_user_edits(db_sessi
                 base_price=float(package.base_price),
                 service_ids=service_ids[1:],
             ),
-            "acc-admin-01",
+            "acc-manager-01",
             package.id,
         )
     db_session.refresh(package)
@@ -171,7 +213,14 @@ def test_assignment_cannot_silently_reenable_a_disabled_coordinator(client):
     ).json()
     path = f"/admin/accounts/{created['id']}"
     assert (
-        client.put(path, json={"role": "COORDINATOR", "status": "DISABLED"}).status_code
+        client.put(
+            path,
+            json={
+                "role": "COORDINATOR",
+                "status": "DISABLED",
+                "disable_note": "Tạm khóa kiểm thử",
+            },
+        ).status_code
         == 200
     )
     result = client.put(

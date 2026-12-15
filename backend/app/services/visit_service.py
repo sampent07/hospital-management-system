@@ -13,12 +13,13 @@ from app.core.exceptions import (
 from app.core.websocket import ws_manager
 from app.models.account import Account, SystemLog
 from app.models.customer import Patient
-from app.models.package import PackageServiceItem
+from app.models.package import Package, PackageServiceItem
 from app.models.service import ExamService, ServicePoint
 from app.models.visit import Visit, VisitProgress
 from app.repositories.admin_repository import AdminRepository
 from app.repositories.visit_repository import ProgressRepository, VisitRepository
 from app.schemas.visit import StatusTransitionRequest, VisitCreateRequest
+from app.services.constraint_engine import ConstraintEngine
 from app.services.staffing_service import StaffingService
 
 VALID_TRANSITIONS = {
@@ -51,6 +52,11 @@ class VisitService:
             visit_code=visit_code,
             patient_id=req.patient_id,
             package_id=req.package_id,
+            package_price=AdminRepository(self.db)
+            .get(Package, req.package_id)
+            .base_price
+            if req.package_id
+            else None,
             visit_type=req.visit_type,
             reception_channel=req.reception_channel,
             is_priority=req.is_priority,
@@ -88,7 +94,31 @@ class VisitService:
                     self.db.add(progress)
 
         self.db.commit()
-        return self.visit_repo.get_visit_with_details(new_visit.id)
+        created_visit = self.visit_repo.get_visit_with_details(new_visit.id)
+        if created_visit is None:
+            raise ResourceNotFound("Visit", new_visit.id)
+        return created_visit
+
+    def get_visit_for_actor(self, visit_id, actor):
+        """Cho nhân viên xem lượt khám; bệnh nhân chỉ xem lượt của hồ sơ liên kết."""
+        from app.core.exceptions import PermissionDenied
+        from app.core.permissions import ROLE_PERMISSIONS
+        from app.repositories.patient_signal_repository import PatientSignalRepository
+
+        if actor["role"] == "PATIENT":
+            if (
+                not PatientSignalRepository(self.db)
+                .owned_visits(actor["sub"])
+                .filter(Visit.id == visit_id)
+                .first()
+            ):
+                raise ResourceNotFound("Visit", visit_id)
+        elif "visit:view" not in ROLE_PERMISSIONS.get(actor["role"], set()):
+            raise PermissionDenied("Không có quyền xem lượt khám.")
+        visit = self.visit_repo.get_visit_with_details(visit_id)
+        if not visit:
+            raise ResourceNotFound("Visit", visit_id)
+        return visit
 
     async def update_progress_status(
         self,
@@ -116,6 +146,9 @@ class VisitService:
             raise InvalidStatusTransition(
                 f"Không thể chuyển trạng thái từ '{progress.status}' sang '{req.new_status}'."
             )
+
+        if req.new_status == "IN_PROGRESS":
+            ConstraintEngine(self.db).ensure_startable(progress)
 
         if actor_id:
             actor = AdminRepository(self.db).get(Account, actor_id)

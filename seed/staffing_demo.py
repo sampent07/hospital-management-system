@@ -8,8 +8,6 @@ from secrets import token_urlsafe
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from seed.account_names import find_seed_account
-
 from app.core.database import SessionLocal
 from app.models import Account, Package, ServicePoint, SystemLog
 from app.models.staffing import (
@@ -22,6 +20,8 @@ from app.models.staffing import (
 from app.schemas.admin import AccountCreate
 from app.services.admin_service import AdminService
 from app.services.staffing_service import StaffingService
+
+from seed.account_names import find_seed_account
 
 
 def seed_catalog(db):
@@ -79,7 +79,7 @@ def load_staffing_demo():
     with SessionLocal() as db:
         actor = (
             db.query(Account)
-            .filter_by(role="ADMIN", status="ACTIVE")
+            .filter_by(role="SYSTEM_ADMIN", status="ACTIVE")
             .order_by(Account.created_at)
             .first()
         )

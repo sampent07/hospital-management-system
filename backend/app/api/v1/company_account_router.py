@@ -1,4 +1,4 @@
-"""Đăng ký tài khoản công khai và cổng doanh nghiệp sau khi Admin duyệt."""
+"""Đăng ký, xác thực trực tiếp và hậu kiểm tài khoản doanh nghiệp."""
 
 from typing import Annotated
 
@@ -15,34 +15,36 @@ from app.schemas.admin import (
     CompanyOnlineWrite,
     RecordPage,
 )
+from app.schemas.verification import VerificationReceipt
 from app.services.company_account_service import CompanyAccountService
+from app.services.verification_service import VerificationService
 
 router = APIRouter(prefix="/company-account", tags=["Tài khoản doanh nghiệp"])
 Database = Annotated[Session, Depends(get_db)]
 Actor = Annotated[dict, Depends(require_permission("company:self_manage"))]
 
 
-@router.post("/register", response_model=CompanyOnlineReceipt, status_code=201)
+@router.post("/register", response_model=VerificationReceipt, status_code=201)
 def register(
     request: CompanyAccountWrite,
     db: Database,
     tasks: BackgroundTasks,
 ):
-    """Gửi đăng ký tài khoản chưa duyệt; chỉ trả mã biên nhận, không cấp token."""
-    result = CompanyAccountService(db).register(request)
+    """Tạo tài khoản chưa xác thực; trả mã một lần, chưa cấp token."""
+    result = VerificationService(db).register_company(request)
     tasks.add_task(ws_manager.broadcast_admin_event, "admin.updated")
     return result
 
 
-@router.post("/register-offline", response_model=CompanyOnlineReceipt, status_code=201)
+@router.post("/register-offline", response_model=VerificationReceipt, status_code=201)
 def register_offline(
     request: CompanyAccountWrite,
     db: Database,
     tasks: BackgroundTasks,
-    actor: Annotated[dict, Depends(require_permission("dashboard:view"))],
+    actor: Annotated[dict, Depends(require_permission("company:audit"))],
 ):
-    """Admin tiếp nhận đăng ký tại quầy; vẫn chờ duyệt và không cấp token."""
-    result = CompanyAccountService(db).register(request, actor["sub"])
+    """Tiếp nhận tại quầy; yêu cầu nhập mã xác thực trước khi kích hoạt."""
+    result = VerificationService(db).register_company(request, actor["sub"])
     tasks.add_task(ws_manager.broadcast_admin_event, "admin.updated")
     return result
 

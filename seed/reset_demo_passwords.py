@@ -13,7 +13,7 @@ from app.models import Account, SystemLog
 def reset_demo_passwords(db, password, actor_id):
     """Nhận phiên DB/mật khẩu/Admin; đổi tài khoản mẫu, thu hồi phiên, trả số lượng."""
     actor = db.get(Account, actor_id)
-    if actor is None or actor.role != "ADMIN" or actor.status != "ACTIVE":
+    if actor is None or actor.role != "SYSTEM_ADMIN" or actor.status != "ACTIVE":
         raise ValueError("Cần Admin đang hoạt động.")
     if len(password) < 8 or len(password.encode("utf-8")) > 72:
         raise ValueError("Mật khẩu thử cần từ 8 ký tự đến 72 byte UTF-8.")
@@ -47,7 +47,9 @@ if __name__ == "__main__":
         "Mật khẩu mới cho toàn bộ tài khoản mẫu (không gồm Admin): "
     )
     with SessionLocal.begin() as db:
-        actor = db.query(Account).filter_by(role="ADMIN", status="ACTIVE").first()
+        actor = (
+            db.query(Account).filter_by(role="SYSTEM_ADMIN", status="ACTIVE").first()
+        )
         if actor is None:
             raise ValueError("Cần Admin đang hoạt động.")
         print(

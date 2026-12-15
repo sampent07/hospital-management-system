@@ -4,7 +4,11 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.permissions import require_patient_flow, require_permission
+from app.core.permissions import (
+    get_current_user_payload,
+    require_patient_flow,
+    require_permission,
+)
 from app.schemas.visit import (
     StatusTransitionRequest,
     VisitCreateRequest,
@@ -34,14 +38,13 @@ def create_visit(
     response_model=VisitResponse,
     summary="Xem chi tiết lượt khám và tiến độ",
 )
-def get_visit_detail(visit_id: str, db: Annotated[Session, Depends(get_db)]):
+def get_visit_detail(
+    visit_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    actor: Annotated[dict, Depends(get_current_user_payload)],
+):
     service = VisitService(db)
-    visit = service.visit_repo.get_visit_with_details(visit_id)
-    if not visit:
-        from app.core.exceptions import ResourceNotFound
-
-        raise ResourceNotFound("Visit", visit_id)
-    return visit
+    return service.get_visit_for_actor(visit_id, actor)
 
 
 @router.put(

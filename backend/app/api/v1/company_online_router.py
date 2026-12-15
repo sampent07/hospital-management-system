@@ -20,7 +20,7 @@ def packages(
     db: Database, page: int = Query(1, ge=1), page_size: int = Query(100, ge=1, le=100)
 ):
     """Trả gói doanh nghiệp công khai, phân trang và không chứa dữ liệu khách hàng."""
-    return CompanyOnlineService(db).repo.packages(page, page_size)
+    return CompanyOnlineService(db).repo.enterprise_packages(page, page_size)
 
 
 @router.post("/requests", response_model=CompanyOnlineReceipt, status_code=201)
@@ -28,7 +28,7 @@ def submit(
     request: CompanyOnlineWrite,
     db: Database,
     tasks: BackgroundTasks,
-    actor: Annotated[dict, Depends(require_permission("dashboard:view"))],
+    actor: Annotated[dict, Depends(require_permission("company_package:approve"))],
 ):
     """Tiếp nhận đăng ký chưa duyệt; trả mã biên nhận, lỗi nếu dữ liệu không hợp lệ."""
     result = CompanyOnlineService(db).submit(request)

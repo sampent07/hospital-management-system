@@ -45,6 +45,11 @@ class NotificationRepository:
                     notification_type=notification_type,
                     content=content,
                 )
-                for a in self.db.query(Account).filter_by(role="ADMIN", status="ACTIVE")
+                for a in self.db.query(Account).filter_by(
+                    role="HOSPITAL_MANAGER"
+                    if notification_type == "COMPANY_REQUEST"
+                    else "SYSTEM_ADMIN",
+                    status="ACTIVE",
+                )
             ]
         )

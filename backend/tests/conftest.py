@@ -35,7 +35,7 @@ def db_session():
         username="admin",
         hashed_password=get_password_hash("Admin@123"),
         full_name="Quản Trị Viên",
-        role="ADMIN",
+        role="SYSTEM_ADMIN",
         status="ACTIVE",
     )
     doctor = Account(
@@ -46,6 +46,15 @@ def db_session():
         role="DOCTOR",
         status="ACTIVE",
     )
+    manager = Account(
+        id="acc-manager-01",
+        username="manager",
+        full_name="Ban điều hành mẫu",
+        hashed_password=admin.hashed_password,
+        role="HOSPITAL_MANAGER",
+        status="ACTIVE",
+    )
+    db.add(manager)
     db.add(admin)
     db.add(doctor)
 

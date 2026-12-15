@@ -1,3 +1,5 @@
+import {PatientRegistration} from '../components/PatientRegistration';
+import {verificationText} from '../utils/adminResources';
 import { useState, type FormEvent } from 'react';
 import { Activity, ArrowRight, ShieldCheck, HeartPulse, Building2, Eye, EyeOff, LockKeyhole, UserRound, Stethoscope, Users, CalendarCheck2 } from 'lucide-react';
 import type { TokenResponse } from '../types/admin-api';
@@ -6,6 +8,7 @@ import { CompanyAccountRegistration } from '../components/CompanyAccountRegistra
 import { vi, companyAccountText } from '../utils/adminResources';
 
 export function AdminLogin({ onLogin, notice = '' }: { onLogin: (session: TokenResponse) => void; notice?: string }) {
+  const [patientOpen,setPatientOpen]=useState(false);
   const [companyOpen, setCompanyOpen] = useState(false);
   const [error, setError] = useState(notice);
   const [busy, setBusy] = useState(false);
@@ -20,7 +23,7 @@ export function AdminLogin({ onLogin, notice = '' }: { onLogin: (session: TokenR
     catch (err) { setError(err instanceof Error ? err.message : vi.error); }
     finally { setBusy(false); }
   }
-  return <div className="admin-root login-page">{companyOpen && <CompanyAccountRegistration onClose={() => setCompanyOpen(false)}/>}
+  return <div className="admin-root login-page">{patientOpen&&<PatientRegistration onClose={()=>setPatientOpen(false)}/ >}{companyOpen && <CompanyAccountRegistration onClose={() => setCompanyOpen(false)}/>}
     <section className="login-story">
       <div className="brand"><span className="brand-icon"><Activity /></span><span>{vi.brand}<small>{vi.subtitle}</small></span></div>
       <div className="login-story-content">
@@ -51,7 +54,7 @@ export function AdminLogin({ onLogin, notice = '' }: { onLogin: (session: TokenR
         {error && <div role="alert" className="form-error">{error}</div>}
         <button className="primary-button login-submit" disabled={busy}><span>{busy ? vi.loginBusy : vi.login}</span><ArrowRight size={19}/></button>
         <div className="login-hint"><ShieldCheck size={19}/><span>{vi.loginHint}</span></div>
-        <p className="login-support">{vi.loginSupport}</p><button type="button" className="secondary-button" onClick={() => setCompanyOpen(true)}>{companyAccountText.open}</button>
+        <button type="button" className="secondary-button" onClick={()=>setPatientOpen(true)}>{verificationText.patientRegister}</button><p className="login-support">{vi.loginSupport}</p><button type="button" className="secondary-button" onClick={() => setCompanyOpen(true)}>{companyAccountText.open}</button>
       </form>
       <footer className="login-footer">{vi.brand}<span>·</span>{vi.loginFooter}</footer>
     </main>

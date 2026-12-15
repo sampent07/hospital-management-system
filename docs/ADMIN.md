@@ -595,3 +595,138 @@ npm run typecheck
 npm test
 npm run build
 ```
+
+## Quản trị và điều hành — cập nhật 09/12/2026
+
+Áp dụng quy tắc mới nhất trong DOMAIN_RULES.md theo tài liệu phân công đã được xác nhận. Mô tả ADMIN toàn quyền và doanh nghiệp phải chờ duyệt trước đăng nhập phía trên là lịch sử.
+
+- `SYSTEM_ADMIN`: tài khoản, hồ sơ nhân viên, dịch vụ/điểm khám, ràng buộc kỹ thuật, cấu hình, nhật ký và hậu kiểm doanh nghiệp.
+- `HOSPITAL_MANAGER`: gói/cấp độ, ràng buộc gói, duyệt đợt khám, báo cáo kinh tế/công suất và xem lượt khám. Menu và API đều kiểm tra quyền.
+- Migration 0012 chuyển ADMIN cũ sang SYSTEM_ADMIN, giữ ID/mã, thu hồi phiên cũ và thêm nhật ký. Cần đăng nhập lại.
+- Đăng ký doanh nghiệp mới kích hoạt tài khoản và tạo hồ sơ hậu kiểm. Từ chối hậu kiểm khóa tài khoản, thu hồi phiên. Không tự liên kết vào pháp nhân đã tồn tại chỉ dựa trên mã số thuế.
+- Cấp độ cấu hình số dịch vụ tối đa, dịch vụ bắt buộc/loại trừ; kiểm tra cả gói đang hoạt động và rollback toàn bộ nếu vi phạm.
+- Dashboard điều hành có tab giá trị đăng ký/công suất và tab lượt khám giữ bộ lọc đồng bộ, biểu đồ cột/tròn. Giá trị kinh tế dùng giá chốt khi đăng ký.
+- Chi tiết xét duyệt đợt khám có tải dự kiến theo lịch bác sĩ và số chỗ. Thiếu lịch được ghi rõ, không tự giả định giờ phục vụ.
+
+### Chạy và thử
+
+Tại gốc repo chạy `node dev.mjs`, mở http://127.0.0.1:5173. Máy hiện tại đã áp migration và nạp dữ liệu mẫu. Quản trị cũ giữ thông tin đăng nhập; tài khoản điều hành mới là `ban.dieu.hanh`, mật khẩu lưu riêng tại `.qa-admin.local/management-demo-account.json`.
+
+Trên máy khác, chạy từ `backend`:
+
+```powershell
+..\.venv\Scripts\python.exe -m alembic upgrade head
+..\.venv\Scripts\python.exe ../seed/management_demo.py
+```
+
+Script hỏi mật khẩu khi cần tạo tài khoản điều hành. Có 4 cấp độ, 8 gói cá nhân/doanh nghiệp, đợt khám tương lai/đang diễn ra/hết hạn và lượt khám có giá chốt. Chạy lại không nhân bản dữ liệu mẫu. `seed/packages_and_tiers.json` ghi nguồn tham khảo tên nhóm dịch vụ; giá chỉ để minh họa.
+
+### Kiểm tra và giới hạn
+
+- Kết quả ngày 09/12: 199 test backend toàn bộ đạt; 22 test hậu kiểm/phân quyền chạy lại đạt; 1 test công suất bổ sung đạt. Frontend 83 test đạt, lint và build (kèm TypeScript) đạt. Ruff các file Python thay đổi đạt.
+- Frontend: tại `frontend/web-staff` chạy `npm.cmd run lint`, `npm.cmd run typecheck`, `npm.cmd test`, `npm.cmd run build`.
+- Backend: tại `backend` chạy `..\.venv\Scripts\python.exe -m pytest -q`. Test mới ở `tests/test_management_split.py` kiểm tra phân quyền, hậu kiểm/thu hồi phiên, duyệt một lần, giá chốt và rollback cấp độ không hợp lệ.
+- Ruff kiểm tra các file Python thay đổi. Mypy dùng `--explicit-package-bases app`: còn 67 lỗi nền trong 10 file, đối chiếu HEAD không có lỗi mới; kiểm tra kiểu toàn backend chưa đạt.
+- Trình duyệt tại 1440px và 390px dùng API đọc dữ liệu thực: không ghi nhận lỗi JavaScript hoặc tràn ngang. Phiên thử được cấp cục bộ, không thay mật khẩu người dùng.
+- Chưa có thanh toán: báo cáo giá trị gói đăng ký, không phải tiền thực thu. Giá lịch sử thiếu được đếm và cảnh báo. Công suất chưa tính bệnh nhân cá nhân chưa đặt lịch; nhu cầu doanh nghiệp tính toàn bộ suất của đợt giao khoảng xem.
+- `stage_level` và `parallel_group` là nhãn quản trị; thứ tự thực thi vẫn theo quan hệ ràng buộc hiện hữu, không tự suy diễn quy tắc y khoa.
+
+### Files changed (09/12/2026)
+
+- `backend/alembic/versions/0012_management_roles.py`
+- `backend/app/api/v1/admin_router.py`
+- `backend/app/api/v1/api.py`
+- `backend/app/api/v1/company_account_router.py`
+- `backend/app/api/v1/company_online_router.py`
+- `backend/app/api/v1/management_router.py`
+- `backend/app/core/permissions.py`
+- `backend/app/core/public_codes.py`
+- `backend/app/core/websocket.py`
+- `backend/app/main.py`
+- `backend/app/models/customer.py`
+- `backend/app/models/package.py`
+- `backend/app/models/visit.py`
+- `backend/app/repositories/account_repository.py`
+- `backend/app/repositories/admin_repository.py`
+- `backend/app/repositories/management_repository.py`
+- `backend/app/repositories/notification_repository.py`
+- `backend/app/schemas/admin.py`
+- `backend/app/schemas/management.py`
+- `backend/app/services/admin_service.py`
+- `backend/app/services/company_account_service.py`
+- `backend/app/services/company_online_service.py`
+- `backend/app/services/management_service.py`
+- `backend/app/services/profile_service.py`
+- `backend/app/services/staffing_service.py`
+- `backend/app/services/visit_service.py`
+- `backend/generate_admin_types.py`
+- `backend/tests/conftest.py`
+- `backend/tests/test_admin.py`
+- `backend/tests/test_admin_acceptance.py`
+- `backend/tests/test_admin_company.py`
+- `backend/tests/test_admin_crossfilter.py`
+- `backend/tests/test_admin_december.py`
+- `backend/tests/test_admin_filter_targets.py`
+- `backend/tests/test_admin_final_workflows.py`
+- `backend/tests/test_admin_revision.py`
+- `backend/tests/test_admin_seed_cli.py`
+- `backend/tests/test_auth.py`
+- `backend/tests/test_company_accounts.py`
+- `backend/tests/test_company_online.py`
+- `backend/tests/test_log_codes.py`
+- `backend/tests/test_management_split.py`
+- `docs/ADMIN.md`
+- `docs/DOMAIN_RULES.md`
+- `frontend/web-staff/src/AdminApp.tsx`
+- `frontend/web-staff/src/admin-polish.css`
+- `frontend/web-staff/src/components/AdminEditor.tsx`
+- `frontend/web-staff/src/components/AdminNavigationSearch.tsx`
+- `frontend/web-staff/src/components/AdminRecordTable.tsx`
+- `frontend/web-staff/src/components/Header.tsx`
+- `frontend/web-staff/src/pages/AdminDashboard.tsx`
+- `frontend/web-staff/src/pages/AdminRecords.tsx`
+- `frontend/web-staff/src/pages/CompanyAccount.test.tsx`
+- `frontend/web-staff/src/pages/ConstraintsWorkspace.tsx`
+- `frontend/web-staff/src/pages/ManagementDashboard.test.tsx`
+- `frontend/web-staff/src/pages/ManagementDashboard.tsx`
+- `frontend/web-staff/src/types/admin-api.ts`
+- `frontend/web-staff/src/types/index.ts`
+- `frontend/web-staff/src/utils/adminApi.ts`
+- `frontend/web-staff/src/utils/adminResources.ts`
+- `seed/access_test_accounts.py`
+- `seed/account_names.py`
+- `seed/admin_catalog_extension.py`
+- `seed/admin_decision_examples.py`
+- `seed/admin_demo.py`
+- `seed/admin_refinements.py`
+- `seed/company_accounts_demo.py`
+- `seed/company_registration_demo.py`
+- `seed/load.py`
+- `seed/management_demo.py`
+- `seed/packages_and_tiers.json`
+- `seed/reset_demo_passwords.py`
+- `seed/staffing_demo.py`
+
+## Cập nhật NV-01–NV-06 (14/12/2026)
+
+### Chạy bộ dữ liệu thống nhất
+
+Tại thư mục gốc, chạy `docker compose up -d --build`. Compose áp migration trước, nạp seed sau và chỉ khởi động backend khi seed thành công. Khi Docker chưa chạy được, tại `backend` dùng:
+
+```powershell
+..\.venv\Scripts\python.exe -m alembic upgrade head
+..\.venv\Scripts\python.exe ..\seed\shared_demo.py
+```
+
+Seed dùng chung tạo `sysadmin`, `manager`, `coordinator`, `doctor`, `patient`, `fpt_enterprise` cùng một mật khẩu demo sinh ngẫu nhiên. File chứa mật khẩu nằm ở đường dẫn `SEED_CREDENTIAL_FILE` (mặc định `/seed-output/accounts.json` trong Docker). Với chạy cục bộ, đặt `SEED_CREDENTIAL_FILE` đến một file riêng ngoài Git trước khi nạp; không ghi mật khẩu vào source. Chạy lại seed không ghi đè mật khẩu hoặc trạng thái tài khoản đã có.
+
+### Nghiệp vụ và quyền
+
+- `SYSTEM_ADMIN` quản trị tài khoản, điểm dịch vụ, ràng buộc kỹ thuật, cấu hình và nhật ký. `HOSPITAL_MANAGER` quản lý gói/cấp độ, duyệt yêu cầu đợt khám doanh nghiệp và xem báo cáo kinh tế/công suất. Cả hai không vận hành tiến độ khám của bệnh nhân.
+- Bệnh nhân và doanh nghiệp đăng ký rồi nhập mã OTP demo trước khi `ACTIVE`. Doanh nghiệp đã xác thực đăng nhập ngay; System Admin hậu kiểm sau, chỉ khóa có lý do. Yêu cầu gói doanh nghiệp do Ban điều hành duyệt riêng.
+- Doanh nghiệp chọn đăng ký đã duyệt để mở đợt, nhập danh sách nhân viên từ CSV, gán suất. Bệnh nhân tự đặt/đổi/hủy lịch; mã QR check-in chỉ hiện sau khi đặt. Nhân viên tiếp nhận xác nhận đúng một lần.
+- Bệnh nhân có thể báo có mặt hoặc báo đã khám xong bằng mã phòng đổi theo ca. Đây chỉ là tín hiệu; nhân viên phải kiểm tra và xác nhận hoàn tất chuyên môn. Giao diện bệnh nhân yêu cầu giữ nút 1,5 giây để tránh bấm nhầm.
+- Seed mẫu có các mức dịch vụ 1/2/3, hai quan hệ thứ tự `PRECEDES`, và giới hạn cấp độ gói 8/15/25/35 trong CSDL. Quan hệ đang bật chặn bắt đầu bước sai thứ tự; lộ trình AI được sắp lại theo quan hệ. Lộ trình tính lại giữ `PROPOSED` tới khi có quyết định xác nhận.
+- Chỉ định bổ sung của bác sĩ kiểm tra dịch vụ trùng, trạng thái dịch vụ/điểm khám và quan hệ loại trừ `MUTEX` đang bật; chỉ định hợp lệ được ghi cùng nhật ký.
+
+Chi tiết đối chiếu và giới hạn thực tế: [REQUIREMENTS_01_06_REVIEW.md](REQUIREMENTS_01_06_REVIEW.md).

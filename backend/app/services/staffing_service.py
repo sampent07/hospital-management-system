@@ -298,7 +298,7 @@ class StaffingService:
         """Tạo/đóng lịch có kiểm tra xung đột và audit; trả lịch đã commit hoặc lỗi."""
         try:
             actor = self.admin.get(Account, actor_id, lock=True)
-            if actor.role != "ADMIN" or actor.status != "ACTIVE":
+            if actor.role != "SYSTEM_ADMIN" or actor.status != "ACTIVE":
                 raise PermissionDenied("Chỉ Admin được quản lý lịch phân công.")
             account = self.admin.get(Account, doctor_id, lock=True)
             if account.role != "DOCTOR":

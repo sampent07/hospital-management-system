@@ -55,10 +55,12 @@ def payload():
     }
 
 
-def auth(role="ADMIN"):
+def auth(role="HOSPITAL_MANAGER"):
     return {
         "Authorization": "Bearer "
-        + create_access_token(ADMIN if role == "ADMIN" else DOCTOR, role)
+        + create_access_token(
+            "acc-manager-01" if role == "HOSPITAL_MANAGER" else DOCTOR, role
+        )
     }
 
 
@@ -94,7 +96,7 @@ def test_review_once_with_atomic_registration_and_audit(client, db_session, deci
     result = client.put(url, json=body, headers=auth())
     assert result.status_code == 200, result.text
     assert result.json()["status"] == decision
-    assert result.json()["reviewed_by_id"] == ADMIN
+    assert result.json()["reviewed_by_id"] == "acc-manager-01"
     assert client.put(url, json=body, headers=auth()).status_code == 409
     count = 1 if decision == "APPROVED" else 0
     assert db_session.query(CompanyPackageRegistration).count() == count
@@ -203,7 +205,9 @@ def test_public_validation_rejects_invalid_or_injected_fields(client, field, val
 def test_disable_note_saved_without_new_account_column(client, db_session):
     result = client.put(
         f"/admin/accounts/{DOCTOR}",
-        headers=auth(),
+        headers={
+            "Authorization": "Bearer " + create_access_token(ADMIN, "SYSTEM_ADMIN")
+        },
         json={
             "role": "DOCTOR",
             "status": "DISABLED",

@@ -8,6 +8,8 @@ from app.api.v1.admin_router import router
 from app.api.v1.auth_router import router as auth_router
 from app.api.v1.company_account_router import router as company_account_router
 from app.api.v1.company_online_router import router as company_online_router
+from app.api.v1.enterprise_router import router as enterprise_router
+from app.api.v1.management_router import router as management_router
 
 
 def typescript(schema: dict) -> str:
@@ -54,6 +56,8 @@ def typescript(schema: dict) -> str:
 if __name__ == "__main__":
     app = FastAPI()
     app.include_router(router)
+    app.include_router(management_router)
+    app.include_router(enterprise_router)
     app.include_router(auth_router)
     app.include_router(company_online_router)
     app.include_router(company_account_router)

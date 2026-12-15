@@ -8,7 +8,7 @@ from pydantic import JsonValue
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.permissions import require_permission
+from app.core.permissions import require_admin_resource, require_permission
 from app.core.websocket import ws_manager
 from app.models import ServicePoint
 from app.schemas.admin import (
@@ -42,10 +42,10 @@ from app.services.staffing_service import StaffingService
 router = APIRouter(
     prefix="/admin",
     tags=["Quản trị"],
-    dependencies=[Depends(require_permission("dashboard:view"))],
+    dependencies=[Depends(require_admin_resource)],
 )
 Database = Annotated[Session, Depends(get_db)]
-Actor = Annotated[dict, Depends(require_permission("dashboard:view"))]
+Actor = Annotated[dict, Depends(require_permission("admin:access"))]
 
 
 @router.get("/dashboard-stats", response_model=DashboardResponse)
@@ -332,9 +332,10 @@ def list_records(
     resource: str,
     db: Database,
     filters: Annotated[RecordFilters, Query()],
+    actor: Actor,
 ):
     """Nhận bộ lọc; trả danh sách phân trang hoặc lỗi danh mục không tồn tại."""
-    return AdminService(db).list_records(resource, filters)
+    return AdminService(db).list_records(resource, filters, actor["role"])
 
 
 @router.post("/{resource}", response_model=dict[str, JsonValue], status_code=201)

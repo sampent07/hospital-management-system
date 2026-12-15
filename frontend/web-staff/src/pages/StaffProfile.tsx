@@ -2,10 +2,11 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { LogOut, Pencil, UserRound } from 'lucide-react';
 import type { RecordPage, TokenResponse } from '../types/admin-api';
 import { api } from '../utils/adminApi';
-import { vi, labels, values, portalText as t, profilePageText as p } from '../utils/adminResources';
+import { vi, labels, values, portalText as t, profilePageText as p, patientSignalText as signalText } from '../utils/adminResources';
 import { ErrorPanel, Loading, StatusBadge } from '../components/AdminUI';
 import { profileChanges } from '../utils/profileChanges';
 import { displayValue, formatAdminTime } from '../utils/adminFormat';
+import {StaffRoomQueue} from './StaffRoomQueue';
 
 type Row = RecordPage['items'][number];
 export function StaffProfile({ session, onLogout }: { session: TokenResponse; onLogout: () => Promise<void> }) {
@@ -14,6 +15,7 @@ export function StaffProfile({ session, onLogout }: { session: TokenResponse; on
   const [error, setError] = useState(''); const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false); const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false); const [page, setPage] = useState<'home' | 'profile'>('home');
+  const [roomProof,setRoomProof]=useState<{pin:string;svg_base64:string}>();
   const pending = requests.some(row => row.status === 'PENDING');
   const fields = ['full_name', 'phone_number', 'email', ...(session.role === 'DOCTOR' ? ['specialty', 'license_number', 'degree_name'] : [])];
   const load = useCallback(async () => {
@@ -25,6 +27,7 @@ export function StaffProfile({ session, onLogout }: { session: TokenResponse; on
     finally { setLoading(false); }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  useEffect(()=>{const point=profile?.assigned_service_point_id;if(!point)return;let active=true;const refresh=()=>{void api<{pin:string;svg_base64:string}>(`/service-points/${point}/room-proof`).then(value=>{if(active)setRoomProof(value);}).catch(()=>{if(active)setRoomProof(undefined);});};refresh();window.addEventListener('focus',refresh);return()=>{active=false;window.removeEventListener('focus',refresh);};},[profile?.assigned_service_point_id]);
   useEffect(() => {
     const refresh = () => { void load(); };
     window.addEventListener('focus', refresh);
@@ -45,7 +48,7 @@ export function StaffProfile({ session, onLogout }: { session: TokenResponse; on
     <main className="panel staff-profile-panel"><nav className="heading-actions" aria-label={p.information}><button className="secondary-button" onClick={() => setPage('home')} disabled={editing}>{p.home}</button><button className="secondary-button" onClick={() => setPage('profile')}>{p.information}</button></nav>
       <UserRound size={28}/><h1>{page === 'home' ? `${p.welcome}, ${session.full_name}` : p.information}</h1>
       {error && <ErrorPanel message={error} retry={load}/>} {notice && <p role="status" className="notice">{notice}</p>}
-      {loading ? <Loading/> : profile && (page === 'home' ? <><p>{p.introduction}</p><p><strong>{String(profile.public_code || '')}</strong> · {values[session.role]}</p><button className="primary-button" onClick={() => setPage('profile')}>{p.information}</button></> : <>
+      {loading ? <Loading/> : profile && (page === 'home' ? <><p>{p.introduction}</p><p><strong>{String(profile.public_code || '')}</strong> · {values[session.role]}</p>{roomProof&&<section className="panel"><h2>{signalText.roomProofTitle}</h2><p>{signalText.roomPin}: <strong>{roomProof.pin}</strong></p><img src={`data:image/svg+xml;base64,${roomProof.svg_base64}`} alt={signalText.roomQr}/></section>}{typeof profile.assigned_service_point_id==='string'&&<StaffRoomQueue pointId={profile.assigned_service_point_id}/>}<button className="primary-button" onClick={() => setPage('profile')}>{p.information}</button></> : <>
         <dl className="detail-list">{['username', 'public_code', ...fields, 'assigned_service_point_id'].map(key => <div key={key}><dt>{labels[key] || key}</dt><dd>{displayValue(key, profile[`${key}_label`] || profile[key])}</dd></div>)}</dl>
         <div className="heading-actions"><button className="secondary-button" disabled={busy} onClick={() => void load()}>{vi.refresh}</button>{!editing && <button className="primary-button" disabled={pending || busy} onClick={() => { setEditing(true); setNotice(''); }}><Pencil size={16}/>{p.edit}</button>}</div>
         {pending && <p className="notice" role="status">{t.pending}</p>}

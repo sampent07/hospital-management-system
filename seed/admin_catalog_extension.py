@@ -59,7 +59,11 @@ def extend_catalog(db, actor_id):
 
 if __name__ == "__main__":
     with SessionLocal() as session:
-        actor = session.query(Account).filter_by(role="ADMIN", status="ACTIVE").first()
+        actor = (
+            session.query(Account)
+            .filter_by(role="HOSPITAL_MANAGER", status="ACTIVE")
+            .first()
+        )
         if actor is None:
             raise ValueError("Cần Admin hoạt động để ghi nhật ký bổ sung danh mục.")
         print(extend_catalog(session, actor.id))

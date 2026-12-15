@@ -8,6 +8,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    Numeric,
     String,
     Text,
 )
@@ -48,6 +49,9 @@ class Company(Base):
     """Khách hàng Doanh nghiệp."""
 
     __tablename__ = "companies"
+    verification_level = Column(
+        String(30), nullable=False, default="UNVERIFIED", server_default="UNVERIFIED"
+    )
     __table_args__ = (Index("uq_companies_tax_code", "tax_code", unique=True),)
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
@@ -75,6 +79,7 @@ class CompanyPackageRegistration(Base):
     package_id = Column(String(36), ForeignKey("packages.id"), nullable=False)
     target_group = Column(String(100), nullable=False)
     quantity_registered = Column(Integer, nullable=False)
+    agreed_unit_price = Column(Numeric(12, 2), nullable=True)
     registered_at = Column(DateTime(timezone=True), default=get_utc_now, nullable=False)
     valid_from = Column(DateTime(timezone=True), nullable=False)
     valid_to = Column(DateTime(timezone=True), nullable=False)

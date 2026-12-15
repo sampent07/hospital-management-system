@@ -17,18 +17,57 @@ from app.schemas.auth import (
     RegisterStaffRequest,
     TokenResponse,
 )
+from app.schemas.verification import (
+    AccountChangeWrite,
+    ResendWrite,
+    VerificationReceipt,
+    VerifyWrite,
+)
 from app.services.auth_service import AuthService
 from app.services.profile_service import ProfileService
+from app.services.verification_service import VerificationService
 
 router = APIRouter(prefix="/auth", tags=["Xác thực & Tài khoản"])
 
 
-@router.post("/register-patient", response_model=AccountResponse, status_code=201)
+@router.post("/register-patient", response_model=VerificationReceipt, status_code=201)
 def register_patient(
     request: RegisterPatientRequest, db: Annotated[Session, Depends(get_db)]
 ):
     """Nhận đăng ký của bệnh nhân; trả tài khoản PATIENT, lỗi nếu dữ liệu không hợp lệ."""
-    return AuthService(db).register_patient(request)
+    return VerificationService(db).register_patient(request)
+
+
+@router.post("/verify")
+def verify_registration(request: VerifyWrite, db: Annotated[Session, Depends(get_db)]):
+    """Nhập mã kích hoạt tài khoản; không cấp quyền khi mã sai/hết hạn/đã dùng."""
+    return VerificationService(db).verify(request)
+
+
+@router.post("/verification/resend", response_model=VerificationReceipt)
+def resend_verification(request: ResendWrite, db: Annotated[Session, Depends(get_db)]):
+    """Cấp lại mã cho đăng ký chưa xác thực sau khi kiểm tra mật khẩu và thời gian chờ."""
+    return VerificationService(db).resend(request)
+
+
+@router.post("/changes", response_model=VerificationReceipt)
+def request_account_change(
+    request: AccountChangeWrite,
+    db: Annotated[Session, Depends(get_db)],
+    actor: Annotated[dict, Depends(get_current_user_payload)],
+):
+    """Yêu cầu thay đổi thông tin bằng mật khẩu hiện tại và OTP."""
+    return VerificationService(db).request_change(actor["sub"], request)
+
+
+@router.post("/changes/verify")
+def verify_account_change(
+    request: VerifyWrite,
+    db: Annotated[Session, Depends(get_db)],
+    actor: Annotated[dict, Depends(get_current_user_payload)],
+):
+    """Áp dụng thay đổi đã xác thực và thu hồi phiên cũ."""
+    return VerificationService(db).verify(request, actor["sub"])
 
 
 @router.post("/login", response_model=TokenResponse, summary="Đăng nhập hệ thống")

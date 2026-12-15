@@ -1,3 +1,5 @@
+import {CompanyBatches} from './CompanyBatches';
+import {AccountVerifiedChange} from '../components/AccountVerifiedChange';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {Building2,LogOut} from 'lucide-react';
 import type {CompanyAccountProfile,RecordPage} from '../types/admin-api';
@@ -18,5 +20,5 @@ export function CompanyHome({onLogout}:{onLogout:()=>Promise<void>}){
  <nav className="heading-actions" aria-label={t.home}>{(['package-requests','registrations'] as const).map(key=><button key={key} className={tab===key?'primary-button':'secondary-button'} aria-pressed={tab===key} onClick={()=>{setTab(key);setPage(1);}}>{key==='package-requests'?t.requests:t.registrations}</button>)}</nav>
  {loading?<Loading/>:data&&!data.items.length?<p>{vi.empty}</p>:data&&<div className="table-scroll"><table><thead><tr>{['package_id','quantity_registered','valid_from','valid_to','status','review_note'].map(key=><th key={key}>{fieldLabel(key)}</th>)}</tr></thead><tbody>{data.items.map(row=><tr key={String(row.id)}>{['package_id','quantity_registered','valid_from','valid_to','status','review_note'].map(key=><td key={key}>{key==='status'?<StatusBadge value={String(row.status)}/>:displayValue(key,row[`${key}_label`]||row[key])}</td>)}</tr>)}</tbody></table></div>}
  <div className="pagination"><button className="secondary-button" disabled={loading||page===1} onClick={()=>setPage(v=>v-1)}>{vi.previous}</button><span>{vi.page} {page}</span><button className="secondary-button" disabled={loading||page*12>=(data?.total||0)} onClick={()=>setPage(v=>v+1)}>{vi.next}</button></div>
- {open&&profile&&<CompanyOnlineRegistration company={profile.company} onClose={()=>{setOpen(false);void refresh();}}/>}</main></div>;
+ <AccountVerifiedChange onVerified={()=>void onLogout()}/>{profile&&<CompanyBatches companyId={String(profile.company.id)}/ >}{open&&profile&&<CompanyOnlineRegistration company={profile.company} onClose={()=>{setOpen(false);void refresh();}}/>}</main></div>;
 }

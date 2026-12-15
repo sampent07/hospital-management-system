@@ -7,6 +7,7 @@ import pytest
 from conftest import verified_profile
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from httpx import Response
 
 from app.api.v1.admin_router import router
 from app.core.database import get_db
@@ -33,7 +34,7 @@ def admin_client(db_session):
     app.dependency_overrides[get_db] = lambda: db_session
     with TestClient(app) as client:
         client.headers["Authorization"] = (
-            f"Bearer {create_access_token(ADMIN, 'ADMIN')}"
+            f"Bearer {create_access_token(ADMIN, 'SYSTEM_ADMIN')}"
         )
         yield client
 
@@ -49,7 +50,7 @@ def account_payload(**overrides):
     }
 
 
-def create_for_role(client, payload):
+def create_for_role(client, payload, db_session):
     if payload["role"] == "PATIENT":
         keys = (
             "username",
@@ -59,8 +60,28 @@ def create_for_role(client, payload):
             "gender",
             "phone_number",
         )
-        return client.post(
+        response = client.post(
             "/auth/register-patient", json={key: payload[key] for key in keys}
+        )
+        assert response.status_code == 201
+        assert (
+            client.post(
+                "/auth/login",
+                json={"username": payload["username"], "password": payload["password"]},
+            ).status_code
+            == 403
+        )
+        receipt = response.json()
+        verified = client.post(
+            "/auth/verify",
+            json={"challenge_id": receipt["id"], "code": receipt["demo_code"]},
+        )
+        assert verified.status_code == 200, verified.text
+        account = (
+            db_session.query(Account).filter_by(username=payload["username"]).one()
+        )
+        return Response(
+            201, json={"id": account.id, "public_code": account.public_code}
         )
     return client.post("/admin/accounts", json=payload)
 
@@ -130,7 +151,7 @@ def test_account_role_cannot_cross_patient_staff_boundary(
         specialty="Chuyên khoa mẫu",
         license_number="DEMO-ROLE",
     )
-    created = create_for_role(admin_client, payload)
+    created = create_for_role(admin_client, payload, db_session)
     assert created.status_code == 201
     account_id = created.json()["id"]
     version = db_session.get(Account, account_id).session_version
@@ -164,6 +185,7 @@ def test_patient_can_edit_name_while_role_and_identity_stay_fixed(
             gender="OTHER",
             phone_number="DEMO-FIXED",
         ),
+        db_session,
     )
     assert created.status_code == 201
     account_id = created.json()["id"]
@@ -226,6 +248,7 @@ def test_account_ids_are_unique_searchable_and_not_editable(
             specialty="Chuyên khoa mẫu",
             license_number="DEMO-ID",
         ),
+        db_session,
     )
     assert created.status_code == 201
     account_id = created.json()["id"]
@@ -298,7 +321,7 @@ def test_adm03_switch_to_doctor_requires_profile(db_session):
     assert db_session.get(StaffMember, account.id).staff_type == "COORDINATOR"
 
 
-@pytest.mark.parametrize("role, expected", [("ADMIN", 422), ("PATIENT", 403)])
+@pytest.mark.parametrize("role, expected", [("SYSTEM_ADMIN", 422), ("PATIENT", 403)])
 def test_adm03_rejects_assignment_for_nonoperational_roles(
     admin_client, role, expected
 ):
@@ -343,7 +366,7 @@ def test_admins_excluded_from_management_but_retained_in_audit(
     second_admin = Account(
         username="another-admin",
         full_name="Admin mẫu thứ hai",
-        role="ADMIN",
+        role="SYSTEM_ADMIN",
         status="DISABLED",
         hashed_password="unused",
     )
@@ -359,9 +382,10 @@ def test_admins_excluded_from_management_but_retained_in_audit(
     )
     db_session.commit()
     listing = admin_client.get("/admin/accounts?page_size=1").json()
-    assert listing["total"] == 1
-    assert [row["id"] for row in listing["items"]] == [DOCTOR]
-    assert admin_client.get("/admin/accounts?role=ADMIN").json()["total"] == 0
+    assert listing["total"] == 2
+    assert len(listing["items"]) == 1
+    assert listing["items"][0]["role"] in {"DOCTOR", "HOSPITAL_MANAGER"}
+    assert admin_client.get("/admin/accounts?role=SYSTEM_ADMIN").json()["total"] == 0
     assert admin_client.get("/admin/accounts?search=admin").json()["total"] == 0
     for target in (ADMIN, second_admin.id):
         for status in ("ACTIVE", "DISABLED", "DELETED"):
@@ -371,7 +395,7 @@ def test_admins_excluded_from_management_but_retained_in_audit(
             )
             assert response.status_code == 403
         db_session.refresh(db_session.get(Account, target))
-        assert db_session.get(Account, target).role == "ADMIN"
+        assert db_session.get(Account, target).role == "SYSTEM_ADMIN"
         assert db_session.get(Account, target).session_version == 0
     actors = admin_client.get("/admin/log-actors").json()["items"]
     assert actors == [
@@ -385,25 +409,26 @@ def test_personnel_controls_cannot_create_or_promote_admin(admin_client, db_sess
     assert (
         admin_client.post(
             "/admin/accounts",
-            json=account_payload(role="ADMIN", assigned_service_point_id=None),
+            json=account_payload(role="SYSTEM_ADMIN", assigned_service_point_id=None),
         ).status_code
         == 422
     )
     assert (
         admin_client.put(
-            f"/admin/accounts/{DOCTOR}", json={"role": "ADMIN", "status": "ACTIVE"}
+            f"/admin/accounts/{DOCTOR}",
+            json={"role": "SYSTEM_ADMIN", "status": "ACTIVE"},
         ).status_code
         == 422
     )
     assert db_session.get(Account, DOCTOR).role == "DOCTOR"
-    assert db_session.query(Account).count() == 2
+    assert db_session.query(Account).count() == 3
     assert db_session.query(SystemLog).count() == 0
 
 
 def test_dashboard_summary_excludes_admin_and_handles_empty_period(
     admin_client, db_session
 ):
-    for role in ("ADMIN", "PATIENT", "DOCTOR", "COORDINATOR"):
+    for role in ("SYSTEM_ADMIN", "PATIENT", "DOCTOR", "COORDINATOR"):
         db_session.add(
             Account(
                 username=f"pending-{role}",
@@ -415,7 +440,11 @@ def test_dashboard_summary_excludes_admin_and_handles_empty_period(
         )
     db_session.commit()
     data = admin_client.get(
-        "/admin/dashboard-stats?start_date=2026-11-17&end_date=2026-11-17"
+        "/admin/dashboard-stats?start_date=2026-11-17&end_date=2026-11-17",
+        headers={
+            "Authorization": "Bearer "
+            + create_access_token("acc-manager-01", "HOSPITAL_MANAGER")
+        },
     ).json()
     assert data["active_staff"] == 1
     assert data["pending_profile_changes"] == 0
@@ -443,7 +472,11 @@ def test_dashboard_distribution_and_queues_follow_selected_day(
     db_session.get(ServicePoint, "sp-internal").queue_capacity = 1
     db_session.commit()
     data = admin_client.get(
-        "/admin/dashboard-stats?start_date=2026-11-17&end_date=2026-11-17&service_point_id=sp-internal"
+        "/admin/dashboard-stats?start_date=2026-11-17&end_date=2026-11-17&service_point_id=sp-internal",
+        headers={
+            "Authorization": "Bearer "
+            + create_access_token("acc-manager-01", "HOSPITAL_MANAGER")
+        },
     ).json()
     assert data["total_visits"] == 2
     assert data["completion_rate"] == 50
@@ -455,7 +488,11 @@ def test_dashboard_distribution_and_queues_follow_selected_day(
     assert data["serving_patients"] == 1
     assert data["queues"][0]["occupancy_percent"] == 0
     previous = admin_client.get(
-        "/admin/dashboard-stats?start_date=2026-11-16&end_date=2026-11-16&service_point_id=sp-internal"
+        "/admin/dashboard-stats?start_date=2026-11-16&end_date=2026-11-16&service_point_id=sp-internal",
+        headers={
+            "Authorization": "Bearer "
+            + create_access_token("acc-manager-01", "HOSPITAL_MANAGER")
+        },
     ).json()
     assert (
         previous["total_visits"]
@@ -534,7 +571,11 @@ def test_adm05_deletion_blocks_unfinished_work_and_preserves_history(
         datetime(2026, 11, 17, 1, tzinfo=UTC),
         status="IN_PROGRESS",
     )
-    payload = {"role": "DOCTOR", "status": "DELETED"}
+    payload = {
+        "role": "DOCTOR",
+        "status": "DELETED",
+        "disable_note": "Kết thúc công tác mẫu",
+    }
     assert (
         admin_client.put(f"/admin/accounts/{DOCTOR}", json=payload).status_code == 400
     )
@@ -570,6 +611,10 @@ def test_adm14_15_point_filter_does_not_duplicate_visits(admin_client, db_sessio
             "end_date": "2026-11-17",
             "service_point_id": "sp-internal",
         },
+        headers={
+            "Authorization": "Bearer "
+            + create_access_token("acc-manager-01", "HOSPITAL_MANAGER")
+        },
     )
     assert response.status_code == 200
     data = response.json()
@@ -591,23 +636,58 @@ def test_adm16_export_uses_same_filter_and_rejects_empty(admin_client, db_sessio
         "end_date": "2026-11-17",
         "service_point_id": "sp-internal",
     }
-    response = admin_client.get("/admin/reports.csv", params=params)
+    response = admin_client.get(
+        "/admin/reports.csv",
+        params=params,
+        headers={
+            "Authorization": "Bearer "
+            + create_access_token("acc-manager-01", "HOSPITAL_MANAGER")
+        },
+    )
     assert response.status_code == 200
     assert "2026-11-17,1,1" in response.text
     assert "sp-internal" in response.text and "REPORT" not in response.text
     params["service_point_id"] = "sp-reception"
-    assert admin_client.get("/admin/reports.csv", params=params).status_code == 400
+    assert (
+        admin_client.get(
+            "/admin/reports.csv",
+            params=params,
+            headers={
+                "Authorization": "Bearer "
+                + create_access_token("acc-manager-01", "HOSPITAL_MANAGER")
+            },
+        ).status_code
+        == 400
+    )
 
 
 def test_adm17_filtered_visit_detail_is_readonly(admin_client, db_session):
     visit = add_visit(db_session, "READONLY", datetime(2026, 11, 17, 1, tzinfo=UTC))
-    rows = admin_client.get("/admin/visits?service_point_id=sp-internal").json()
+    rows = admin_client.get(
+        "/admin/visits?service_point_id=sp-internal",
+        headers={
+            "Authorization": "Bearer "
+            + create_access_token("acc-manager-01", "HOSPITAL_MANAGER")
+        },
+    ).json()
     assert rows["total"] == 1
-    detail = admin_client.get(f"/admin/visits/{visit.id}")
+    detail = admin_client.get(
+        f"/admin/visits/{visit.id}",
+        headers={
+            "Authorization": "Bearer "
+            + create_access_token("acc-manager-01", "HOSPITAL_MANAGER")
+        },
+    )
     assert detail.status_code == 200 and len(detail.json()["progress"]) == 1
     assert db_session.query(SystemLog).count() == 0
     assert (
-        admin_client.get("/admin/visits?service_point_id=sp-reception").json()["total"]
+        admin_client.get(
+            "/admin/visits?service_point_id=sp-reception",
+            headers={
+                "Authorization": "Bearer "
+                + create_access_token("acc-manager-01", "HOSPITAL_MANAGER")
+            },
+        ).json()["total"]
         == 0
     )
 
@@ -692,6 +772,10 @@ def test_adm09_used_package_keeps_original_services(admin_client, db_session):
             "package_tier_id": tier.id,
             "base_price": 100,
             "service_ids": ["sample-extra"],
+        },
+        headers={
+            "Authorization": "Bearer "
+            + create_access_token("acc-manager-01", "HOSPITAL_MANAGER")
         },
     )
     assert response.status_code == 400

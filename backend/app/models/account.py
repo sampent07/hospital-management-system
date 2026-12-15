@@ -13,6 +13,9 @@ def generate_uuid():
 
 class Account(Base):
     __tablename__ = "accounts"
+    verification_level = Column(
+        String(30), nullable=False, default="UNVERIFIED", server_default="UNVERIFIED"
+    )
     __table_args__ = (Index("uq_accounts_public_code", "public_code", unique=True),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)

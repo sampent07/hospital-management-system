@@ -1,3 +1,5 @@
+from app.core.security import create_access_token
+
 """Bộ lọc kết hợp không nhân đôi lượt và nhãn audit không thay đổi nhật ký gốc."""
 
 from datetime import UTC, datetime
@@ -9,6 +11,9 @@ from app.models import Account, SystemLog, VisitProgress
 
 
 def test_combined_room_individual_filter_is_unique_and_paginated(client, db_session):
+    client.headers["Authorization"] = "Bearer " + create_access_token(
+        "acc-manager-01", "HOSPITAL_MANAGER"
+    )
     when = datetime(2026, 11, 26, 1, tzinfo=UTC)
     visit, _ = add_visit(db_session, "LK-20261126-001", when)
     db_session.add(

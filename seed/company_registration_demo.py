@@ -26,7 +26,16 @@ from app.services.company_online_service import CompanyOnlineService
 def load():
     """Nạp một mẫu mỗi trạng thái qua service; chạy lại giữ nguyên dữ liệu trước."""
     with SessionLocal() as db:
-        actor = db.query(Account).filter_by(role="ADMIN", status="ACTIVE").first()
+        actor = (
+            db.query(Account).filter_by(role="SYSTEM_ADMIN", status="ACTIVE").first()
+        )
+        manager = (
+            db.query(Account)
+            .filter_by(role="HOSPITAL_MANAGER", status="ACTIVE")
+            .first()
+        )
+        if manager is None:
+            raise ValueError("Nạp management_demo.py trước.")
         package = (
             db.query(Package)
             .filter(
@@ -87,7 +96,7 @@ def load():
                     if phase == "DISABLED"
                     else None,
                 ),
-                actor.id,
+                manager.id,
             )
             print(marker)
         for phase in ["PENDING", "REJECTED"]:
@@ -121,7 +130,7 @@ def load():
                         decision="REJECTED",
                         review_note="Lịch khám mẫu chưa thống nhất, đề nghị đăng ký lại",
                     ),
-                    actor.id,
+                    manager.id,
                 )
             print(marker)
 

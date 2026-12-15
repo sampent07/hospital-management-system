@@ -1,0 +1,2203 @@
+{
+  "document_type": "PACKAGE_RESEARCH_DRAFT",
+  "reviewed_on": "2026-12-15",
+  "encoding": "UTF-8",
+  "seed_import_enabled": false,
+  "source_seed_file": "seed/packages_and_tiers.json",
+  "sample_data_only": true,
+  "notes": "Bản nghiên cứu độc lập để duyệt trước khi cập nhật seed. Mã gói, giá mẫu và giới hạn số dịch vụ do Smart OPD thiết kế; không phải gói hoặc giá chính thức của các cơ sở được dẫn nguồn. Không dùng làm chỉ định y khoa.",
+  "reading_guide": {
+    "sources": "Mỗi nguồn ghi gói/chương trình thực tế, hạng mục tiêu biểu, giá công bố nếu có và giới hạn sử dụng nguồn.",
+    "service_evidence": "Nối mã ExamService hiện có với nguồn có nhắc tới nhóm dịch vụ đó. Đây là căn cứ tham khảo thành phần, không phải xác nhận y khoa.",
+    "package_tiers": "Bốn giới hạn 8/15/25/35 do Smart OPD chốt cho demo, không sao chép số hạng mục của bệnh viện.",
+    "packages": "Tám gói do Smart OPD tự ghép từ danh mục hiện có; included_services giải thích từng dịch vụ và nguồn tham khảo.",
+    "price_rule": "Chỉ published_*_price_vnd là giá ghi trên trang bệnh viện theo thời điểm nguồn. base_price của Smart OPD là giá demo riêng."
+  },
+  "comparison_by_tier": [
+    {
+      "tier_code": "BASIC",
+      "smart_opd_max_services": 8,
+      "smart_opd_current_services_per_package": 6,
+      "published_examples": ["Tâm Anh Bạc Nam/Nữ: 18 hạng mục", "Hoàn Mỹ Đà Lạt Cơ bản: 18 hạng mục"],
+      "assessment": "Mã dịch vụ Smart OPD gộp nhiều xét nghiệm; gói demo hiện thiếu điểm đo sinh hiệu riêng."
+    },
+    {
+      "tier_code": "STANDARD",
+      "smart_opd_max_services": 15,
+      "smart_opd_current_services_per_package": 9,
+      "published_examples": ["Đại học Y Dược TP.HCM có gói Tiêu chuẩn nhưng trang đang tham khảo không công bố ma trận hạng mục"],
+      "assessment": "Không thể coi 9 dịch vụ demo là bản sao gói Tiêu chuẩn của bệnh viện."
+    },
+    {
+      "tier_code": "ADVANCED",
+      "smart_opd_max_services": 25,
+      "smart_opd_current_services_per_package": 12,
+      "published_examples": ["Hoàn Mỹ Đà Lạt Nâng cao: 27–31 hạng mục", "Hồng Ngọc Nâng cao: 22 mục cơ bản và 11 mục bổ sung", "Vinmec Nâng cao cho Nữ: 44 hạng mục"],
+      "assessment": "Danh mục demo chưa có siêu âm tuyến giáp, vú, phụ khoa, CT hoặc hạng mục chuyên sâu theo đối tượng."
+    },
+    {
+      "tier_code": "VIP",
+      "smart_opd_max_services": 35,
+      "smart_opd_current_services_per_package": 15,
+      "published_examples": ["Trung tâm Chợ Rẫy Việt Nhật HECI Gold/Platinum: 18/34 triệu đồng"],
+      "assessment": "Tên VIP là cấp demo Smart OPD; danh mục 15 dịch vụ hiện không tương đương chương trình Gold/Platinum của HECI."
+    }
+  ],
+  "sources": [
+    {
+      "id": "TAM_ANH",
+      "facility": "Bệnh viện Đa khoa Tâm Anh",
+      "facility_type": "HOSPITAL",
+      "url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+      "supports": "Các mức gói khám tổng quát theo đối tượng và nhóm dịch vụ lâm sàng, xét nghiệm, hình ảnh.",
+      "limitation": "Không dùng tên hoặc giá gói của Tâm Anh làm giá mẫu Smart OPD.",
+      "source_kind": "OFFICIAL_PACKAGE_CATALOG",
+      "observed_packages": [
+        {
+          "name": "Tiêu chuẩn Bạc cho Nam/Nữ",
+          "audience": "Từ 12 tuổi theo nội dung trang nguồn",
+          "published_item_count": 18,
+          "published_price_vnd": null,
+          "selected_items": [
+            "Khám Nội tổng quát",
+            "Tổng phân tích tế bào máu",
+            "Glucose",
+            "Chức năng gan, thận",
+            "Mỡ máu",
+            "Nước tiểu",
+            "Điện tâm đồ",
+            "X-quang ngực",
+            "Siêu âm ổ bụng"
+          ],
+          "note": "Hai gói Nam/Nữ trên trang có ma trận 18 hạng mục; đây là ví dụ, không phải gói BASIC của Smart OPD."
+        },
+        {
+          "name": "Tiêu chuẩn Vàng dành cho Nam",
+          "audience": "Nam giới trưởng thành",
+          "published_item_count": 34,
+          "published_price_vnd": null,
+          "selected_items": [
+            "Khám Nội",
+            "Tai Mũi Họng",
+            "Mắt",
+            "Máu",
+            "Glucose/HbA1c",
+            "Gan, thận, mỡ máu",
+            "Nước tiểu",
+            "Điện tâm đồ",
+            "X-quang ngực",
+            "Siêu âm bụng, tuyến giáp",
+            "Đo mật độ xương"
+          ],
+          "note": "Danh mục rộng hơn cấp gói demo; không dùng số 34 làm giới hạn tier."
+        }
+      ],
+      "smart_opd_matching_codes": [
+        "DV-NOI",
+        "DV-XN-MAU",
+        "DV-DUONG-HUYET",
+        "DV-CHUC-NANG-GAN",
+        "DV-CHUC-NANG-THAN",
+        "DV-MO-MAU",
+        "DV-NUOC-TIEU",
+        "DV-DIEN-TIM",
+        "DV-XQ-NGUC",
+        "DV-SA-BUNG",
+        "DV-TMH",
+        "DV-MAT"
+      ],
+      "missing_catalog_items": [
+        "HbA1c riêng",
+        "Siêu âm tuyến giáp",
+        "Đo mật độ xương"
+      ],
+      "evidence_note": "Trang công bố thành phần gói nhưng không dùng làm giá hoặc chỉ định cho gói demo."
+    },
+    {
+      "id": "VINMEC",
+      "facility": "Bệnh viện Đa khoa Quốc tế Vinmec",
+      "facility_type": "HOSPITAL",
+      "url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+      "supports": "Một ví dụ gói khám nâng cao dành cho nữ với danh mục chuyên biệt theo đối tượng.",
+      "limitation": "Không suy rộng các hạng mục riêng cho nữ sang gói tổng quát chung.",
+      "source_kind": "OFFICIAL_SINGLE_PACKAGE",
+      "observed_packages": [
+        {
+          "name": "Gói khám sức khỏe tổng quát nâng cao cho nữ",
+          "audience": "Nữ giới theo trang nguồn",
+          "published_item_count": 44,
+          "published_price_vnd": null,
+          "selected_items": [
+            "Khám Nội",
+            "Khám phụ khoa và vú",
+            "Răng miệng",
+            "Da liễu",
+            "Mắt, Tai Mũi Họng",
+            "Công thức máu",
+            "Gan, thận, đường huyết, mỡ máu",
+            "Nước tiểu",
+            "CT phổi liều thấp",
+            "X-quang ngực",
+            "Siêu âm bụng, tuyến giáp, vú",
+            "HPV và tế bào học cổ tử cung"
+          ],
+          "note": "Gói chuyên biệt cho nữ; không dùng toàn bộ danh mục để tạo gói chung cho mọi đối tượng."
+        }
+      ],
+      "smart_opd_matching_codes": [
+        "DV-NOI",
+        "DV-RHM",
+        "DV-DA-LIEU",
+        "DV-MAT",
+        "DV-TMH",
+        "DV-XN-MAU",
+        "DV-CHUC-NANG-GAN",
+        "DV-CHUC-NANG-THAN",
+        "DV-DUONG-HUYET",
+        "DV-MO-MAU",
+        "DV-NUOC-TIEU",
+        "DV-XQ-NGUC",
+        "DV-SA-BUNG"
+      ],
+      "missing_catalog_items": [
+        "Khám phụ khoa",
+        "Khám vú",
+        "CT phổi liều thấp",
+        "Siêu âm tuyến giáp",
+        "HPV",
+        "Tế bào học cổ tử cung"
+      ],
+      "evidence_note": "Số 44 là số hạng mục trang Vinmec công bố; không tương đương 44 ExamService của Smart OPD."
+    },
+    {
+      "id": "THU_CUC",
+      "facility": "Hệ thống Y tế Thu Cúc TCI",
+      "facility_type": "HOSPITAL_SYSTEM",
+      "url": "https://benhvienthucuc.vn/song-khoe/kham-suc-khoe/3-diem-can-luu-y-khi-co-nhu-cau-kiem-tra-suc-khoe-tong-the",
+      "supports": "Nhóm hạng mục khám tổng quát thường gặp: thể lực, Nội, Mắt, Răng, Tai Mũi Họng, máu, nước tiểu, hình ảnh.",
+      "limitation": "Bài viết giải thích danh mục thường gặp, không phải bảng gói cụ thể để sao chép.",
+      "source_kind": "OFFICIAL_EDUCATIONAL_ARTICLE",
+      "observed_packages": [],
+      "observed_service_groups": [
+        "Sinh hiệu và thể lực",
+        "Khám Nội, Mắt, Răng, Tai Mũi Họng",
+        "Máu và nước tiểu",
+        "X-quang tim phổi",
+        "Siêu âm ổ bụng"
+      ],
+      "smart_opd_matching_codes": [
+        "DV-NOI",
+        "DV-MAT",
+        "DV-RHM",
+        "DV-TMH",
+        "DV-XN-MAU",
+        "DV-DUONG-HUYET",
+        "DV-CHUC-NANG-GAN",
+        "DV-CHUC-NANG-THAN",
+        "DV-MO-MAU",
+        "DV-NUOC-TIEU",
+        "DV-XQ-NGUC",
+        "DV-SA-BUNG"
+      ],
+      "missing_catalog_items": [
+        "Đo sinh hiệu riêng"
+      ],
+      "evidence_note": "Trang mô tả nhóm dịch vụ thường gặp, không công bố một gói trọn gói để lấy tên hay giá."
+    },
+    {
+      "id": "HONG_NGOC",
+      "facility": "Bệnh viện Đa khoa Hồng Ngọc",
+      "facility_type": "HOSPITAL",
+      "url": "https://hongngochospital.vn/vi/kham-suc-khoe-doanh-nghiep-o-dau-tot",
+      "supports": "Khám đoàn gồm thể lực, lâm sàng, xét nghiệm, hình ảnh và có thể điều chỉnh theo nhóm nhân viên.",
+      "limitation": "Không áp một danh mục doanh nghiệp giống nhau cho mọi người.",
+      "source_kind": "OFFICIAL_CORPORATE_OVERVIEW",
+      "observed_packages": [],
+      "observed_service_groups": [
+        "Thể lực",
+        "Nội, Mắt, Tai Mũi Họng, Răng Hàm Mặt, Da liễu",
+        "Máu, đường huyết, mỡ máu, gan, thận, nước tiểu",
+        "X-quang ngực, siêu âm bụng",
+        "Điện tâm đồ"
+      ],
+      "smart_opd_matching_codes": [
+        "DV-NOI",
+        "DV-MAT",
+        "DV-TMH",
+        "DV-RHM",
+        "DV-DA-LIEU",
+        "DV-XN-MAU",
+        "DV-DUONG-HUYET",
+        "DV-MO-MAU",
+        "DV-CHUC-NANG-GAN",
+        "DV-CHUC-NANG-THAN",
+        "DV-NUOC-TIEU",
+        "DV-XQ-NGUC",
+        "DV-SA-BUNG",
+        "DV-DIEN-TIM"
+      ],
+      "missing_catalog_items": [
+        "Đo thể lực riêng",
+        "Dịch vụ theo đặc thù nghề nghiệp"
+      ],
+      "evidence_note": "Trang nói danh mục cần chỉnh theo nhóm nhân viên; không coi đây là một gói cố định."
+    },
+    {
+      "id": "HOAN_MY",
+      "facility": "Bệnh viện Hoàn Mỹ Đà Lạt",
+      "facility_type": "HOSPITAL",
+      "url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+      "supports": "Bảng ma trận nhiều gói khám tổng quát năm 2026 theo mức, hạng mục và giá công bố.",
+      "limitation": "Giá công bố là giá của Hoàn Mỹ Đà Lạt; base_price trong JSON vẫn là giá demo riêng.",
+      "source_kind": "OFFICIAL_PRICE_AND_ITEM_MATRIX",
+      "source_year": 2026,
+      "observed_packages": [
+        {
+          "name": "Cơ bản",
+          "published_item_count": 18,
+          "published_regular_price_vnd": 2443000,
+          "published_promotional_price_vnd": 1954000,
+          "price_scope": "Bảng gói 2026 của riêng Bệnh viện Hoàn Mỹ Đà Lạt"
+        },
+        {
+          "name": "Cơ bản Nữ (đã có gia đình)",
+          "published_item_count": 21,
+          "published_regular_price_vnd": 2940000,
+          "published_promotional_price_vnd": 2352000,
+          "price_scope": "Bảng gói 2026 của riêng Bệnh viện Hoàn Mỹ Đà Lạt"
+        },
+        {
+          "name": "Nâng cao",
+          "published_item_count": 27,
+          "published_regular_price_vnd": 4775000,
+          "published_promotional_price_vnd": 3820000,
+          "price_scope": "Bảng gói 2026 của riêng Bệnh viện Hoàn Mỹ Đà Lạt"
+        },
+        {
+          "name": "Nâng cao Nữ (đã có gia đình)",
+          "published_item_count": 31,
+          "published_regular_price_vnd": 5935000,
+          "published_promotional_price_vnd": 4748000,
+          "price_scope": "Bảng gói 2026 của riêng Bệnh viện Hoàn Mỹ Đà Lạt"
+        },
+        {
+          "name": "Đặc biệt Nam",
+          "published_item_count": 36,
+          "published_regular_price_vnd": 7858000,
+          "published_promotional_price_vnd": 6286000,
+          "price_scope": "Bảng gói 2026 của riêng Bệnh viện Hoàn Mỹ Đà Lạt"
+        },
+        {
+          "name": "Đặc biệt Nữ",
+          "published_item_count": 38,
+          "published_regular_price_vnd": 8422000,
+          "published_promotional_price_vnd": 6738000,
+          "price_scope": "Bảng gói 2026 của riêng Bệnh viện Hoàn Mỹ Đà Lạt"
+        },
+        {
+          "name": "Đặc biệt Nữ (đã có gia đình)",
+          "published_item_count": 41,
+          "published_regular_price_vnd": 9306000,
+          "published_promotional_price_vnd": 7445000,
+          "price_scope": "Bảng gói 2026 của riêng Bệnh viện Hoàn Mỹ Đà Lạt"
+        }
+      ],
+      "observed_service_groups": [
+        "Nội tổng quát",
+        "X-quang tim phổi, siêu âm bụng",
+        "Máu, nước tiểu, đường huyết, gan, thận, mỡ máu",
+        "Điện tâm đồ",
+        "Các gói cao hơn thêm tuyến giáp, tim mạch và hạng mục theo giới"
+      ],
+      "smart_opd_matching_codes": [
+        "DV-NOI",
+        "DV-XQ-NGUC",
+        "DV-SA-BUNG",
+        "DV-XN-MAU",
+        "DV-NUOC-TIEU",
+        "DV-DUONG-HUYET",
+        "DV-CHUC-NANG-GAN",
+        "DV-CHUC-NANG-THAN",
+        "DV-MO-MAU",
+        "DV-DIEN-TIM"
+      ],
+      "missing_catalog_items": [
+        "Siêu âm tuyến giáp",
+        "Siêu âm tim",
+        "Xét nghiệm dấu ấn theo đối tượng"
+      ],
+      "evidence_note": "Hạng mục trong PDF là từng xét nghiệm/kỹ thuật; không bằng số dịch vụ nhóm trong Smart OPD. Giá công bố không được gán cho gói demo."
+    },
+    {
+      "id": "FV",
+      "facility": "Bệnh viện FV",
+      "facility_type": "HOSPITAL",
+      "url": "https://www.fvhospital.com/en/health-programme/annual-health-check-ups-for-employees/",
+      "supports": "Chương trình khám sức khỏe nhân viên thiết kế theo nhu cầu doanh nghiệp; có khám chuyên khoa, xét nghiệm, hình ảnh.",
+      "limitation": "Bệnh viện yêu cầu báo giá theo chương trình; không dùng giá tham khảo làm đơn giá Smart OPD.",
+      "source_kind": "OFFICIAL_CORPORATE_PROGRAM",
+      "observed_packages": [
+        {
+          "name": "Annual Health Check-ups for Employees",
+          "audience": "Nhân viên doanh nghiệp; thiết kế theo nhu cầu và ngân sách",
+          "published_price_range_vnd": [
+            4400000,
+            5000000
+          ],
+          "price_kind": "Giá tham khảo mỗi người, cần báo giá cụ thể",
+          "selected_items": [
+            "Nội",
+            "Mắt",
+            "Tai Mũi Họng",
+            "Răng",
+            "Da liễu",
+            "Phụ khoa",
+            "Xét nghiệm máu/nước tiểu",
+            "Chẩn đoán hình ảnh"
+          ],
+          "note": "Đây là chương trình linh hoạt, không phải gói cố định với danh sách ExamService chuẩn."
+        }
+      ],
+      "smart_opd_matching_codes": [
+        "DV-NOI",
+        "DV-MAT",
+        "DV-TMH",
+        "DV-RHM",
+        "DV-DA-LIEU",
+        "DV-XN-MAU",
+        "DV-NUOC-TIEU"
+      ],
+      "missing_catalog_items": [
+        "Khám phụ khoa"
+      ],
+      "evidence_note": "Giá 4,4–5 triệu là mức tham khảo đăng trên trang FV; không sao chép làm base_price Smart OPD."
+    },
+    {
+      "id": "CHO_RAY",
+      "facility": "Bệnh viện Chợ Rẫy",
+      "facility_type": "HOSPITAL",
+      "url": "https://bvchoray.vn/bai-viet/2002-dat-lich-kham-tren-app-bv-cho-ray---chu-dong-thoi--20260402105712655.html",
+      "supports": "Khoa Chăm sóc sức khỏe theo yêu cầu có khám tổng quát từ cơ bản đến chuyên sâu.",
+      "limitation": "Trang này không công bố ma trận gói hoặc giá; chỉ xác nhận phạm vi dịch vụ.",
+      "source_kind": "OFFICIAL_SERVICE_OVERVIEW",
+      "observed_packages": [],
+      "observed_service_groups": [
+        "Khoa Chăm sóc sức khỏe theo yêu cầu có khám tổng quát từ cơ bản đến chuyên sâu."
+      ],
+      "smart_opd_matching_codes": [],
+      "missing_catalog_items": [],
+      "evidence_note": "Trang Chợ Rẫy chính xác nhận dịch vụ, không có ma trận hạng mục hay giá gói để suy ra một gói cụ thể."
+    },
+    {
+      "id": "CHO_RAY_HECI",
+      "facility": "Trung tâm Kiểm tra Sức khỏe Chợ Rẫy Việt Nhật",
+      "facility_type": "AFFILIATED_HEALTH_CENTER",
+      "url": "https://bvcrheci.vn/examination-menu/",
+      "supports": "Ma trận hạng mục của các gói Gold và Platinum, gồm khám lâm sàng, hình ảnh và xét nghiệm.",
+      "limitation": "Đây là trung tâm kiểm tra sức khỏe liên kết; không đồng nhất gói của trung tâm với gói tại bệnh viện chính.",
+      "source_kind": "AFFILIATED_CENTER_PACKAGE_MATRIX",
+      "observed_packages": [
+        {
+          "name": "Gold",
+          "published_price_vnd": 18000000,
+          "selected_items": [
+            "Khám cơ bản",
+            "Nội soi dạ dày",
+            "7 xét nghiệm tầm soát ung thư",
+            "CT đầu/ngực/bụng",
+            "Siêu âm bụng, tuyến giáp"
+          ],
+          "note": "Gói của trung tâm HECI, không phải gói tại Bệnh viện Chợ Rẫy chính."
+        },
+        {
+          "name": "Platinum",
+          "published_price_vnd": 34000000,
+          "selected_items": [
+            "Khám cơ bản",
+            "Nội soi dạ dày",
+            "7 xét nghiệm tầm soát ung thư",
+            "CT ngực/bụng",
+            "MRI/MRA đầu",
+            "MRI bụng trên",
+            "MRI toàn thân DWIBS",
+            "Siêu âm động mạch cảnh, tim"
+          ],
+          "note": "Danh mục/giá thuộc trung tâm HECI, không dùng cho gói VIP demo."
+        }
+      ],
+      "smart_opd_matching_codes": [
+        "DV-NOI",
+        "DV-SA-BUNG"
+      ],
+      "missing_catalog_items": [
+        "CT",
+        "MRI",
+        "Nội soi dạ dày",
+        "Siêu âm tuyến giáp",
+        "Siêu âm tim",
+        "Xét nghiệm dấu ấn ung thư"
+      ],
+      "evidence_note": "Các gói HECI vượt xa danh mục 18 dịch vụ hiện có; chỉ dùng để nhận diện khoảng trống danh mục."
+    },
+    {
+      "id": "UMC",
+      "facility": "Bệnh viện Đại học Y Dược TP.HCM",
+      "facility_type": "HOSPITAL",
+      "url": "https://bvdaihoc.com.vn/chuyen-khoa/khoa-kham-suc-khoe-theo-yeu-cau",
+      "supports": "Gói tổng quát Tiêu chuẩn, Nâng cao, Cao cấp cho cá nhân và khám theo hợp đồng cho cơ quan, doanh nghiệp.",
+      "limitation": "Trang giới thiệu phạm vi dịch vụ, không phải ma trận giá để dùng làm base_price.",
+      "source_kind": "OFFICIAL_SERVICE_DEPARTMENT_OVERVIEW",
+      "observed_packages": [
+        {
+          "name": "Tổng quát Tiêu chuẩn",
+          "published_price_vnd": null,
+          "item_list_published_on_source": false
+        },
+        {
+          "name": "Tổng quát Nâng cao",
+          "published_price_vnd": null,
+          "item_list_published_on_source": false
+        },
+        {
+          "name": "Tổng quát Cao cấp",
+          "published_price_vnd": null,
+          "item_list_published_on_source": false
+        }
+      ],
+      "observed_service_groups": [
+        "Khám sức khỏe cá nhân",
+        "Khám theo hợp đồng cơ quan/doanh nghiệp",
+        "Xét nghiệm huyết học, sinh hóa, nước tiểu",
+        "Siêu âm, X-quang, điện tim, nội soi"
+      ],
+      "smart_opd_matching_codes": [
+        "DV-XN-MAU",
+        "DV-NUOC-TIEU",
+        "DV-SA-BUNG",
+        "DV-XQ-NGUC",
+        "DV-DIEN-TIM"
+      ],
+      "missing_catalog_items": [
+        "Các gói cụ thể chưa có danh mục công bố ở nguồn đang dùng"
+      ],
+      "evidence_note": "Trang xác nhận tên các mức gói và dịch vụ theo hợp đồng; không suy đoán thành phần/giá từng mức."
+    },
+    {
+      "id": "HOA_HAO",
+      "facility": "Trung tâm Y khoa MEDIC Hòa Hảo",
+      "facility_type": "MEDICAL_CENTER",
+      "url": "https://medic.com.vn/dang-ky-dich-vu-kham-toan-gia-dinh/",
+      "supports": "Dịch vụ khám sức khỏe định kỳ gia đình, ưu tiên xét nghiệm, siêu âm và X-quang theo lịch.",
+      "limitation": "Đây là trung tâm y khoa; trang không công bố gói tổng quát trọn gói hoặc giá gói.",
+      "source_kind": "OFFICIAL_CENTER_SERVICE_PAGE",
+      "observed_packages": [
+        {
+          "name": "Chăm sóc sức khỏe toàn gia đình",
+          "audience": "Gia đình đăng ký lịch khám định kỳ",
+          "published_item_count": null,
+          "published_price_vnd": null,
+          "selected_items": [
+            "Khám theo lịch đã đặt trước",
+            "Ưu tiên thực hiện xét nghiệm",
+            "Ưu tiên thực hiện siêu âm",
+            "Ưu tiên thực hiện X-quang",
+            "Lưu hồ sơ và kết quả theo từng gia đình"
+          ],
+          "note": "Đây là chương trình dịch vụ, không phải gói có danh mục cố định và giá trọn gói công bố."
+        }
+      ],
+      "observed_service_groups": [
+        "Khám chăm sóc sức khỏe toàn gia đình theo lịch",
+        "Ưu tiên xét nghiệm, siêu âm và X-quang",
+        "Lưu hồ sơ theo gia đình"
+      ],
+      "smart_opd_matching_codes": [
+        "DV-XN-MAU",
+        "DV-SA-BUNG",
+        "DV-XQ-NGUC"
+      ],
+      "missing_catalog_items": [
+        "Không có ma trận gói tổng quát trọn gói trong nguồn này"
+      ],
+      "evidence_note": "MEDIC Hòa Hảo là trung tâm y khoa; không bịa gói hoặc giá gói khi chỉ có trang dịch vụ."
+    },
+    {
+      "id": "TU_DU",
+      "facility": "Bệnh viện Từ Dũ",
+      "facility_type": "SPECIALTY_HOSPITAL",
+      "url": "https://tudu.com.vn/vn/huong-dan-dich-vu/kham-phu-khoa/dich-vu-cham-soc-suc-khoe-phu-nu-dinh-ky-tai-benh-vien-tu-du-danh-cho-cac-co-quan-doan-the/",
+      "supports": "Các gói chăm sóc sức khỏe phụ nữ định kỳ dành cho cơ quan, đoàn thể, theo nhóm đối tượng.",
+      "limitation": "Chỉ là nguồn cho gói chuyên khoa phụ nữ; không dùng để xác nhận gói tổng quát chung cho mọi giới.",
+      "source_kind": "OFFICIAL_SPECIALTY_PACKAGE_ARTICLE",
+      "source_published_on": "2019-02-25",
+      "observed_packages": [
+        {
+          "name": "Gói 1: phụ nữ độc thân dưới 40 tuổi",
+          "published_price_vnd": 835500,
+          "selected_items": [
+            "Khám phụ khoa",
+            "Khám nhũ",
+            "Siêu âm Doppler tuyến vú",
+            "Siêu âm tử cung/buồng trứng qua ngả bụng",
+            "Soi tươi/nhuộm Gram"
+          ]
+        },
+        {
+          "name": "Gói 2: phụ nữ độc thân trên 40 tuổi",
+          "published_price_vnd": 1235500,
+          "selected_items": [
+            "Các hạng mục gói 1",
+            "Chụp nhũ ảnh",
+            "Đo loãng xương"
+          ]
+        },
+        {
+          "name": "Gói 3: phụ nữ đã lập gia đình dưới 40 tuổi",
+          "published_price_range_vnd": [
+            1776000,
+            1926000
+          ],
+          "selected_items": [
+            "Khám phụ khoa, nhũ",
+            "Siêu âm tuyến vú",
+            "Siêu âm tử cung/buồng trứng",
+            "PAP Liquiprep hoặc Thinprep",
+            "HPV Cobas"
+          ]
+        },
+        {
+          "name": "Gói 4: phụ nữ đã lập gia đình trên 40 tuổi",
+          "published_price_range_vnd": [
+            2176000,
+            2326000
+          ],
+          "selected_items": [
+            "Các hạng mục gói 3",
+            "Chụp nhũ ảnh",
+            "Đo loãng xương"
+          ]
+        }
+      ],
+      "smart_opd_matching_codes": [],
+      "missing_catalog_items": [
+        "Khám phụ khoa",
+        "Khám nhũ",
+        "Siêu âm vú",
+        "HPV",
+        "PAP",
+        "Đo mật độ xương"
+      ],
+      "evidence_note": "Giá trên trang xuất bản năm 2019 chỉ là dữ liệu lịch sử. Đây là gói chuyên khoa phụ nữ, không là căn cứ cho gói tổng quát chung."
+    },
+    {
+      "id": "HONG_NGOC_ADVANCED",
+      "facility": "Bệnh viện Đa khoa Hồng Ngọc",
+      "facility_type": "HOSPITAL",
+      "url": "https://hongngochospital.vn/vi/goi-kham-suc-khoe-dinh-ky-nang-cao",
+      "supports": "Gói khám định kỳ nâng cao có bảng 33 danh mục (22 mục cơ bản cộng 11 mục bổ sung).",
+      "limitation": "Không dùng danh mục theo giới hoặc giá chưa công bố cho gói demo.",
+      "source_kind": "OFFICIAL_SINGLE_PACKAGE",
+      "observed_packages": [
+        {
+          "name": "Gói khám sức khỏe định kỳ Nâng cao",
+          "published_item_count": 33,
+          "published_price_vnd": null,
+          "selected_items": [
+            "Nội",
+            "Mắt",
+            "Răng Hàm Mặt",
+            "Phụ khoa cho nữ",
+            "Tai Mũi Họng",
+            "Điện tâm đồ",
+            "X-quang ngực",
+            "Siêu âm bụng, tuyến giáp, tim",
+            "Máu",
+            "Đường huyết",
+            "Mỡ máu",
+            "Gan, thận",
+            "Nước tiểu"
+          ],
+          "note": "Trang công bố 22 danh mục cơ bản và 11 danh mục bổ sung; có hạng mục riêng theo giới."
+        }
+      ],
+      "smart_opd_matching_codes": [
+        "DV-NOI",
+        "DV-MAT",
+        "DV-RHM",
+        "DV-TMH",
+        "DV-DIEN-TIM",
+        "DV-XQ-NGUC",
+        "DV-SA-BUNG",
+        "DV-XN-MAU",
+        "DV-DUONG-HUYET",
+        "DV-MO-MAU",
+        "DV-CHUC-NANG-GAN",
+        "DV-CHUC-NANG-THAN",
+        "DV-NUOC-TIEU"
+      ],
+      "missing_catalog_items": [
+        "Phụ khoa",
+        "Siêu âm tuyến giáp",
+        "Siêu âm tim",
+        "Đo mật độ xương"
+      ],
+      "evidence_note": "Số hạng mục bệnh viện công bố không tương đương số ExamService của Smart OPD."
+    }
+  ],
+  "research_findings": [
+    {
+      "finding": "Gói tổng quát thường kết hợp khám lâm sàng, xét nghiệm máu/nước tiểu và chẩn đoán hình ảnh; phạm vi thay đổi theo mức gói.",
+      "source_ids": [
+        "TAM_ANH",
+        "THU_CUC",
+        "HOAN_MY",
+        "UMC",
+        "CHO_RAY_HECI"
+      ]
+    },
+    {
+      "finding": "Gói khám đoàn cần điều chỉnh theo nhóm nhân viên và hợp đồng; không áp cùng danh mục cho mọi đối tượng.",
+      "source_ids": [
+        "HONG_NGOC",
+        "FV",
+        "UMC"
+      ]
+    },
+    {
+      "finding": "Gói khám phụ nữ có hạng mục riêng và cần tư vấn, chỉ định phù hợp; không đưa vào gói tổng quát chung khi chưa xác nhận điều kiện.",
+      "source_ids": [
+        "VINMEC",
+        "TU_DU"
+      ]
+    },
+    {
+      "finding": "MEDIC Hòa Hảo công bố dịch vụ khám định kỳ theo lịch và đơn giá dịch vụ; chưa đủ căn cứ để dựng một gói khám trọn gói chính thức từ nguồn đó.",
+      "source_ids": [
+        "HOA_HAO"
+      ]
+    },
+    {
+      "finding": "Số hạng mục công bố ở bệnh viện không thể so trực tiếp với max_services Smart OPD: ví dụ Tâm Anh Bạc 18, Hoàn Mỹ Cơ bản 18, Vinmec Nâng cao Nữ 44; Smart OPD đếm ExamService gộp nhóm.",
+      "source_ids": [
+        "TAM_ANH",
+        "HOAN_MY",
+        "VINMEC"
+      ]
+    },
+    {
+      "finding": "Từ Dũ công bố gói chuyên khoa phụ nữ theo nhóm tuổi/tình trạng trong bài năm 2019; không áp giá lịch sử hoặc danh mục này cho gói tổng quát chung.",
+      "source_ids": [
+        "TU_DU"
+      ]
+    }
+  ],
+  "catalog_gaps": [
+    "Danh mục hiện tại chưa có mã riêng cho đo sinh hiệu và chỉ số thể lực.",
+    "Chưa có mã dịch vụ chuyên sâu theo giới tính như khám phụ khoa, siêu âm vú hoặc tuyến tiền liệt.",
+    "Chưa có quy tắc loại trừ theo đối tượng được bệnh viện xác nhận; excluded_service_codes để trống có chủ đích.",
+    "Các mức 8/15/25/35 dịch vụ là cấu hình demo đã chốt cho Smart OPD, không suy ra từ số hạng mục của bệnh viện."
+  ],
+  "package_tiers": [
+    {
+      "tier_code": "BASIC",
+      "name": "Cơ bản",
+      "max_services": 8,
+      "description": "Cấu hình mẫu Smart OPD; giới hạn vận hành, không phải phân hạng chính thức của bệnh viện.",
+      "required_service_codes": [
+        "DV-NOI"
+      ],
+      "excluded_service_codes": [],
+      "max_services_basis": "SMART_OPD_DEMO_APPROVED_8_15_25_35",
+      "evidence_source_ids": [
+        "THU_CUC",
+        "TAM_ANH",
+        "UMC",
+        "HONG_NGOC",
+        "FV"
+      ],
+      "design_rationale": "Mẫu vận hành tối giản từ danh mục hiện có; không tương đương gói Bạc hay gói Cơ bản của bệnh viện vì số hạng mục và thành phần khác nhau.",
+      "counting_rule": "max_services đếm ExamService trong Smart OPD; một ExamService có thể đại diện nhóm nhiều xét nghiệm nên không so trực tiếp với số hạng mục bệnh viện."
+    },
+    {
+      "tier_code": "STANDARD",
+      "name": "Tiêu chuẩn",
+      "max_services": 15,
+      "description": "Cấu hình mẫu Smart OPD; giới hạn vận hành, không phải phân hạng chính thức của bệnh viện.",
+      "required_service_codes": [
+        "DV-NOI"
+      ],
+      "excluded_service_codes": [],
+      "max_services_basis": "SMART_OPD_DEMO_APPROVED_8_15_25_35",
+      "evidence_source_ids": [
+        "THU_CUC",
+        "HOAN_MY",
+        "UMC",
+        "TAM_ANH",
+        "HONG_NGOC",
+        "FV"
+      ],
+      "design_rationale": "Mở rộng danh mục demo bằng hình ảnh và xét nghiệm phổ biến; tên Tiêu chuẩn là nhãn nội bộ Smart OPD.",
+      "counting_rule": "max_services đếm ExamService trong Smart OPD; một ExamService có thể đại diện nhóm nhiều xét nghiệm nên không so trực tiếp với số hạng mục bệnh viện."
+    },
+    {
+      "tier_code": "ADVANCED",
+      "name": "Nâng cao",
+      "max_services": 25,
+      "description": "Cấu hình mẫu Smart OPD; giới hạn vận hành, không phải phân hạng chính thức của bệnh viện.",
+      "required_service_codes": [
+        "DV-NOI"
+      ],
+      "excluded_service_codes": [],
+      "max_services_basis": "SMART_OPD_DEMO_APPROVED_8_15_25_35",
+      "evidence_source_ids": [
+        "HOAN_MY",
+        "VINMEC",
+        "TAM_ANH",
+        "UMC",
+        "HONG_NGOC",
+        "FV"
+      ],
+      "design_rationale": "Thêm điện tâm đồ và nhóm xét nghiệm gan, thận; chưa có các hạng mục chuyên sâu của gói nâng cao tại bệnh viện.",
+      "counting_rule": "max_services đếm ExamService trong Smart OPD; một ExamService có thể đại diện nhóm nhiều xét nghiệm nên không so trực tiếp với số hạng mục bệnh viện."
+    },
+    {
+      "tier_code": "VIP",
+      "name": "Chăm sóc toàn diện",
+      "max_services": 35,
+      "description": "Cấu hình mẫu Smart OPD; giới hạn vận hành, không phải phân hạng chính thức của bệnh viện.",
+      "required_service_codes": [
+        "DV-NOI"
+      ],
+      "excluded_service_codes": [],
+      "max_services_basis": "SMART_OPD_DEMO_APPROVED_8_15_25_35",
+      "evidence_source_ids": [
+        "TAM_ANH",
+        "VINMEC",
+        "HOAN_MY",
+        "CHO_RAY_HECI",
+        "FV",
+        "HONG_NGOC",
+        "UMC"
+      ],
+      "design_rationale": "Bổ sung Răng Hàm Mặt, Da liễu và tư vấn dinh dưỡng; không tương đương chương trình VIP/Gold/Platinum thực tế.",
+      "counting_rule": "max_services đếm ExamService trong Smart OPD; một ExamService có thể đại diện nhóm nhiều xét nghiệm nên không so trực tiếp với số hạng mục bệnh viện."
+    }
+  ],
+  "packages": [
+    {
+      "code": "DEMO-IND-BASIC",
+      "name": "Khám sức khỏe tổng quát cơ bản cá nhân · Mẫu",
+      "tier_code": "BASIC",
+      "package_type": "INDIVIDUAL",
+      "base_price": 900000,
+      "required_service_codes": [
+        "DV-NOI",
+        "DV-MAT",
+        "DV-TMH",
+        "DV-XN-MAU",
+        "DV-NUOC-TIEU",
+        "DV-XQ-NGUC"
+      ],
+      "excluded_service_codes": [],
+      "description": "Gói mẫu gồm Khám Nội tổng quát, Khám chuyên khoa Mắt, Khám Tai Mũi Họng, Tổng phân tích tế bào máu, Tổng phân tích nước tiểu, Chụp X-quang ngực thẳng. Giá chỉ phục vụ demo Smart OPD.",
+      "price_basis": "SMART_OPD_DEMO_ONLY",
+      "evidence_source_ids": [
+        "THU_CUC",
+        "TAM_ANH",
+        "UMC"
+      ],
+      "exclusions_review_status": "AWAITING_CLINICAL_VALIDATION",
+      "current_service_count": 6,
+      "tier_max_services": 8,
+      "included_services": [
+        {
+          "code": "DV-NOI",
+          "name": "Khám Nội tổng quát",
+          "category": "Lâm sàng",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "HONG_NGOC_ADVANCED"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-MAT",
+          "name": "Khám chuyên khoa Mắt",
+          "category": "Lâm sàng",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HONG_NGOC",
+            "FV"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-TMH",
+          "name": "Khám Tai Mũi Họng",
+          "category": "Lâm sàng",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HONG_NGOC",
+            "FV"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-XN-MAU",
+          "name": "Tổng phân tích tế bào máu",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "VINMEC"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-NUOC-TIEU",
+          "name": "Tổng phân tích nước tiểu",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "VINMEC"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-XQ-NGUC",
+          "name": "Chụp X-quang ngực thẳng",
+          "category": "Chẩn đoán hình ảnh",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "HONG_NGOC_ADVANCED"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        }
+      ],
+      "package_design_note": "Smart OPD tự ghép các dịch vụ mẫu từ danh mục hiện có; nguồn bệnh viện chỉ đối chiếu nhóm hạng mục, không xác nhận chính gói hoặc giá này.",
+      "price_review_note": "base_price là giá demo Smart OPD, không lấy từ bảng giá của cơ sở y tế.",
+      "exclusion_review_note": "excluded_service_codes trống vì chưa có quy tắc loại trừ được xác nhận; không có nghĩa mọi dịch vụ đều phù hợp cho mọi người."
+    },
+    {
+      "code": "DEMO-COM-BASIC",
+      "name": "Khám sức khỏe tổng quát cơ bản doanh nghiệp · Mẫu",
+      "tier_code": "BASIC",
+      "package_type": "COMPANY",
+      "base_price": 900000,
+      "required_service_codes": [
+        "DV-NOI",
+        "DV-MAT",
+        "DV-TMH",
+        "DV-XN-MAU",
+        "DV-NUOC-TIEU",
+        "DV-XQ-NGUC"
+      ],
+      "excluded_service_codes": [],
+      "description": "Gói mẫu gồm Khám Nội tổng quát, Khám chuyên khoa Mắt, Khám Tai Mũi Họng, Tổng phân tích tế bào máu, Tổng phân tích nước tiểu, Chụp X-quang ngực thẳng. Giá chỉ phục vụ demo Smart OPD.",
+      "price_basis": "SMART_OPD_DEMO_ONLY",
+      "evidence_source_ids": [
+        "HONG_NGOC",
+        "FV",
+        "UMC"
+      ],
+      "exclusions_review_status": "AWAITING_CLINICAL_VALIDATION",
+      "current_service_count": 6,
+      "tier_max_services": 8,
+      "included_services": [
+        {
+          "code": "DV-NOI",
+          "name": "Khám Nội tổng quát",
+          "category": "Lâm sàng",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "HONG_NGOC_ADVANCED"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-MAT",
+          "name": "Khám chuyên khoa Mắt",
+          "category": "Lâm sàng",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HONG_NGOC",
+            "FV"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-TMH",
+          "name": "Khám Tai Mũi Họng",
+          "category": "Lâm sàng",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HONG_NGOC",
+            "FV"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-XN-MAU",
+          "name": "Tổng phân tích tế bào máu",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "VINMEC"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-NUOC-TIEU",
+          "name": "Tổng phân tích nước tiểu",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "VINMEC"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-XQ-NGUC",
+          "name": "Chụp X-quang ngực thẳng",
+          "category": "Chẩn đoán hình ảnh",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "HONG_NGOC_ADVANCED"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        }
+      ],
+      "package_design_note": "Smart OPD tự ghép các dịch vụ mẫu từ danh mục hiện có; nguồn bệnh viện chỉ đối chiếu nhóm hạng mục, không xác nhận chính gói hoặc giá này.",
+      "price_review_note": "base_price là giá demo Smart OPD, không lấy từ bảng giá của cơ sở y tế.",
+      "exclusion_review_note": "excluded_service_codes trống vì chưa có quy tắc loại trừ được xác nhận; không có nghĩa mọi dịch vụ đều phù hợp cho mọi người."
+    },
+    {
+      "code": "DEMO-IND-STANDARD",
+      "name": "Khám sức khỏe tổng quát tiêu chuẩn cá nhân · Mẫu",
+      "tier_code": "STANDARD",
+      "package_type": "INDIVIDUAL",
+      "base_price": 1500000,
+      "required_service_codes": [
+        "DV-NOI",
+        "DV-MAT",
+        "DV-TMH",
+        "DV-XN-MAU",
+        "DV-NUOC-TIEU",
+        "DV-XQ-NGUC",
+        "DV-SA-BUNG",
+        "DV-DUONG-HUYET",
+        "DV-MO-MAU"
+      ],
+      "excluded_service_codes": [],
+      "description": "Gói mẫu gồm Khám Nội tổng quát, Khám chuyên khoa Mắt, Khám Tai Mũi Họng, Tổng phân tích tế bào máu, Tổng phân tích nước tiểu, Chụp X-quang ngực thẳng, Siêu âm ổ bụng tổng quát, Xét nghiệm đường huyết, Xét nghiệm bộ mỡ máu. Giá chỉ phục vụ demo Smart OPD.",
+      "price_basis": "SMART_OPD_DEMO_ONLY",
+      "evidence_source_ids": [
+        "THU_CUC",
+        "HOAN_MY",
+        "UMC",
+        "TAM_ANH"
+      ],
+      "exclusions_review_status": "AWAITING_CLINICAL_VALIDATION",
+      "current_service_count": 9,
+      "tier_max_services": 15,
+      "included_services": [
+        {
+          "code": "DV-NOI",
+          "name": "Khám Nội tổng quát",
+          "category": "Lâm sàng",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "HONG_NGOC_ADVANCED"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-MAT",
+          "name": "Khám chuyên khoa Mắt",
+          "category": "Lâm sàng",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HONG_NGOC",
+            "FV"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-TMH",
+          "name": "Khám Tai Mũi Họng",
+          "category": "Lâm sàng",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HONG_NGOC",
+            "FV"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-XN-MAU",
+          "name": "Tổng phân tích tế bào máu",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "VINMEC"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-NUOC-TIEU",
+          "name": "Tổng phân tích nước tiểu",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "VINMEC"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-XQ-NGUC",
+          "name": "Chụp X-quang ngực thẳng",
+          "category": "Chẩn đoán hình ảnh",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "HONG_NGOC_ADVANCED"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-SA-BUNG",
+          "name": "Siêu âm ổ bụng tổng quát",
+          "category": "Chẩn đoán hình ảnh",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "CHO_RAY_HECI"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-DUONG-HUYET",
+          "name": "Xét nghiệm đường huyết",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-MO-MAU",
+          "name": "Xét nghiệm bộ mỡ máu",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        }
+      ],
+      "package_design_note": "Smart OPD tự ghép các dịch vụ mẫu từ danh mục hiện có; nguồn bệnh viện chỉ đối chiếu nhóm hạng mục, không xác nhận chính gói hoặc giá này.",
+      "price_review_note": "base_price là giá demo Smart OPD, không lấy từ bảng giá của cơ sở y tế.",
+      "exclusion_review_note": "excluded_service_codes trống vì chưa có quy tắc loại trừ được xác nhận; không có nghĩa mọi dịch vụ đều phù hợp cho mọi người."
+    },
+    {
+      "code": "DEMO-COM-STANDARD",
+      "name": "Khám sức khỏe tổng quát tiêu chuẩn doanh nghiệp · Mẫu",
+      "tier_code": "STANDARD",
+      "package_type": "COMPANY",
+      "base_price": 1500000,
+      "required_service_codes": [
+        "DV-NOI",
+        "DV-MAT",
+        "DV-TMH",
+        "DV-XN-MAU",
+        "DV-NUOC-TIEU",
+        "DV-XQ-NGUC",
+        "DV-SA-BUNG",
+        "DV-DUONG-HUYET",
+        "DV-MO-MAU"
+      ],
+      "excluded_service_codes": [],
+      "description": "Gói mẫu gồm Khám Nội tổng quát, Khám chuyên khoa Mắt, Khám Tai Mũi Họng, Tổng phân tích tế bào máu, Tổng phân tích nước tiểu, Chụp X-quang ngực thẳng, Siêu âm ổ bụng tổng quát, Xét nghiệm đường huyết, Xét nghiệm bộ mỡ máu. Giá chỉ phục vụ demo Smart OPD.",
+      "price_basis": "SMART_OPD_DEMO_ONLY",
+      "evidence_source_ids": [
+        "HONG_NGOC",
+        "FV",
+        "UMC",
+        "HOAN_MY"
+      ],
+      "exclusions_review_status": "AWAITING_CLINICAL_VALIDATION",
+      "current_service_count": 9,
+      "tier_max_services": 15,
+      "included_services": [
+        {
+          "code": "DV-NOI",
+          "name": "Khám Nội tổng quát",
+          "category": "Lâm sàng",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "HONG_NGOC_ADVANCED"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-MAT",
+          "name": "Khám chuyên khoa Mắt",
+          "category": "Lâm sàng",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HONG_NGOC",
+            "FV"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-TMH",
+          "name": "Khám Tai Mũi Họng",
+          "category": "Lâm sàng",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HONG_NGOC",
+            "FV"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-XN-MAU",
+          "name": "Tổng phân tích tế bào máu",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "VINMEC"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-NUOC-TIEU",
+          "name": "Tổng phân tích nước tiểu",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "VINMEC"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-XQ-NGUC",
+          "name": "Chụp X-quang ngực thẳng",
+          "category": "Chẩn đoán hình ảnh",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "HONG_NGOC_ADVANCED"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-SA-BUNG",
+          "name": "Siêu âm ổ bụng tổng quát",
+          "category": "Chẩn đoán hình ảnh",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "CHO_RAY_HECI"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-DUONG-HUYET",
+          "name": "Xét nghiệm đường huyết",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-MO-MAU",
+          "name": "Xét nghiệm bộ mỡ máu",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        }
+      ],
+      "package_design_note": "Smart OPD tự ghép các dịch vụ mẫu từ danh mục hiện có; nguồn bệnh viện chỉ đối chiếu nhóm hạng mục, không xác nhận chính gói hoặc giá này.",
+      "price_review_note": "base_price là giá demo Smart OPD, không lấy từ bảng giá của cơ sở y tế.",
+      "exclusion_review_note": "excluded_service_codes trống vì chưa có quy tắc loại trừ được xác nhận; không có nghĩa mọi dịch vụ đều phù hợp cho mọi người."
+    },
+    {
+      "code": "DEMO-IND-ADVANCED",
+      "name": "Khám sức khỏe tổng quát nâng cao cá nhân · Mẫu",
+      "tier_code": "ADVANCED",
+      "package_type": "INDIVIDUAL",
+      "base_price": 2300000,
+      "required_service_codes": [
+        "DV-NOI",
+        "DV-MAT",
+        "DV-TMH",
+        "DV-XN-MAU",
+        "DV-NUOC-TIEU",
+        "DV-XQ-NGUC",
+        "DV-SA-BUNG",
+        "DV-DUONG-HUYET",
+        "DV-MO-MAU",
+        "DV-DIEN-TIM",
+        "DV-CHUC-NANG-GAN",
+        "DV-CHUC-NANG-THAN"
+      ],
+      "excluded_service_codes": [],
+      "description": "Gói mẫu gồm Khám Nội tổng quát, Khám chuyên khoa Mắt, Khám Tai Mũi Họng, Tổng phân tích tế bào máu, Tổng phân tích nước tiểu, Chụp X-quang ngực thẳng, Siêu âm ổ bụng tổng quát, Xét nghiệm đường huyết, Xét nghiệm bộ mỡ máu, Điện tâm đồ, Xét nghiệm chức năng gan, Xét nghiệm chức năng thận. Giá chỉ phục vụ demo Smart OPD.",
+      "price_basis": "SMART_OPD_DEMO_ONLY",
+      "evidence_source_ids": [
+        "HOAN_MY",
+        "VINMEC",
+        "TAM_ANH",
+        "UMC"
+      ],
+      "exclusions_review_status": "AWAITING_CLINICAL_VALIDATION",
+      "current_service_count": 12,
+      "tier_max_services": 25,
+      "included_services": [
+        {
+          "code": "DV-NOI",
+          "name": "Khám Nội tổng quát",
+          "category": "Lâm sàng",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "HONG_NGOC_ADVANCED"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-MAT",
+          "name": "Khám chuyên khoa Mắt",
+          "category": "Lâm sàng",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HONG_NGOC",
+            "FV"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-TMH",
+          "name": "Khám Tai Mũi Họng",
+          "category": "Lâm sàng",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HONG_NGOC",
+            "FV"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-XN-MAU",
+          "name": "Tổng phân tích tế bào máu",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "VINMEC"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-NUOC-TIEU",
+          "name": "Tổng phân tích nước tiểu",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "VINMEC"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-XQ-NGUC",
+          "name": "Chụp X-quang ngực thẳng",
+          "category": "Chẩn đoán hình ảnh",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "HONG_NGOC_ADVANCED"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-SA-BUNG",
+          "name": "Siêu âm ổ bụng tổng quát",
+          "category": "Chẩn đoán hình ảnh",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "CHO_RAY_HECI"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-DUONG-HUYET",
+          "name": "Xét nghiệm đường huyết",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-MO-MAU",
+          "name": "Xét nghiệm bộ mỡ máu",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-DIEN-TIM",
+          "name": "Điện tâm đồ",
+          "category": "Thăm dò chức năng",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "HOAN_MY",
+            "HONG_NGOC_ADVANCED"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-CHUC-NANG-GAN",
+          "name": "Xét nghiệm chức năng gan",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-CHUC-NANG-THAN",
+          "name": "Xét nghiệm chức năng thận",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        }
+      ],
+      "package_design_note": "Smart OPD tự ghép các dịch vụ mẫu từ danh mục hiện có; nguồn bệnh viện chỉ đối chiếu nhóm hạng mục, không xác nhận chính gói hoặc giá này.",
+      "price_review_note": "base_price là giá demo Smart OPD, không lấy từ bảng giá của cơ sở y tế.",
+      "exclusion_review_note": "excluded_service_codes trống vì chưa có quy tắc loại trừ được xác nhận; không có nghĩa mọi dịch vụ đều phù hợp cho mọi người."
+    },
+    {
+      "code": "DEMO-COM-ADVANCED",
+      "name": "Khám sức khỏe tổng quát nâng cao doanh nghiệp · Mẫu",
+      "tier_code": "ADVANCED",
+      "package_type": "COMPANY",
+      "base_price": 2300000,
+      "required_service_codes": [
+        "DV-NOI",
+        "DV-MAT",
+        "DV-TMH",
+        "DV-XN-MAU",
+        "DV-NUOC-TIEU",
+        "DV-XQ-NGUC",
+        "DV-SA-BUNG",
+        "DV-DUONG-HUYET",
+        "DV-MO-MAU",
+        "DV-DIEN-TIM",
+        "DV-CHUC-NANG-GAN",
+        "DV-CHUC-NANG-THAN"
+      ],
+      "excluded_service_codes": [],
+      "description": "Gói mẫu gồm Khám Nội tổng quát, Khám chuyên khoa Mắt, Khám Tai Mũi Họng, Tổng phân tích tế bào máu, Tổng phân tích nước tiểu, Chụp X-quang ngực thẳng, Siêu âm ổ bụng tổng quát, Xét nghiệm đường huyết, Xét nghiệm bộ mỡ máu, Điện tâm đồ, Xét nghiệm chức năng gan, Xét nghiệm chức năng thận. Giá chỉ phục vụ demo Smart OPD.",
+      "price_basis": "SMART_OPD_DEMO_ONLY",
+      "evidence_source_ids": [
+        "HONG_NGOC",
+        "FV",
+        "UMC",
+        "HOAN_MY"
+      ],
+      "exclusions_review_status": "AWAITING_CLINICAL_VALIDATION",
+      "current_service_count": 12,
+      "tier_max_services": 25,
+      "included_services": [
+        {
+          "code": "DV-NOI",
+          "name": "Khám Nội tổng quát",
+          "category": "Lâm sàng",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "HONG_NGOC_ADVANCED"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-MAT",
+          "name": "Khám chuyên khoa Mắt",
+          "category": "Lâm sàng",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HONG_NGOC",
+            "FV"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-TMH",
+          "name": "Khám Tai Mũi Họng",
+          "category": "Lâm sàng",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HONG_NGOC",
+            "FV"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-XN-MAU",
+          "name": "Tổng phân tích tế bào máu",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "VINMEC"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-NUOC-TIEU",
+          "name": "Tổng phân tích nước tiểu",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "VINMEC"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-XQ-NGUC",
+          "name": "Chụp X-quang ngực thẳng",
+          "category": "Chẩn đoán hình ảnh",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "HONG_NGOC_ADVANCED"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-SA-BUNG",
+          "name": "Siêu âm ổ bụng tổng quát",
+          "category": "Chẩn đoán hình ảnh",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "CHO_RAY_HECI"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-DUONG-HUYET",
+          "name": "Xét nghiệm đường huyết",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-MO-MAU",
+          "name": "Xét nghiệm bộ mỡ máu",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-DIEN-TIM",
+          "name": "Điện tâm đồ",
+          "category": "Thăm dò chức năng",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "HOAN_MY",
+            "HONG_NGOC_ADVANCED"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-CHUC-NANG-GAN",
+          "name": "Xét nghiệm chức năng gan",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-CHUC-NANG-THAN",
+          "name": "Xét nghiệm chức năng thận",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        }
+      ],
+      "package_design_note": "Smart OPD tự ghép các dịch vụ mẫu từ danh mục hiện có; nguồn bệnh viện chỉ đối chiếu nhóm hạng mục, không xác nhận chính gói hoặc giá này.",
+      "price_review_note": "base_price là giá demo Smart OPD, không lấy từ bảng giá của cơ sở y tế.",
+      "exclusion_review_note": "excluded_service_codes trống vì chưa có quy tắc loại trừ được xác nhận; không có nghĩa mọi dịch vụ đều phù hợp cho mọi người."
+    },
+    {
+      "code": "DEMO-IND-VIP",
+      "name": "Khám sức khỏe tổng quát toàn diện cá nhân · Mẫu",
+      "tier_code": "VIP",
+      "package_type": "INDIVIDUAL",
+      "base_price": 3200000,
+      "required_service_codes": [
+        "DV-NOI",
+        "DV-MAT",
+        "DV-TMH",
+        "DV-XN-MAU",
+        "DV-NUOC-TIEU",
+        "DV-XQ-NGUC",
+        "DV-SA-BUNG",
+        "DV-DUONG-HUYET",
+        "DV-MO-MAU",
+        "DV-DIEN-TIM",
+        "DV-CHUC-NANG-GAN",
+        "DV-CHUC-NANG-THAN",
+        "DV-RHM",
+        "DV-DA-LIEU",
+        "DV-DINH-DUONG"
+      ],
+      "excluded_service_codes": [],
+      "description": "Gói mẫu gồm Khám Nội tổng quát, Khám chuyên khoa Mắt, Khám Tai Mũi Họng, Tổng phân tích tế bào máu, Tổng phân tích nước tiểu, Chụp X-quang ngực thẳng, Siêu âm ổ bụng tổng quát, Xét nghiệm đường huyết, Xét nghiệm bộ mỡ máu, Điện tâm đồ, Xét nghiệm chức năng gan, Xét nghiệm chức năng thận, Khám Răng Hàm Mặt, Khám Da liễu, Tư vấn Dinh dưỡng. Giá chỉ phục vụ demo Smart OPD.",
+      "price_basis": "SMART_OPD_DEMO_ONLY",
+      "evidence_source_ids": [
+        "TAM_ANH",
+        "VINMEC",
+        "HOAN_MY",
+        "CHO_RAY_HECI"
+      ],
+      "exclusions_review_status": "AWAITING_CLINICAL_VALIDATION",
+      "current_service_count": 15,
+      "tier_max_services": 35,
+      "included_services": [
+        {
+          "code": "DV-NOI",
+          "name": "Khám Nội tổng quát",
+          "category": "Lâm sàng",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "HONG_NGOC_ADVANCED"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-MAT",
+          "name": "Khám chuyên khoa Mắt",
+          "category": "Lâm sàng",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HONG_NGOC",
+            "FV"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-TMH",
+          "name": "Khám Tai Mũi Họng",
+          "category": "Lâm sàng",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HONG_NGOC",
+            "FV"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-XN-MAU",
+          "name": "Tổng phân tích tế bào máu",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "VINMEC"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-NUOC-TIEU",
+          "name": "Tổng phân tích nước tiểu",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "VINMEC"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-XQ-NGUC",
+          "name": "Chụp X-quang ngực thẳng",
+          "category": "Chẩn đoán hình ảnh",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "HONG_NGOC_ADVANCED"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-SA-BUNG",
+          "name": "Siêu âm ổ bụng tổng quát",
+          "category": "Chẩn đoán hình ảnh",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "CHO_RAY_HECI"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-DUONG-HUYET",
+          "name": "Xét nghiệm đường huyết",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-MO-MAU",
+          "name": "Xét nghiệm bộ mỡ máu",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-DIEN-TIM",
+          "name": "Điện tâm đồ",
+          "category": "Thăm dò chức năng",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "HOAN_MY",
+            "HONG_NGOC_ADVANCED"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-CHUC-NANG-GAN",
+          "name": "Xét nghiệm chức năng gan",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-CHUC-NANG-THAN",
+          "name": "Xét nghiệm chức năng thận",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-RHM",
+          "name": "Khám Răng Hàm Mặt",
+          "category": "Lâm sàng",
+          "evidence_source_ids": [
+            "THU_CUC",
+            "HONG_NGOC",
+            "FV"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-DA-LIEU",
+          "name": "Khám Da liễu",
+          "category": "Lâm sàng",
+          "evidence_source_ids": [
+            "HONG_NGOC",
+            "FV",
+            "VINMEC"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-DINH-DUONG",
+          "name": "Tư vấn Dinh dưỡng",
+          "category": "Tư vấn",
+          "evidence_source_ids": [],
+          "review_status": "NEEDS_SERVICE_SPECIFIC_EVIDENCE"
+        }
+      ],
+      "package_design_note": "Smart OPD tự ghép các dịch vụ mẫu từ danh mục hiện có; nguồn bệnh viện chỉ đối chiếu nhóm hạng mục, không xác nhận chính gói hoặc giá này.",
+      "price_review_note": "base_price là giá demo Smart OPD, không lấy từ bảng giá của cơ sở y tế.",
+      "exclusion_review_note": "excluded_service_codes trống vì chưa có quy tắc loại trừ được xác nhận; không có nghĩa mọi dịch vụ đều phù hợp cho mọi người."
+    },
+    {
+      "code": "DEMO-COM-VIP",
+      "name": "Khám sức khỏe tổng quát toàn diện doanh nghiệp · Mẫu",
+      "tier_code": "VIP",
+      "package_type": "COMPANY",
+      "base_price": 3200000,
+      "required_service_codes": [
+        "DV-NOI",
+        "DV-MAT",
+        "DV-TMH",
+        "DV-XN-MAU",
+        "DV-NUOC-TIEU",
+        "DV-XQ-NGUC",
+        "DV-SA-BUNG",
+        "DV-DUONG-HUYET",
+        "DV-MO-MAU",
+        "DV-DIEN-TIM",
+        "DV-CHUC-NANG-GAN",
+        "DV-CHUC-NANG-THAN",
+        "DV-RHM",
+        "DV-DA-LIEU",
+        "DV-DINH-DUONG"
+      ],
+      "excluded_service_codes": [],
+      "description": "Gói mẫu gồm Khám Nội tổng quát, Khám chuyên khoa Mắt, Khám Tai Mũi Họng, Tổng phân tích tế bào máu, Tổng phân tích nước tiểu, Chụp X-quang ngực thẳng, Siêu âm ổ bụng tổng quát, Xét nghiệm đường huyết, Xét nghiệm bộ mỡ máu, Điện tâm đồ, Xét nghiệm chức năng gan, Xét nghiệm chức năng thận, Khám Răng Hàm Mặt, Khám Da liễu, Tư vấn Dinh dưỡng. Giá chỉ phục vụ demo Smart OPD.",
+      "price_basis": "SMART_OPD_DEMO_ONLY",
+      "evidence_source_ids": [
+        "FV",
+        "HONG_NGOC",
+        "HOAN_MY",
+        "UMC"
+      ],
+      "exclusions_review_status": "AWAITING_CLINICAL_VALIDATION",
+      "current_service_count": 15,
+      "tier_max_services": 35,
+      "included_services": [
+        {
+          "code": "DV-NOI",
+          "name": "Khám Nội tổng quát",
+          "category": "Lâm sàng",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "HONG_NGOC_ADVANCED"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-MAT",
+          "name": "Khám chuyên khoa Mắt",
+          "category": "Lâm sàng",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HONG_NGOC",
+            "FV"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-TMH",
+          "name": "Khám Tai Mũi Họng",
+          "category": "Lâm sàng",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HONG_NGOC",
+            "FV"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-XN-MAU",
+          "name": "Tổng phân tích tế bào máu",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "VINMEC"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-NUOC-TIEU",
+          "name": "Tổng phân tích nước tiểu",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "VINMEC"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-XQ-NGUC",
+          "name": "Chụp X-quang ngực thẳng",
+          "category": "Chẩn đoán hình ảnh",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "HONG_NGOC_ADVANCED"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-SA-BUNG",
+          "name": "Siêu âm ổ bụng tổng quát",
+          "category": "Chẩn đoán hình ảnh",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY",
+            "CHO_RAY_HECI"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-DUONG-HUYET",
+          "name": "Xét nghiệm đường huyết",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-MO-MAU",
+          "name": "Xét nghiệm bộ mỡ máu",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-DIEN-TIM",
+          "name": "Điện tâm đồ",
+          "category": "Thăm dò chức năng",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "HOAN_MY",
+            "HONG_NGOC_ADVANCED"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-CHUC-NANG-GAN",
+          "name": "Xét nghiệm chức năng gan",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-CHUC-NANG-THAN",
+          "name": "Xét nghiệm chức năng thận",
+          "category": "Xét nghiệm",
+          "evidence_source_ids": [
+            "TAM_ANH",
+            "THU_CUC",
+            "HOAN_MY"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-RHM",
+          "name": "Khám Răng Hàm Mặt",
+          "category": "Lâm sàng",
+          "evidence_source_ids": [
+            "THU_CUC",
+            "HONG_NGOC",
+            "FV"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-DA-LIEU",
+          "name": "Khám Da liễu",
+          "category": "Lâm sàng",
+          "evidence_source_ids": [
+            "HONG_NGOC",
+            "FV",
+            "VINMEC"
+          ],
+          "review_status": "CATEGORY_SUPPORTED"
+        },
+        {
+          "code": "DV-DINH-DUONG",
+          "name": "Tư vấn Dinh dưỡng",
+          "category": "Tư vấn",
+          "evidence_source_ids": [],
+          "review_status": "NEEDS_SERVICE_SPECIFIC_EVIDENCE"
+        }
+      ],
+      "package_design_note": "Smart OPD tự ghép các dịch vụ mẫu từ danh mục hiện có; nguồn bệnh viện chỉ đối chiếu nhóm hạng mục, không xác nhận chính gói hoặc giá này.",
+      "price_review_note": "base_price là giá demo Smart OPD, không lấy từ bảng giá của cơ sở y tế.",
+      "exclusion_review_note": "excluded_service_codes trống vì chưa có quy tắc loại trừ được xác nhận; không có nghĩa mọi dịch vụ đều phù hợp cho mọi người."
+    }
+  ],
+  "service_evidence": [
+    {
+      "code": "DV-NOI",
+      "name": "Khám Nội tổng quát",
+      "source_ids": [
+        "TAM_ANH",
+        "THU_CUC",
+        "HOAN_MY",
+        "HONG_NGOC_ADVANCED"
+      ],
+      "evidence_scope": "Nguồn chứng minh nhóm dịch vụ có trong chương trình/bài viết tương ứng; không chứng minh gói Smart OPD là gói chính thức."
+    },
+    {
+      "code": "DV-MAT",
+      "name": "Khám chuyên khoa Mắt",
+      "source_ids": [
+        "TAM_ANH",
+        "THU_CUC",
+        "HONG_NGOC",
+        "FV"
+      ],
+      "evidence_scope": "Nguồn chứng minh nhóm dịch vụ có trong chương trình/bài viết tương ứng; không chứng minh gói Smart OPD là gói chính thức."
+    },
+    {
+      "code": "DV-TMH",
+      "name": "Khám Tai Mũi Họng",
+      "source_ids": [
+        "TAM_ANH",
+        "THU_CUC",
+        "HONG_NGOC",
+        "FV"
+      ],
+      "evidence_scope": "Nguồn chứng minh nhóm dịch vụ có trong chương trình/bài viết tương ứng; không chứng minh gói Smart OPD là gói chính thức."
+    },
+    {
+      "code": "DV-XN-MAU",
+      "name": "Tổng phân tích tế bào máu",
+      "source_ids": [
+        "TAM_ANH",
+        "THU_CUC",
+        "HOAN_MY",
+        "VINMEC"
+      ],
+      "evidence_scope": "Nguồn chứng minh nhóm dịch vụ có trong chương trình/bài viết tương ứng; không chứng minh gói Smart OPD là gói chính thức."
+    },
+    {
+      "code": "DV-NUOC-TIEU",
+      "name": "Tổng phân tích nước tiểu",
+      "source_ids": [
+        "TAM_ANH",
+        "THU_CUC",
+        "HOAN_MY",
+        "VINMEC"
+      ],
+      "evidence_scope": "Nguồn chứng minh nhóm dịch vụ có trong chương trình/bài viết tương ứng; không chứng minh gói Smart OPD là gói chính thức."
+    },
+    {
+      "code": "DV-XQ-NGUC",
+      "name": "Chụp X-quang ngực thẳng",
+      "source_ids": [
+        "TAM_ANH",
+        "THU_CUC",
+        "HOAN_MY",
+        "HONG_NGOC_ADVANCED"
+      ],
+      "evidence_scope": "Nguồn chứng minh nhóm dịch vụ có trong chương trình/bài viết tương ứng; không chứng minh gói Smart OPD là gói chính thức."
+    },
+    {
+      "code": "DV-SA-BUNG",
+      "name": "Siêu âm ổ bụng tổng quát",
+      "source_ids": [
+        "TAM_ANH",
+        "THU_CUC",
+        "HOAN_MY",
+        "CHO_RAY_HECI"
+      ],
+      "evidence_scope": "Nguồn chứng minh nhóm dịch vụ có trong chương trình/bài viết tương ứng; không chứng minh gói Smart OPD là gói chính thức."
+    },
+    {
+      "code": "DV-DUONG-HUYET",
+      "name": "Xét nghiệm đường huyết",
+      "source_ids": [
+        "TAM_ANH",
+        "THU_CUC",
+        "HOAN_MY"
+      ],
+      "evidence_scope": "Nguồn chứng minh nhóm dịch vụ có trong chương trình/bài viết tương ứng; không chứng minh gói Smart OPD là gói chính thức."
+    },
+    {
+      "code": "DV-MO-MAU",
+      "name": "Xét nghiệm bộ mỡ máu",
+      "source_ids": [
+        "TAM_ANH",
+        "THU_CUC",
+        "HOAN_MY"
+      ],
+      "evidence_scope": "Nguồn chứng minh nhóm dịch vụ có trong chương trình/bài viết tương ứng; không chứng minh gói Smart OPD là gói chính thức."
+    },
+    {
+      "code": "DV-DIEN-TIM",
+      "name": "Điện tâm đồ",
+      "source_ids": [
+        "TAM_ANH",
+        "HOAN_MY",
+        "HONG_NGOC_ADVANCED"
+      ],
+      "evidence_scope": "Nguồn chứng minh nhóm dịch vụ có trong chương trình/bài viết tương ứng; không chứng minh gói Smart OPD là gói chính thức."
+    },
+    {
+      "code": "DV-CHUC-NANG-GAN",
+      "name": "Xét nghiệm chức năng gan",
+      "source_ids": [
+        "TAM_ANH",
+        "THU_CUC",
+        "HOAN_MY"
+      ],
+      "evidence_scope": "Nguồn chứng minh nhóm dịch vụ có trong chương trình/bài viết tương ứng; không chứng minh gói Smart OPD là gói chính thức."
+    },
+    {
+      "code": "DV-CHUC-NANG-THAN",
+      "name": "Xét nghiệm chức năng thận",
+      "source_ids": [
+        "TAM_ANH",
+        "THU_CUC",
+        "HOAN_MY"
+      ],
+      "evidence_scope": "Nguồn chứng minh nhóm dịch vụ có trong chương trình/bài viết tương ứng; không chứng minh gói Smart OPD là gói chính thức."
+    },
+    {
+      "code": "DV-RHM",
+      "name": "Khám Răng Hàm Mặt",
+      "source_ids": [
+        "THU_CUC",
+        "HONG_NGOC",
+        "FV"
+      ],
+      "evidence_scope": "Nguồn chứng minh nhóm dịch vụ có trong chương trình/bài viết tương ứng; không chứng minh gói Smart OPD là gói chính thức."
+    },
+    {
+      "code": "DV-DA-LIEU",
+      "name": "Khám Da liễu",
+      "source_ids": [
+        "HONG_NGOC",
+        "FV",
+        "VINMEC"
+      ],
+      "evidence_scope": "Nguồn chứng minh nhóm dịch vụ có trong chương trình/bài viết tương ứng; không chứng minh gói Smart OPD là gói chính thức."
+    },
+    {
+      "code": "DV-DINH-DUONG",
+      "name": "Tư vấn Dinh dưỡng",
+      "source_ids": [],
+      "evidence_scope": "Chưa thấy nguồn trên chứng minh đây là một dịch vụ riêng trong gói tổng quát."
+    }
+  ]
+}

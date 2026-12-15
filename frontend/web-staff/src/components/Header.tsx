@@ -88,7 +88,7 @@ export const Header: React.FC<HeaderProps> = ({
               >
                 <option value="DOCTOR">DOCTOR (Bác sĩ)</option>
                 <option value="COORDINATOR">COORDINATOR (Thư ký/Điều phối)</option>
-                <option value="ADMIN">ADMIN (Quản trị)</option>
+                <option value="SYSTEM_ADMIN">SYSTEM_ADMIN (Quản trị hệ thống)</option><option value="HOSPITAL_MANAGER">HOSPITAL_MANAGER (Ban điều hành)</option>
               </select>
             </div>
           </div>

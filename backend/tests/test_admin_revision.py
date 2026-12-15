@@ -39,7 +39,7 @@ def client(db_session):
     app.dependency_overrides[get_db] = lambda: db_session
     with TestClient(app) as result:
         result.headers["Authorization"] = (
-            f"Bearer {create_access_token(ADMIN, 'ADMIN')}"
+            f"Bearer {create_access_token(ADMIN, 'SYSTEM_ADMIN')}"
         )
         yield result
 
@@ -62,7 +62,24 @@ def test_split_accounts_and_patient_self_registration(client, db_session):
     payload.pop("role")
     response = client.post("/auth/register-patient", json=payload)
     assert response.status_code == 201
-    patient_account = response.json()
+    receipt = response.json()
+    assert (
+        client.post(
+            "/auth/login",
+            json={"username": payload["username"], "password": payload["password"]},
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post(
+            "/auth/verify",
+            json={"challenge_id": receipt["id"], "code": receipt["demo_code"]},
+        ).status_code
+        == 200
+    )
+    patient_account = client.get(
+        "/admin/patient-accounts", params={"search": payload["username"]}
+    ).json()["items"][0]
     assert patient_account["public_code"].startswith("ID")
     patient = (
         db_session.query(Patient).filter_by(account_id=patient_account["id"]).one()
@@ -70,11 +87,13 @@ def test_split_accounts_and_patient_self_registration(client, db_session):
     assert patient.public_code == patient_account["public_code"]
     staff = client.get("/admin/staff-accounts").json()["items"]
     patients = client.get("/admin/patient-accounts").json()["items"]
-    assert all(row["role"] in {"DOCTOR", "COORDINATOR"} for row in staff)
+    assert all(
+        row["role"] in {"DOCTOR", "COORDINATOR", "HOSPITAL_MANAGER"} for row in staff
+    )
     assert [row["id"] for row in patients] == [patient_account["id"]]
     assert (
         client.post(
-            "/auth/register-patient", json={**payload, "role": "ADMIN"}
+            "/auth/register-patient", json={**payload, "role": "SYSTEM_ADMIN"}
         ).status_code
         == 422
     )
@@ -179,7 +198,16 @@ def test_profile_stays_unchanged_until_approved_and_is_reviewed_once(
     request_id = response.json()["id"]
     db_session.refresh(doctor)
     assert doctor.full_name == original
-    assert client.get("/admin/dashboard-stats").json()["pending_profile_changes"] == 1
+    assert (
+        client.get(
+            "/admin/dashboard-stats",
+            headers={
+                "Authorization": "Bearer "
+                + create_access_token("acc-manager-01", "HOSPITAL_MANAGER")
+            },
+        ).json()["pending_profile_changes"]
+        == 1
+    )
     assert (
         client.post(
             "/auth/profile-requests", json={"full_name": "Tên khác"}, headers=headers
@@ -348,7 +376,13 @@ async def test_journey_retains_doctor_when_coordinator_completes_service(
         ),
         actor_id=coordinator["id"],
     )
-    detail = client.get(f"/admin/visits/{visit.id}").json()
+    detail = client.get(
+        f"/admin/visits/{visit.id}",
+        headers={
+            "Authorization": "Bearer "
+            + create_access_token("acc-manager-01", "HOSPITAL_MANAGER")
+        },
+    ).json()
     assert detail["progress"][0]["doctor_code"] == doctor["public_code"]
     assert detail["progress"][0]["doctor_name"] == doctor["full_name"]
     assert detail["progress"][0]["performed_by_id"] == coordinator["id"]
@@ -391,11 +425,41 @@ def test_decision_details_include_actor_patient_and_ordered_services(
     )
     db_session.add(decision)
     db_session.commit()
-    assert client.get("/admin/decisions?search=REVISION-ROUTE").json()["total"] == 1
-    assert client.get("/admin/decisions?search=UNKNOWN-VISIT").json()["total"] == 0
-    detail = client.get(f"/admin/decisions/{decision.id}").json()
+    assert (
+        client.get(
+            "/admin/decisions?search=REVISION-ROUTE",
+            headers={
+                "Authorization": "Bearer "
+                + create_access_token("acc-manager-01", "HOSPITAL_MANAGER")
+            },
+        ).json()["total"]
+        == 1
+    )
+    assert (
+        client.get(
+            "/admin/decisions?search=UNKNOWN-VISIT",
+            headers={
+                "Authorization": "Bearer "
+                + create_access_token("acc-manager-01", "HOSPITAL_MANAGER")
+            },
+        ).json()["total"]
+        == 0
+    )
+    detail = client.get(
+        f"/admin/decisions/{decision.id}",
+        headers={
+            "Authorization": "Bearer "
+            + create_access_token("acc-manager-01", "HOSPITAL_MANAGER")
+        },
+    ).json()
     assert detail["visit_code"] == visit.visit_code
-    listed = client.get("/admin/decisions").json()["items"]
+    listed = client.get(
+        "/admin/decisions",
+        headers={
+            "Authorization": "Bearer "
+            + create_access_token("acc-manager-01", "HOSPITAL_MANAGER")
+        },
+    ).json()["items"]
     assert (
         next(r for r in listed if r["id"] == decision.id)["visit_id_label"]
         == visit.display_code

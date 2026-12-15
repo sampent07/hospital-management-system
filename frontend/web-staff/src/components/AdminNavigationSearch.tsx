@@ -1,3 +1,4 @@
+import { canOpenPage } from '../utils/adminApi';
 import { useState } from 'react';
 import { ArrowUpRight, Search } from 'lucide-react';
 import { resources, vi } from '../utils/adminResources';
@@ -13,7 +14,7 @@ function normalize(value: string) { return value.normalize('NFD').replace(/[\u03
 export function AdminNavigationSearch({ onNavigate, onClose }: { onNavigate: (page: string) => void; onClose: () => void }) {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(0);
-  const matches = pages.filter(page => normalize(page.title).includes(normalize(query.trim())));
+  const matches = pages.filter(page => canOpenPage(page.key)).filter(page => normalize(page.title).includes(normalize(query.trim())));
   function open(key: string) { onClose(); onNavigate(key); }
   return <Modal title={vi.quickNavigation} onClose={onClose}>
     <div className="navigation-search">

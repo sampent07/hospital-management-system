@@ -7,7 +7,9 @@ from sqlalchemy.exc import IntegrityError
 
 from app.core.database import get_utc_now
 from app.core.exceptions import AppException, ConstraintViolation, PermissionDenied
+from app.core.permissions import assert_permission
 from app.models import (
+    Account,
     Company,
     CompanyOnlineRequest,
     CompanyPackageRegistration,
@@ -66,7 +68,9 @@ class CompanyOnlineService:
     def review(self, request_id, request, actor_id):
         """Duyệt/từ chối một lần; tạo pháp nhân/đợt khám và nhật ký trong cùng transaction."""
         try:
-            if not any(a.id == actor_id for a in self.repo.active_admins()):
+            actor = self.repo.get(Account, actor_id, lock=True)
+            assert_permission(actor.role, "company_package:approve")
+            if actor.status != "ACTIVE":
                 raise PermissionDenied("Tài khoản quản trị không còn hoạt động.")
             row = self.repo.get(CompanyOnlineRequest, request_id, lock=True)
             now = get_utc_now()
@@ -165,6 +169,7 @@ class CompanyOnlineService:
             )
         registration = CompanyPackageRegistration(
             company_id=company.id,
+            agreed_unit_price=self.repo.get(Package, row.package_id).base_price,
             **{
                 key: getattr(row, key)
                 for key in (

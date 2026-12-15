@@ -26,6 +26,13 @@ from app.models.customer import (
     MedicalRecord,
     Patient,
 )
+from app.models.enterprise import (
+    CompanyBatchPatient,
+    CompanyExamBatch,
+    CompanyMember,
+    EnterpriseBookingSlot,
+    PatientProfileLink,
+)
 from app.models.package import (
     Constraint,
     Package,
@@ -49,6 +56,7 @@ from app.models.staffing import (
     SpecialtyDegreeType,
     SpecialtyRoom,
 )
+from app.models.verification import VerificationChallenge
 from app.models.visit import Visit, VisitProgress
 
 __all__ = [
@@ -58,6 +66,9 @@ __all__ = [
     "Base",
     "Company",
     "CompanyAccountRequest",
+    "CompanyBatchPatient",
+    "CompanyExamBatch",
+    "CompanyMember",
     "CompanyOnlineRequest",
     "CompanyPackageRegistration",
     "Conclusion",
@@ -71,6 +82,7 @@ __all__ = [
     "DoctorQualification",
     "DoctorTransferHistory",
     "DoctorWorkSchedule",
+    "EnterpriseBookingSlot",
     "ExamResult",
     "ExamService",
     "MedicalRecord",
@@ -81,6 +93,7 @@ __all__ = [
     "PackageTier",
     "PackageTierConstraint",
     "Patient",
+    "PatientProfileLink",
     "Prescription",
     "PrescriptionItem",
     "ProfileChangeRequest",
@@ -100,6 +113,7 @@ __all__ = [
     "SystemLogCode",
     "SystemSetting",
     "TreatmentPlan",
+    "VerificationChallenge",
     "Visit",
     "VisitProgress",
 ]

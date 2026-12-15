@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -71,8 +71,11 @@ def decide_route(
 
     Quyết định được lưu vào bảng nhật ký bất biến.
     """
+    actor_id = payload.get("sub")
+    if not isinstance(actor_id, str):
+        raise HTTPException(status_code=401, detail="Phiên đăng nhập không hợp lệ.")
     service = RouteService(db)
-    service.record_decision(route_id, req, actor_id=payload.get("sub"))
+    service.record_decision(route_id, req, actor_id=actor_id)
     return MessageResponse(
         success=True,
         message=f"Đã ghi nhận quyết định '{req.decision_type}' thành công.",

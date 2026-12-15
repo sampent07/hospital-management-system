@@ -2,7 +2,7 @@
 
 from typing import cast
 
-from sqlalchemy import Table, event, update
+from sqlalchemy import Table, event, insert, update
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
@@ -50,15 +50,22 @@ def assign_account_code(mapper, connection, account):
     """Cấp mã nhân sự trước INSERT; mã bệnh nhân dùng chung với hồ sơ bệnh nhân."""
     if not account.public_code and account.role in {
         "ADMIN",
+        "SYSTEM_ADMIN",
+        "HOSPITAL_MANAGER",
         "DOCTOR",
         "COORDINATOR",
         "COMPANY",
     }:
         account.public_code = next_code(
             connection,
-            {"ADMIN": "AD", "DOCTOR": "BS", "COORDINATOR": "DPS", "COMPANY": "DN"}[
-                account.role
-            ],
+            {
+                "ADMIN": "AD",
+                "SYSTEM_ADMIN": "AD",
+                "HOSPITAL_MANAGER": "QL",
+                "DOCTOR": "BS",
+                "COORDINATOR": "DPS",
+                "COMPANY": "DN",
+            }[account.role],
         )
 
 
@@ -79,7 +86,5 @@ def assign_patient_code(mapper, connection, patient):
 def assign_log_code(mapper, connection, log):
     """Cấp mã nhật ký cùng transaction, không sửa nội dung nhật ký."""
     connection.execute(
-        SystemLogCode.__table__.insert().values(
-            log_id=log.id, code=next_code(connection, "NK", 6)
-        )
+        insert(SystemLogCode).values(log_id=log.id, code=next_code(connection, "NK", 6))
     )

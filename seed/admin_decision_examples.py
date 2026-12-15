@@ -114,7 +114,7 @@ def add_decision_examples(db, actor_id):
 
 if __name__ == "__main__":
     with SessionLocal() as db:
-        admin = db.query(Account).filter_by(role="ADMIN", status="ACTIVE").one()
+        admin = db.query(Account).filter_by(role="SYSTEM_ADMIN", status="ACTIVE").one()
         count = add_decision_examples(db, admin.id)
         db.commit()
         print(f"Added {count} sample visits; existing history unchanged.")

@@ -69,7 +69,7 @@ def test_migration_preserves_log_content_and_backfills_codes(tmp_path, monkeypat
 
 
 def test_admin_gets_public_code_without_changing_permissions(db_session):
-    account = db_session.query(Account).filter_by(role="ADMIN").first()
+    account = db_session.query(Account).filter_by(role="SYSTEM_ADMIN").first()
     assert account.public_code.startswith("AD")
     db_session.add(
         SystemLog(

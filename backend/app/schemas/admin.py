@@ -44,6 +44,8 @@ class ServicePointWrite(NamedWrite):
 
 class ExamServiceWrite(NamedWrite):
     kind: Literal["exam-services"]
+    stage_level: int | None = Field(default=None, ge=1, le=3)
+    parallel_group: str | None = Field(default=None, max_length=50)
     category: str = Field(min_length=1, max_length=50)
     description: str | None = Field(default=None, max_length=2000)
     default_service_point_id: Identifier
@@ -56,6 +58,13 @@ class TierWrite(NamedWrite):
     name: str = Field(min_length=1, max_length=100)
     description: str | None = Field(default=None, max_length=2000)
     tier_order: int = Field(ge=1, le=1000)
+    max_services: int | None = Field(default=None, ge=1, le=1000)
+    required_service_ids: list[Identifier] = Field(
+        default_factory=list, max_length=1000
+    )
+    excluded_service_ids: list[Identifier] = Field(
+        default_factory=list, max_length=1000
+    )
 
 
 class PackageWrite(NamedWrite):
@@ -126,6 +135,8 @@ class RegistrationWrite(WriteModel):
 
 
 class ConstraintWrite(NamedWrite):
+    stage_level: int | None = Field(default=None, ge=1, le=3)
+    parallel_group: str | None = Field(default=None, max_length=50)
     kind: Literal["constraints"]
     description: str | None = Field(default=None, max_length=2000)
     constraint_level: Literal["STRICT", "WARNING"] = "STRICT"
@@ -155,7 +166,7 @@ class AccountUpdate(WriteModel):
     disable_note: str | None = Field(default=None, min_length=3, max_length=1000)
     professional_profile: ProfessionalProfileWrite | None = None
     transfer_reason: str | None = Field(default=None, min_length=3, max_length=1000)
-    role: Literal["DOCTOR", "COORDINATOR", "PATIENT", "COMPANY"]
+    role: Literal["DOCTOR", "COORDINATOR", "PATIENT", "COMPANY", "HOSPITAL_MANAGER"]
     status: Literal["ACTIVE", "DISABLED", "DELETED"]
     assigned_service_point_id: Identifier | None = None
     full_name: str | None = Field(default=None, min_length=1, max_length=100)
@@ -171,7 +182,7 @@ class AccountCreate(WriteModel):
     username: str = Field(min_length=1, max_length=50)
     full_name: str = Field(min_length=1, max_length=100)
     password: SecretStr
-    role: Literal["DOCTOR", "COORDINATOR", "PATIENT"]
+    role: Literal["DOCTOR", "COORDINATOR", "PATIENT", "HOSPITAL_MANAGER"]
     status: Literal["ACTIVE"] = "ACTIVE"
     employee_code: str | None = Field(default=None, max_length=50)
     assigned_service_point_id: Identifier | None = None
@@ -212,7 +223,9 @@ class RecordFilters(WriteModel):
     page_size: int = Field(default=20, ge=1, le=100)
     search: str = Field(default="", max_length=150)
     status: str = Field(default="", max_length=20)
-    role: Literal["", "ADMIN", "DOCTOR", "COORDINATOR", "PATIENT"] = ""
+    role: Literal[
+        "", "SYSTEM_ADMIN", "HOSPITAL_MANAGER", "DOCTOR", "COORDINATOR", "PATIENT"
+    ] = ""
     service_point_id: str = Field(default="", max_length=36)
     company_id: str = Field(default="", max_length=36)
     visit_kind: Literal["", "INDIVIDUAL", "ENTERPRISE"] = ""
@@ -336,7 +349,7 @@ class CompanyOnlineWrite(WriteModel):
 
 class CompanyOnlineReceipt(BaseModel):
     id: str
-    status: Literal["PENDING"]
+    status: Literal["PENDING", "ACTIVE"]
 
 
 class CompanyAccountWrite(WriteModel):

@@ -248,3 +248,25 @@
 .company-account-card .text-button { white-space: normal; text-align: left; line-height: 1.5; }
 .company-record-table .row-actions { flex-wrap: wrap; }
 .enterprise-phases { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+
+.business-kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px; margin:20px 0; }
+.business-kpis .panel { padding:22px; display:flex; flex-direction:column; gap:10px; }
+.business-kpis strong { font-size:1.4rem; color:#164d41; }
+.business-chart,.business-capacity { padding:22px; margin-top:22px; }
+.business-legend { display:flex; flex-wrap:wrap; gap:24px; }
+.business-legend span::before { content:'';display:inline-block;width:12px;height:12px;margin-right:7px;background:#168572;border-radius:3px; }
+.business-legend span+span::before { background:#4d73bb; }
+.business-bars { max-height:440px; overflow:auto; margin-top:20px; }
+.business-day { display:grid;grid-template-columns:55px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid #e6ede9; }
+.business-bar { height:12px;min-width:0;border-radius:4px; }
+.business-bar.individual {background:#168572;}.business-bar.company {background:#4d73bb;}
+.business-day span {display:block;font-size:.8rem;margin:3px 0 8px;}
+.system-shortcut { text-align:left;cursor:pointer;border:1px solid #dce9e1; }
+.system-shortcut:hover { border-color:#168572; }
+.record-table td:has(.primary-cell), .record-table td[data-label="Mô tả"] { white-space:normal; }
+.patient-progress-row{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem 0;border-top:1px solid var(--border,#e2e8e5)}
+.patient-progress-row p{margin:.35rem 0;color:var(--muted,#63756e)}
+.patient-progress-row small,.patient-progress-row .status-badge{display:inline-flex;margin:.25rem .5rem .25rem 0}
+.staff-room-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.25rem}
+.staff-room-grid .patient-progress-row{flex-wrap:wrap}
+@media(max-width:760px){.staff-room-grid{grid-template-columns:1fr}.patient-progress-row{align-items:flex-start;flex-direction:column}}

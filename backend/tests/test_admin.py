@@ -54,15 +54,15 @@ def test_admin_cannot_operate_patient_flow():
         "service_order:create",
     ):
         with pytest.raises(PermissionDenied):
-            require_permission(permission)({"role": "ADMIN"})
+            require_permission(permission)({"role": "SYSTEM_ADMIN"})
     with pytest.raises(PermissionDenied):
-        require_patient_flow({"role": "ADMIN"})
+        require_patient_flow({"role": "SYSTEM_ADMIN"})
 
 
 def test_staff_cannot_access_admin():
     for role in ("DOCTOR", "COORDINATOR", "PATIENT"):
         with pytest.raises(PermissionDenied):
-            require_permission("dashboard:view")({"role": role})
+            require_permission("admin:access")({"role": role})
 
 
 def test_self_change_does_not_write_audit(db_session):
@@ -75,7 +75,7 @@ def test_self_change_does_not_write_audit(db_session):
             ADMIN,
         )
     assert db_session.query(SystemLog).count() == 0
-    assert db_session.get(Account, ADMIN).role == "ADMIN"
+    assert db_session.get(Account, ADMIN).role == "SYSTEM_ADMIN"
 
 
 def test_staff_registration_is_active_without_approval(db_session):
@@ -157,7 +157,7 @@ def test_audit_update_and_delete_are_rejected(db_session):
 
 def test_account_list_never_exposes_password_or_session_version(db_session):
     result = AdminService(db_session).repo.list_records("accounts", 1, 1, "", "")
-    assert result["total"] == 1
+    assert result["total"] == 2
     assert len(result["items"]) == 1
     assert result["items"][0]["id"] == DOCTOR
     assert "hashed_password" not in result["items"][0]
@@ -274,7 +274,7 @@ def test_package_mutex_validated_before_commit(db_session):
                 package_tier_id="tier-demo",
                 service_ids=["es-kham-noi", "es-second"],
             ),
-            ADMIN,
+            "acc-manager-01",
             "pkg-demo",
         )
     assert len(db_session.get(Package, "pkg-demo").service_items) == 1
@@ -286,7 +286,7 @@ def test_step_package_required_rule_checks_existing_package(db_session):
         AdminService(db_session).save_catalog(
             "constraints",
             rule("RULE-REQUIRED", "es-second", "pkg-demo", "REQUIRED", "STEP_PACKAGE"),
-            ADMIN,
+            "acc-manager-01",
         )
 
 
@@ -332,7 +332,7 @@ def test_contract_cannot_shrink_below_used_quantity(db_session):
                 valid_from=start,
                 valid_to=end,
             ),
-            ADMIN,
+            "acc-manager-01",
             "registration-demo",
         )
 
@@ -388,7 +388,9 @@ def test_api_auth_and_validation(db_session):
         assert client.get("/admin/accounts").status_code == 401
         doctor = {"Authorization": f"Bearer {create_access_token(DOCTOR, 'DOCTOR')}"}
         assert client.get("/admin/accounts", headers=doctor).status_code == 403
-        admin = {"Authorization": f"Bearer {create_access_token(ADMIN, 'ADMIN')}"}
+        admin = {
+            "Authorization": f"Bearer {create_access_token(ADMIN, 'SYSTEM_ADMIN')}"
+        }
         assert client.get("/admin/accounts", headers=admin).status_code == 200
         assert (
             client.get("/admin/accounts?page_size=101", headers=admin).status_code
@@ -410,7 +412,7 @@ def test_api_auth_and_validation(db_session):
 
 
 def test_logout_revokes_existing_token(db_session):
-    token = create_access_token(ADMIN, "ADMIN")
+    token = create_access_token(ADMIN, "SYSTEM_ADMIN")
     AuthService(db_session).logout(ADMIN)
     with pytest.raises(HTTPException):
         get_current_user_payload(token, db_session)
@@ -425,10 +427,22 @@ def test_all_catalogs_create_read_and_update_through_api(db_session, monkeypatch
     app.include_router(router)
     app.add_exception_handler(AppException, app_exception_handler)
     app.dependency_overrides[get_db] = lambda: db_session
-    headers = {"Authorization": f"Bearer {create_access_token(ADMIN, 'ADMIN')}"}
+    headers = {"Authorization": f"Bearer {create_access_token(ADMIN, 'SYSTEM_ADMIN')}"}
     with TestClient(app) as client:
 
         def save(resource, payload):
+            headers = (
+                {
+                    "Authorization": "Bearer "
+                    + create_access_token("acc-manager-01", "HOSPITAL_MANAGER")
+                }
+                if resource
+                in {"packages", "package-tiers", "registrations", "constraints"}
+                else {
+                    "Authorization": "Bearer "
+                    + create_access_token(ADMIN, "SYSTEM_ADMIN")
+                }
+            )
             response = client.post(
                 f"/admin/{resource}",
                 headers=headers,
@@ -510,7 +524,13 @@ def test_all_catalogs_create_read_and_update_through_api(db_session, monkeypatch
             "valid"
         ]
         monkeypatch.undo()
-        stats = client.get("/admin/dashboard-stats?days=7", headers=headers)
+        stats = client.get(
+            "/admin/dashboard-stats?days=7",
+            headers={
+                "Authorization": "Bearer "
+                + create_access_token("acc-manager-01", "HOSPITAL_MANAGER")
+            },
+        )
         assert stats.status_code == 200
         assert len(stats.json()["trend"]) == 7
         # ADM-16 cần dữ liệu trong kỳ; kiểm thử xuất vẫn phải tạo được CSV có lượt khám.
@@ -526,7 +546,13 @@ def test_all_catalogs_create_read_and_update_through_api(db_session, monkeypatch
             )
         )
         db_session.commit()
-        report = client.get("/admin/reports.csv?days=7", headers=headers)
+        report = client.get(
+            "/admin/reports.csv?days=7",
+            headers={
+                "Authorization": "Bearer "
+                + create_access_token("acc-manager-01", "HOSPITAL_MANAGER")
+            },
+        )
         assert report.status_code == 200
         assert "Tổng lượt khám" in report.text
         assert len(report.text.splitlines()) >= 8
@@ -574,7 +600,7 @@ def test_migration_preserves_legacy_accounts_and_protects_sql_audit(
             connection.execute(
                 text("SELECT session_version FROM accounts WHERE id='legacy'")
             ).scalar()
-            == 0
+            == 1
         )
         connection.execute(
             text(
@@ -612,7 +638,7 @@ def test_admin_websocket_rejects_staff_and_sends_only_refresh_events(
                         ws.receive_json()
                     assert error.value.code == 1008
             with client.websocket_connect("/ws/admin") as ws:
-                ws.send_json({"token": create_access_token(ADMIN, "ADMIN")})
+                ws.send_json({"token": create_access_token(ADMIN, "SYSTEM_ADMIN")})
                 connected = ws.receive_json()
                 assert connected["event_type"] == "admin.connected"
                 assert connected["event_id"] and connected["occurred_at"]

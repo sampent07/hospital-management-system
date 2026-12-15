@@ -134,7 +134,9 @@ class AuthService:
         self.db.commit()
         return new_acc
 
-    def register_patient(self, req: RegisterPatientRequest) -> Account:
+    def register_patient(
+        self, req: RegisterPatientRequest, *, activate=True, commit=True
+    ) -> Account:
         """Bệnh nhân tự đăng ký; trả tài khoản, lỗi nếu trùng hoặc mật khẩu vượt giới hạn."""
         if len(req.password.encode("utf-8")) > 72:
             raise AppException("INVALID_PASSWORD", "Mật khẩu vượt 72 byte UTF-8.", 400)
@@ -148,7 +150,7 @@ class AuthService:
                 full_name=req.full_name,
                 hashed_password=get_password_hash(req.password),
                 role="PATIENT",
-                status="ACTIVE",
+                status="ACTIVE" if activate else "UNVERIFIED",
             )
             self.db.add(account)
             self.db.flush()
@@ -171,7 +173,8 @@ class AuthService:
                     details={"source": "patient_registration"},
                 )
             )
-            self.db.commit()
+            if commit:
+                self.db.commit()
             self.db.refresh(account)
             return account
         except IntegrityError as exc:

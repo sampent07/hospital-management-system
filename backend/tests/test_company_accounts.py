@@ -42,7 +42,7 @@ def client(db_session):
 
 
 def admin():
-    return {"Authorization": "Bearer " + create_access_token(ADMIN, "ADMIN")}
+    return {"Authorization": "Bearer " + create_access_token(ADMIN, "SYSTEM_ADMIN")}
 
 
 def payload(suffix="1"):
@@ -61,8 +61,17 @@ def payload(suffix="1"):
 def register(client, data):
     response = client.post("/company-account/register", json=data)
     assert response.status_code == 201, response.text
-    assert set(response.json()) == {"id", "status"}
-    return response.json()["id"]
+    receipt = response.json()
+    assert receipt["status"] == "UNVERIFIED"
+    assert login(client, data).status_code == 403
+    verified = client.post(
+        "/auth/verify",
+        json={"challenge_id": receipt["id"], "code": receipt["demo_code"]},
+    )
+    assert verified.status_code == 200, verified.text
+    db = client.app.dependency_overrides[get_db]()
+    account = db.query(Account).filter_by(username=data["username"]).one()
+    return db.query(CompanyAccountRequest).filter_by(account_id=account.id).one().id
 
 
 def review(client, request_id, decision="APPROVED"):
@@ -93,27 +102,42 @@ def approved(client, suffix="1"):
     )
 
 
-def test_pending_account_waits_for_approval_and_no_package_is_required(
-    client, db_session
-):
+def test_post_audit_waits_for_direct_verification(client, db_session):
+    data = payload("97")
+    receipt = client.post("/company-account/register", json=data).json()
+    account = db_session.query(Account).filter_by(username=data["username"]).one()
+    request_id = (
+        db_session.query(CompanyAccountRequest)
+        .filter_by(account_id=account.id)
+        .one()
+        .id
+    )
+    assert db_session.query(Notification).count() == 0
+    denied = review(client, request_id)
+    assert denied.status_code == 400
+    assert "chưa nhập mã xác thực" in denied.json()["message"]
+    assert (
+        client.post(
+            "/auth/verify",
+            json={"challenge_id": receipt["id"], "code": receipt["demo_code"]},
+        ).status_code
+        == 200
+    )
+    assert db_session.query(Notification).count() >= 1
+    assert review(client, request_id).status_code == 200
+
+
+def test_new_account_activates_before_post_audit_without_package(client, db_session):
     data = payload()
     request_id = register(client, data)
     account = db_session.query(Account).filter_by(username=data["username"]).one()
-    assert account.role == "COMPANY" and account.status == "PENDING"
+    assert account.role == "COMPANY" and account.status == "ACTIVE"
+    assert account.verification_level == "SELF_VERIFIED"
     assert account.public_code.startswith("DN")
     assert account.hashed_password != data["password"]
-    assert db_session.query(Company).count() == 0
+    assert db_session.query(Company).count() == 1
     assert db_session.query(CompanyPackageRegistration).count() == 0
-    result = login(client, data)
-    assert result.status_code == 403 and "chờ Admin duyệt" in result.json()["message"]
-    assert (
-        client.put(
-            f"/admin/accounts/{account.id}",
-            headers=admin(),
-            json={"role": "COMPANY", "status": "ACTIVE"},
-        ).status_code
-        == 400
-    )
+    assert login(client, data).status_code == 200
     assert review(client, request_id).status_code == 200
     assert review(client, request_id).status_code == 409
     assert login(client, data).status_code == 200
@@ -130,8 +154,8 @@ def test_rejected_account_cannot_login(client, db_session):
     request_id = register(client, data)
     assert review(client, request_id, "REJECTED").status_code == 200
     response = login(client, data)
-    assert response.status_code == 403 and "từ chối" in response.json()["message"]
-    assert db_session.query(Company).count() == 0
+    assert response.status_code == 403 and "vô hiệu hóa" in response.json()["message"]
+    assert db_session.query(Company).count() == 1
     assert review(client, request_id).status_code == 409
 
 
@@ -188,7 +212,10 @@ def test_company_data_is_scoped_and_cannot_use_admin_apis(client, db_session):
     )
     result = client.put(
         f"/admin/company-requests/{row.id}",
-        headers=admin(),
+        headers={
+            "Authorization": "Bearer "
+            + create_access_token("acc-manager-01", "HOSPITAL_MANAGER")
+        },
         json={"decision": "APPROVED", "review_note": "Đã kiểm tra"},
     )
     assert result.status_code == 200, result.text
@@ -242,7 +269,7 @@ def test_invalid_and_duplicate_registration_does_not_write_partial_data(
     data = payload()
     assert (
         client.post(
-            "/company-account/register", json={**data, "role": "ADMIN"}
+            "/company-account/register", json={**data, "role": "SYSTEM_ADMIN"}
         ).status_code
         == 422
     )
@@ -253,7 +280,7 @@ def test_invalid_and_duplicate_registration_does_not_write_partial_data(
         == 422
     )
     request_id = register(client, data)
-    assert client.post("/company-account/register", json=data).status_code == 409
+    assert client.post("/company-account/register", json=data).status_code == 400
     assert db_session.query(CompanyAccountRequest).count() == 1
     assert (
         client.put(
@@ -267,16 +294,15 @@ def test_invalid_and_duplicate_registration_does_not_write_partial_data(
 def test_legal_identity_conflict_leaves_pending(client, db_session):
     data = payload()
     request_id = register(client, data)
-    db_session.add(
-        Company(code="OTHER", name="Pháp nhân khác", tax_code=data["tax_code"])
-    )
+    company = db_session.query(Company).filter_by(tax_code=data["tax_code"]).one()
+    company.name = "Pháp nhân khác"
     db_session.commit()
     assert review(client, request_id).status_code == 400
     db_session.expire_all()
     assert db_session.get(CompanyAccountRequest, request_id).status == "PENDING"
     assert (
         db_session.query(Account).filter_by(username=data["username"]).one().status
-        == "PENDING"
+        == "ACTIVE"
     )
 
 
@@ -289,9 +315,23 @@ def test_offline_requests_share_review_and_source_filter(client, db_session):
         "/company-account/register-offline", json=data, headers=admin()
     )
     assert response.status_code == 201
-    row = db_session.get(CompanyAccountRequest, response.json()["id"])
-    assert row.source == "OFFLINE"
+    receipt = response.json()
     assert login(client, data).status_code == 403
+    assert (
+        client.post(
+            "/auth/verify",
+            json={"challenge_id": receipt["id"], "code": receipt["demo_code"]},
+        ).status_code
+        == 200
+    )
+    row = (
+        db_session.query(CompanyAccountRequest)
+        .join(Account, CompanyAccountRequest.account_id == Account.id)
+        .filter(Account.username == data["username"])
+        .one()
+    )
+    assert row.source == "OFFLINE"
+    assert login(client, data).status_code == 200
     online = payload("82")
     register(client, online)
     result = client.get(

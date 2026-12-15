@@ -149,7 +149,14 @@ def test_disable_blocks_new_registration_preserves_existing_and_can_reactivate(
         "valid_to": "2027-01-01T00:00:00Z",
         "status": "ACTIVE",
     }
-    result = client.post("/admin/registrations", json=registration)
+    result = client.post(
+        "/admin/registrations",
+        json=registration,
+        headers={
+            "Authorization": "Bearer "
+            + create_access_token("acc-manager-01", "HOSPITAL_MANAGER")
+        },
+    )
     assert result.status_code == 201, result.text
     reg_id = result.json()["id"]
     db_session.add(
@@ -176,7 +183,17 @@ def test_disable_blocks_new_registration_preserves_existing_and_can_reactivate(
         ).status_code
         == 200
     )
-    assert client.post("/admin/registrations", json=registration).status_code == 400
+    assert (
+        client.post(
+            "/admin/registrations",
+            json=registration,
+            headers={
+                "Authorization": "Bearer "
+                + create_access_token("acc-manager-01", "HOSPITAL_MANAGER")
+            },
+        ).status_code
+        == 400
+    )
     assert db_session.get(CompanyPackageRegistration, reg_id).status == "ACTIVE"
     assert (
         db_session.query(Visit).filter_by(visit_code="EXISTING").one().status
@@ -186,6 +203,10 @@ def test_disable_blocks_new_registration_preserves_existing_and_can_reactivate(
         client.put(
             f"/admin/registrations/{reg_id}",
             json={**registration, "quantity_registered": 210},
+            headers={
+                "Authorization": "Bearer "
+                + create_access_token("acc-manager-01", "HOSPITAL_MANAGER")
+            },
         ).status_code
         == 400
     )
@@ -195,7 +216,17 @@ def test_disable_blocks_new_registration_preserves_existing_and_can_reactivate(
         ).status_code
         == 200
     )
-    assert client.post("/admin/registrations", json=registration).status_code == 201
+    assert (
+        client.post(
+            "/admin/registrations",
+            json=registration,
+            headers={
+                "Authorization": "Bearer "
+                + create_access_token("acc-manager-01", "HOSPITAL_MANAGER")
+            },
+        ).status_code
+        == 201
+    )
     history = (
         db_session.query(SystemLog)
         .filter_by(action_type="COMPANY_STATUS_CHANGE", target_id=cid)
@@ -255,7 +286,13 @@ def test_csv_unicode_all_pages_isolated_company_and_summary(client, db_session):
         )
     )
     db_session.commit()
-    response = client.get(f"/admin/company-visits.csv?company_id={cid}&page_size=1")
+    response = client.get(
+        f"/admin/company-visits.csv?company_id={cid}&page_size=1",
+        headers={
+            "Authorization": "Bearer "
+            + create_access_token("acc-manager-01", "HOSPITAL_MANAGER")
+        },
+    )
     assert response.status_code == 200 and response.content.startswith(b"\xef\xbb\xbf")
     rows = list(csv.reader(io.StringIO(response.content.decode("utf-8-sig"))))
     assert len(rows) == 106
@@ -268,7 +305,16 @@ def test_csv_unicode_all_pages_isolated_company_and_summary(client, db_session):
     assert not response.text.lstrip("\ufeff").startswith("sep=")
     assert "Ánh Dương" in response.text and "Đã hủy" in response.text
     assert "INDIVIDUAL-NOT-EXPORTED" not in response.text
-    assert client.get("/admin/visits?status=CANCELLED").json()["total"] == 1
+    assert (
+        client.get(
+            "/admin/visits?status=CANCELLED",
+            headers={
+                "Authorization": "Bearer "
+                + create_access_token("acc-manager-01", "HOSPITAL_MANAGER")
+            },
+        ).json()["total"]
+        == 1
+    )
 
 
 def test_refinement_seed_is_repeatable_and_preserves_existing_visits(db_session):

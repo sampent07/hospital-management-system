@@ -5,14 +5,14 @@ import {AdminApp} from '../AdminApp';
 import {AdminRecords} from './AdminRecords';
 import {AdminNotifications} from '../components/AdminNotifications';
 import {setAdminSession} from '../utils/adminApi';
-import {companyAccountText as t,vi} from '../utils/adminResources';
+import {companyAccountText as t,verificationText as verification,vi} from '../utils/adminResources';
 import {fieldLabel} from '../utils/adminFormat';
 const fetchMock=test.fn<typeof fetch>();
 const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
 beforeEach(()=>{setAdminSession('');fetchMock.mockReset();test.stubGlobal('fetch',fetchMock);});
 
 it('registers an enterprise account from the shared login without choosing a package',async()=>{
- fetchMock.mockResolvedValue(json({id:'request',status:'PENDING'}));
+ fetchMock.mockImplementation(async()=>json({id:'challenge',status:'UNVERIFIED',demo_code:'123456',expires_at:'2026-12-14T10:00:00Z'}));
  render(<AdminLogin onLogin={test.fn()}/>);
  fireEvent.click(screen.getByRole('button',{name:t.open}));
  expect(screen.queryByLabelText(fieldLabel('package_id'))).not.toBeInTheDocument();
@@ -21,7 +21,10 @@ it('registers an enterprise account from the shared login without choosing a pac
   fireEvent.change(input,{target:{value}});
  }
  fireEvent.click(screen.getByRole('button',{name:t.submit}));
- expect(await screen.findByText(t.success)).toBeVisible();
+ expect(await screen.findByText(verification.instruction)).toBeVisible();
+ fireEvent.change(screen.getByLabelText(verification.code),{target:{value:'123456'}});
+ fireEvent.click(screen.getByRole('button',{name:verification.verify}));
+ expect(await screen.findByText(verification.success)).toBeVisible();
  expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/company-account/register');
  const payload=JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
  expect(payload.username).toBe('company.sample');expect(payload.package_id).toBeUndefined();expect(payload.role).toBeUndefined();
@@ -72,7 +75,7 @@ it('opens online account approvals from company management and defaults to pendi
  fetchMock.mockResolvedValue(json({items:[],total:0,page:1,page_size:12}));
  const navigate=test.fn();
  const view=render(<AdminRecords resource="companies" accountId="admin" onNavigate={navigate}/>);
- fireEvent.click(screen.getByRole('button',{name:'Duyệt tài khoản doanh nghiệp'}));
+ fireEvent.click(screen.getByRole('button',{name:'Hậu kiểm tài khoản doanh nghiệp'}));
  expect(navigate).toHaveBeenCalledWith('company-account-requests','');
  view.unmount();
  const approval=render(<AdminRecords resource="company-account-requests" accountId="admin" revision={0}/>);
@@ -83,7 +86,7 @@ it('opens online account approvals from company management and defaults to pendi
 });
 
 it('accepts offline account requests in the shared approval page and filters by source',async()=>{
- fetchMock.mockImplementation(async (_url, options)=>json(options?.method==='POST'?{id:'offline-request',status:'PENDING'}:{items:[],total:0,page:1,page_size:12}));
+ fetchMock.mockImplementation(async (_url, options)=>json(options?.method==='POST'?{id:'challenge',status:'UNVERIFIED',demo_code:'123456',expires_at:'2026-12-14T10:00:00Z'}:{items:[],total:0,page:1,page_size:12}));
  render(<AdminRecords resource="company-account-requests" accountId="admin"/>);
  fireEvent.change(screen.getByLabelText('Nguồn đăng ký'),{target:{value:'OFFLINE'}});
  await waitFor(()=>expect(String(fetchMock.mock.lastCall?.[0])).toContain('source=OFFLINE'));
@@ -92,7 +95,10 @@ it('accepts offline account requests in the shared approval page and filters by 
   fireEvent.change(document.querySelector(`dialog input[name="${key}"]`)!,{target:{value}});
  }
  fireEvent.click(screen.getByRole('button',{name:t.submit}));
- expect(await screen.findByText(t.success)).toBeVisible();
+ expect(await screen.findByText(verification.instruction)).toBeVisible();
+ fireEvent.change(screen.getByLabelText(verification.code),{target:{value:'123456'}});
+ fireEvent.click(screen.getByRole('button',{name:verification.verify}));
+ expect(await screen.findByText(verification.success)).toBeVisible();
  expect(fetchMock.mock.calls.some(([url,options])=>String(url).endsWith('/company-account/register-offline') && options?.method==='POST')).toBe(true);
 });
 
