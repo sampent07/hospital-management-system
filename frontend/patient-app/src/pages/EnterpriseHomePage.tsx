@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import {
-  Building2,
+  ArrowLeft as ArrowLeftIcon,
+  ArrowRight,
   Stethoscope,
   CalendarDays,
   Layers,
@@ -22,9 +23,12 @@ import {
   Lock,
   Unlock,
   Receipt,
+  Pause,
+  Play,
 } from 'lucide-react';
 import { patientApi } from '../services/api';
 import { CompanyJoinCodePanel } from '../components/CompanyJoinCodePanel';
+import { DateRangePicker } from '../components/DateRangePicker';
 import { EnterpriseInvoicesPage } from './EnterpriseInvoicesPage';
 import { previewCompanyEmployeeCsv, type CompanyEmployeeCsvPreviewRow } from '../utils/companyEmployeeCsv';
 import { vi } from '../i18n/vi';
@@ -69,6 +73,19 @@ export function EnterpriseHomePage({
   onRefresh,
 }: EnterpriseHomePageProps) {
   const [activeView, setActiveView] = useState<HomeView>(initialView || 'menu');
+  const [promotionVisible, setPromotionVisible] = useState(true);
+  const [promotionIndex, setPromotionIndex] = useState(0);
+  const [promotionPaused, setPromotionPaused] = useState(false);
+  const [touchStartX, setTouchStartX] = useState<number | null>(null);
+  const promotionSlides = vi.enterprisePromotionSlides;
+
+  useEffect(() => {
+    if (promotionPaused || !promotionVisible || activeView !== 'menu') return;
+    const timer = window.setInterval(() => {
+      setPromotionIndex((index) => (index + 1) % promotionSlides.length);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [activeView, promotionPaused, promotionSlides.length, promotionVisible]);
 
   useEffect(() => {
     if (initialView) {
@@ -256,6 +273,10 @@ export function EnterpriseHomePage({
   async function handleConfirmEditBatch(e: React.FormEvent) {
     e.preventDefault();
     if (!editingBatch) return;
+    if (!editBatchForm.start_date || !editBatchForm.end_date || editBatchForm.end_date < editBatchForm.start_date) {
+      setError('Vui lòng chọn ngày bắt đầu và ngày kết thúc hợp lệ cho đợt khám.');
+      return;
+    }
     setActionBusy(true);
     setError(null);
     try {
@@ -484,27 +505,45 @@ export function EnterpriseHomePage({
 
   return (
     <section className="space-y-4">
-      {/* HEADER THƯƠNG HIỆU DOANH NGHIỆP (Format hospital-brand-card) */}
-      <header className="hospital-brand-card">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="hospital-brand-icon">
-            <Building2 size={24} aria-hidden="true" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-bold text-blue-950">{company.name}</p>
-            <p className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-blue-700">
-              <img src="/icons/smart-opd.svg" alt="" className="h-4 w-4" />
-              Smart OPD · Cổng Doanh Nghiệp (MST: {company.tax_code})
-            </p>
-          </div>
-        </div>
-        <h1 className="mt-4 text-2xl font-black tracking-tight text-blue-800">
-          Cổng Quản Lý Khám Đoàn
-        </h1>
-        <p className="mt-1 text-xs leading-relaxed text-slate-600">
-          Điều phối khám sức khỏe doanh nghiệp, theo dõi tiến độ và báo cáo tổng quát.
-        </p>
-      </header>
+      {activeView === 'menu' && promotionVisible && (() => {
+        const slide = promotionSlides[promotionIndex];
+        return (
+          <section
+            className="enterprise-promotion relative isolate overflow-hidden rounded-3xl text-white shadow-lg"
+            aria-roledescription="carousel"
+            aria-label={vi.promotionLabel}
+            onTouchStart={(event) => setTouchStartX(event.touches[0]?.clientX ?? null)}
+            onTouchEnd={(event) => {
+              if (touchStartX === null) return;
+              const touchEndX = event.changedTouches[0]?.clientX;
+              if (touchEndX === undefined) return;
+              const delta = touchEndX - touchStartX;
+              if (delta < -40) setPromotionIndex((promotionIndex + 1) % promotionSlides.length);
+              if (delta > 40) setPromotionIndex((promotionIndex + promotionSlides.length - 1) % promotionSlides.length);
+              setTouchStartX(null);
+            }}
+          >
+            <button type="button" onClick={() => setPromotionVisible(false)} aria-label={vi.promotionClose} className="absolute right-3 top-3 z-10 grid h-8 w-8 place-items-center rounded-full border border-white/30 bg-blue-950/25 text-white" title={vi.promotionClose}>
+              <X size={16} />
+            </button>
+            <div className="absolute -right-10 -top-16 -z-10 h-48 w-48 rounded-full bg-white/10 blur-2xl" aria-hidden="true" />
+            <div className="min-h-56 px-5 pb-14 pt-6">
+              <span className="inline-flex rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[10px] font-bold tracking-wide text-blue-50">{vi.promotionLabel}</span>
+              <h1 key={promotionIndex} className="mt-3 pr-6 text-xl font-black leading-tight tracking-tight promotion-copy">{slide.title}</h1>
+              <p className="mt-2 text-xs leading-5 text-blue-50">{slide.description}</p>
+              <button type="button" onClick={() => handleViewChange((['examSchedule', 'openBatch', 'healthReport'] as HomeView[])[promotionIndex])} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-white px-3 py-2 text-xs font-extrabold text-blue-800 shadow-sm">
+                {slide.action}<ArrowRight size={14} aria-hidden="true" />
+              </button>
+            </div>
+            <div className="absolute bottom-3 right-3 flex items-center gap-2">
+              <button type="button" className="enterprise-carousel-control" aria-label={vi.promotionPrevious} onClick={() => setPromotionIndex((promotionIndex + promotionSlides.length - 1) % promotionSlides.length)}><ArrowLeftIcon size={14} /></button>
+              {promotionSlides.map((item, index) => <button key={item.title} type="button" aria-label={`${index + 1} / ${promotionSlides.length}`} aria-current={promotionIndex === index ? 'true' : undefined} className={`enterprise-carousel-dot ${promotionIndex === index ? 'enterprise-carousel-dot-active' : ''}`} onClick={() => setPromotionIndex(index)} />)}
+              <button type="button" className="enterprise-carousel-control" aria-label={vi.promotionNext} onClick={() => setPromotionIndex((promotionIndex + 1) % promotionSlides.length)}><ArrowRight size={14} /></button>
+              <button type="button" className="enterprise-carousel-control" aria-label={promotionPaused ? vi.promotionPlay : vi.promotionPause} onClick={() => setPromotionPaused(!promotionPaused)}>{promotionPaused ? <Play size={13} /> : <Pause size={13} />}</button>
+            </div>
+          </section>
+        );
+      })()}
 
       {/* Thông báo lỗi / thành công */}
       {error && (
@@ -831,26 +870,7 @@ export function EnterpriseHomePage({
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-2 text-[11px]">
-                <div>
-                  <span className="text-slate-500 block mb-1">Từ ngày:</span>
-                  <input
-                    type="date"
-                    value={scheduleFromDate}
-                    onChange={(e) => setScheduleFromDate(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-2.5 py-1.5 text-xs text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-hidden"
-                  />
-                </div>
-                <div>
-                  <span className="text-slate-500 block mb-1">Đến ngày:</span>
-                  <input
-                    type="date"
-                    value={scheduleToDate}
-                    onChange={(e) => setScheduleToDate(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-2.5 py-1.5 text-xs text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-hidden"
-                  />
-                </div>
-              </div>
+              <DateRangePicker from={scheduleFromDate} to={scheduleToDate} onChange={(from, to) => { setScheduleFromDate(from); setScheduleToDate(to); }} label="Khoảng ngày đợt khám" />
             </div>
 
             {filteredConfirmedBatches.length === 0 ? (
@@ -1309,32 +1329,15 @@ export function EnterpriseHomePage({
                     />
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="block font-semibold text-slate-700 mb-1">Ngày bắt đầu *</label>
-                      <input
-                        type="date"
-                        required
-                        min={selectedPackageForBatch.valid_from.split('T')[0]}
-                        max={selectedPackageForBatch.valid_to.split('T')[0]}
-                        value={createBatchForm.start_date}
-                        onChange={(e) => setCreateBatchForm({ ...createBatchForm, start_date: e.target.value })}
-                        className="w-full rounded-xl border border-slate-200 p-2.5 outline-none focus:border-blue-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-semibold text-slate-700 mb-1">Ngày kết thúc *</label>
-                      <input
-                        type="date"
-                        required
-                        min={createBatchForm.start_date}
-                        max={selectedPackageForBatch.valid_to.split('T')[0]}
-                        value={createBatchForm.end_date}
-                        onChange={(e) => setCreateBatchForm({ ...createBatchForm, end_date: e.target.value })}
-                        className="w-full rounded-xl border border-slate-200 p-2.5 outline-none focus:border-blue-500"
-                      />
-                    </div>
-                  </div>
+                  <DateRangePicker
+                    label="Thời gian đợt khám *"
+                    floating
+                    from={createBatchForm.start_date}
+                    to={createBatchForm.end_date}
+                    min={selectedPackageForBatch.valid_from.split('T')[0]}
+                    max={selectedPackageForBatch.valid_to.split('T')[0]}
+                    onChange={(start_date, end_date) => setCreateBatchForm({ ...createBatchForm, start_date, end_date })}
+                  />
 
                   <div>
                     <label className="block font-semibold text-slate-700 mb-1">Ghi chú đợt khám</label>
@@ -1395,28 +1398,13 @@ export function EnterpriseHomePage({
                     />
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="block font-semibold text-slate-700 mb-1">Ngày bắt đầu *</label>
-                      <input
-                        type="date"
-                        required
-                        value={editBatchForm.start_date}
-                        onChange={(e) => setEditBatchForm({ ...editBatchForm, start_date: e.target.value })}
-                        className="w-full rounded-xl border border-slate-200 p-2.5 outline-none focus:border-blue-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-semibold text-slate-700 mb-1">Ngày kết thúc *</label>
-                      <input
-                        type="date"
-                        required
-                        value={editBatchForm.end_date}
-                        onChange={(e) => setEditBatchForm({ ...editBatchForm, end_date: e.target.value })}
-                        className="w-full rounded-xl border border-slate-200 p-2.5 outline-none focus:border-blue-500"
-                      />
-                    </div>
-                  </div>
+                  <DateRangePicker
+                    label="Thời gian đợt khám *"
+                    floating
+                    from={editBatchForm.start_date ?? ''}
+                    to={editBatchForm.end_date ?? ''}
+                    onChange={(start_date, end_date) => setEditBatchForm({ ...editBatchForm, start_date, end_date })}
+                  />
 
                   <div>
                     <label className="block font-semibold text-slate-700 mb-1">Ghi chú</label>

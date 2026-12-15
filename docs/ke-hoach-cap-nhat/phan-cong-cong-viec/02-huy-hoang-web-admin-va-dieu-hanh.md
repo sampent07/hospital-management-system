@@ -61,11 +61,6 @@
 ---
 
 ## Tiêu chí hoàn thành (Checklist)
-- [x] Phân quyền backend: test chặn truy cập chéo `SYSTEM_ADMIN` / `HOSPITAL_MANAGER` trong `backend/tests/test_management_downloads.py`.
-- [x] Ràng buộc: mô tả bắt buộc khi ghi mới/sửa; giao diện đánh dấu bắt buộc; audit lưu người sửa và thời điểm. Test trong `test_admin.py` và `test_management_downloads.py`.
-- [x] Duyệt gói doanh nghiệp: test xác nhận đăng ký và hóa đơn được lưu cùng giao dịch, tài khoản doanh nghiệp xem được gói và gọi API tạo đợt khám sau duyệt.
-
-### Đối chiếu ngày 15/12/2026
-- Backend: 65 test Admin/liên quan đạt. Frontend quản trị: 78 test đạt; typecheck, lint, build đạt.
-- Hai test đăng nhập bác sĩ/điều phối viên trong `RolePortals.test.tsx` còn lệch với cổng `/staff`; ngoài phần Admin được phân công. Mypy toàn backend còn lỗi kiểu ở các phân hệ khác, chưa dùng làm điều kiện khẳng định toàn repo đạt.
-- Tài liệu nguồn gói khám nằm riêng ở `docs/tong_hop_goi_kham_benh_vien_nguon_goc.xlsx`, gồm URL trực tiếp; không nạp hoặc tạo thêm dữ liệu trong `seed/`.
+- [ ] Kiểm tra phân quyền ở Backend (`pytest`): `HOSPITAL_MANAGER` không gọi được API kỹ thuật của `SYSTEM_ADMIN` và ngược lại.
+- [ ] Giao diện "Các ràng buộc" hiển thị đầy đủ mô tả chi tiết từng ràng buộc và lưu được vào DB (có ghi Audit Log).
+- [ ] Duyệt gói doanh nghiệp thành công → phía app/web của Khánh và Nguyễn Hoàng mở được đợt khám ngay.

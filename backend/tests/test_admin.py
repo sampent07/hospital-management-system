@@ -66,14 +66,14 @@ def test_staff_cannot_access_admin():
 
 
 def test_system_admin_and_hospital_manager_permissions_are_separate():
-    for permission in ("account:manage", "system:config", "logs:view", "constraint:tech_manage"):
+    for permission in ("account:manage", "service:manage", "system:config", "logs:view"):
         require_permission(permission)({"role": "SYSTEM_ADMIN"})
     with pytest.raises(PermissionDenied):
         require_permission("company:manage")({"role": "SYSTEM_ADMIN"})
 
-    for permission in ("dashboard:view", "company:manage", "package:manage", "visit:view", "service:manage", "staff:manage", "constraint:package_manage"):
+    for permission in ("dashboard:view", "company:manage", "package:manage", "visit:view"):
         require_permission(permission)({"role": "HOSPITAL_MANAGER"})
-    for permission in ("account:manage", "system:config", "logs:view", "constraint:tech_manage"):
+    for permission in ("account:manage", "service:manage", "system:config", "logs:view"):
         with pytest.raises(PermissionDenied):
             require_permission(permission)({"role": "HOSPITAL_MANAGER"})
 
@@ -248,7 +248,6 @@ def rule(code, source, target, relation="PRECEDES", scope="STEP"):
         kind="constraints",
         code=code,
         name=code,
-        description="Mô tả quy tắc áp dụng.",
         scope=scope,
         relation_type=relation,
         source_id=source,
@@ -514,7 +513,6 @@ def test_all_catalogs_create_read_and_update_through_api(db_session, monkeypatch
             {
                 "code": "CRUD-RULE",
                 "name": "Ràng buộc mẫu",
-                "description": "Mô tả quy tắc mẫu để kiểm tra tạo và cập nhật.",
                 "scope": "STEP_PACKAGE",
                 "source_id": service,
                 "target_id": package,

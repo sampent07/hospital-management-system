@@ -20,6 +20,24 @@ import type {
 const API_ROOT = '/api/v1';
 const SESSION_KEY = 'smart-opd-patient-session';
 
+function errorMessage(body: ApiErrorBody, status: number): string {
+  if (typeof body.message === 'string') return body.message;
+  if (typeof body.detail === 'string') return body.detail;
+  if (Array.isArray(body.detail)) {
+    const messages = body.detail.map((item: unknown) => {
+      if (!item || typeof item !== 'object') return String(item);
+      const detail = item as { loc?: unknown[]; msg?: unknown };
+      const location = Array.isArray(detail.loc)
+        ? detail.loc.filter((part) => part !== 'body').join('.')
+        : '';
+      const message = typeof detail.msg === 'string' ? detail.msg : 'Dữ liệu không hợp lệ';
+      return location ? `${location}: ${message}` : message;
+    });
+    if (messages.length) return messages.join(' · ');
+  }
+  return `Lỗi ${status}: Không thể hoàn tất yêu cầu.`;
+}
+
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) {
     super(message);
@@ -85,7 +103,7 @@ async function request<T>(path: string, options: RequestInit = {}, token?: strin
     }
     // Log để debug
     console.error(`[API] ${options.method ?? 'GET'} ${path} → ${response.status}`, body);
-    const msg = body.message ?? body.detail ?? `Lỗi ${response.status}: Không thể hoàn tất yêu cầu.`;
+    const msg = errorMessage(body, response.status);
 
     // Khi nhận mã 401 Unauthorized -> Tự động xóa token lỗi và thông báo đăng nhập lại
     if (response.status === 401) {
@@ -110,13 +128,16 @@ export const patientApi = {
       username: string;
       company_name: string;
       verification_required: boolean;
-      demo_verification_code: string;
+      demo_verification_code?: string | null;
+      email?: string | null;
       expires_at: string;
       status: string;
       message: string;
     }>('/auth/register-company', { method: 'POST', body: JSON.stringify(input) }),
   verify: (username: string, code: string) =>
     request<AuthSession>('/auth/verify-patient', { method: 'POST', body: JSON.stringify({ username, code }) }),
+  verifyCompany: (username: string, code: string) =>
+    request<AuthSession>('/auth/verify-company', { method: 'POST', body: JSON.stringify({ username, code }) }),
   profile: (token: string) => request<PatientProfile>('/patients/me', {}, token),
   profiles: (token: string) => request<PatientProfile[]>('/patients/me/profiles', {}, token),
   createProfile: (token: string, input: CreateProfileRequest) =>
@@ -180,6 +201,11 @@ export const patientApi = {
     request<{ success: boolean; message: string }>(`/routes/${routeId}/decision`, {
       method: 'POST', body: JSON.stringify({ decision_type: decision, is_proxy_action: false }),
     }, token),
+  confirmProgressArrival: (token: string, visitId: string, progressId: string, roomCode: string) =>
+    request<{ progress_id: string; status: string; patient_arrived_at: string }>(
+      `/patients/me/visits/${visitId}/progress/${progressId}/confirm-arrival`,
+      { method: 'POST', body: JSON.stringify({ room_verify_code: roomCode }) }, token,
+    ),
   queues: (token: string) => request<PatientQueueSummary[]>('/patients/me/queues', {}, token),
   publicConfig: () => request<PublicConfiguration>('/config/public'),
   doctors: (params?: { specialty?: string; day_of_week?: string; q?: string }) => {
@@ -314,26 +340,19 @@ export const patientApi = {
     token: string,
     companyId: string,
     data: import('../types/api').CompanyProfileUpdateRequest,
+    otpCode: string,
   ) =>
-    request<import('../types/api').CompanyProfileChangeRequest>(
-      `/companies/${companyId}/profile-change-request`,
+    request<import('../types/api').CompanySummary>(
+      `/companies/${companyId}/profile`,
       {
-        method: 'POST',
-        body: JSON.stringify(data),
+        method: 'PATCH',
+        body: JSON.stringify({ ...data, otp_code: otpCode }),
       },
       token,
     ),
-  companyProfileChangeRequest: (token: string, companyId: string) =>
-    request<import('../types/api').CompanyProfileChangeRequest | null>(
-      `/companies/${companyId}/profile-change-request`,
-      {},
-      token,
-    ),
-  demoApproveCompanyProfileChangeRequest: (requestId: string) =>
-    request<import('../types/api').CompanySummary>(
-      `/admin/company-profile-change-requests/${requestId}/demo-approve`,
-      { method: 'POST' },
-      'mock-token',
+  requestCompanyProfileOtp: (token: string, companyId: string) =>
+    request<{ company_id: string; demo_verification_code?: string | null; email?: string | null; expires_at: string }>(
+      `/companies/${companyId}/profile-verification`, { method: 'POST' }, token,
     ),
   removeCompanyMember: (token: string, companyId: string, patientId: string) =>
     request<{ message: string }>(
@@ -364,13 +383,17 @@ export const patientApi = {
     companyId: string,
     data: import('../types/api').CompanyPackageOrderRequest,
   ) =>
-    request<import('../types/api').CompanyPackageOption>(
+    request<{ id: string; status: string }>(
       `/companies/${companyId}/packages`,
       {
         method: 'POST',
         body: JSON.stringify(data),
       },
       token,
+    ),
+  companyPackageRequests: (token: string, companyId: string) =>
+    request<{ id: string; package_id: string; quantity_registered: number; valid_from: string; valid_to: string; status: string; review_note: string | null }[]>(
+      `/companies/${companyId}/package-requests`, {}, token,
     ),
   companyBatches: (token: string, companyId: string) =>
     request<import('../types/api').CompanyExamBatchItem[]>(
@@ -425,6 +448,15 @@ export const patientApi = {
       },
       token,
     ),
+  assignAllBatchPatients: (token: string, companyId: string, batchId: string) =>
+    request<import('../types/api').CompanyBatchPatientItem[]>(
+      `/companies/${companyId}/batches/${batchId}/assign-all`, { method: 'POST' }, token,
+    ),
+  importCompanyMembersCsv: (token: string, companyId: string, batchId: string, csv: string) =>
+    request<import('../types/api').CompanyBatchPatientItem[]>(
+      `/companies/${companyId}/members/import-csv`,
+      { method: 'POST', body: JSON.stringify({ batch_id: batchId, csv }) }, token,
+    ),
   batchPatients: (token: string, companyId: string, batchId: string) =>
     request<import('../types/api').CompanyBatchPatientItem[]>(
       `/companies/${companyId}/batches/${batchId}/patients`,
@@ -476,6 +508,17 @@ export const patientApi = {
       {},
       token,
     ),
+  enterprisePackageSchedules: (token: string, assignmentId: string, month: string) =>
+    request<import('../types/api').PackageAvailableSchedules>(
+      `/patients/me/enterprise-packages/${assignmentId}/available-schedules?month=${encodeURIComponent(month)}`, {}, token,
+    ),
+  bookEnterprisePackage: (token: string, assignmentId: string, doctorScheduleId: string, appointmentTime: string, reschedule = false) =>
+    request<PatientAppointment>(`/patients/me/enterprise-packages/${assignmentId}/${reschedule ? 'reschedule' : 'book'}`, {
+      method: reschedule ? 'PATCH' : 'POST',
+      body: JSON.stringify({ doctor_schedule_id: doctorScheduleId, appointment_time: appointmentTime }),
+    }, token),
+  cancelEnterprisePackageBooking: (token: string, assignmentId: string) =>
+    request<{ message: string }>(`/patients/me/enterprise-packages/${assignmentId}/cancel-booking`, { method: 'POST' }, token),
   bookCompanyBatchAppointment: (
     token: string,
     assignmentId: string,

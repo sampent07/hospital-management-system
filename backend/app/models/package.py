@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import JSON, Boolean, CheckConstraint, Column, DateTime, ForeignKey, Integer, Numeric, String, Text
+from sqlalchemy import JSON, Boolean, Column, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.orm import relationship
 
 from app.core.database import Base
@@ -20,10 +20,6 @@ class PackageTier(Base):
     name = Column(String(100), nullable=False)
     description = Column(Text, nullable=True)
     tier_order = Column(Integer, nullable=False, default=1)
-    max_services = Column(Integer, nullable=True)
-    required_service_ids = Column(JSON, nullable=False, default=list, server_default="[]")
-    excluded_service_ids = Column(JSON, nullable=False, default=list, server_default="[]")
-    __table_args__ = (CheckConstraint("max_services IS NULL OR max_services > 0", name="ck_tier_max_services"),)
 
     packages = relationship("Package", back_populates="tier")
 
@@ -79,11 +75,6 @@ class Constraint(Base):
         String(20), nullable=False, default="STRICT"
     )  # STRICT, WARNING
     status = Column(String(20), nullable=False, default="ACTIVE")
-    stage_level = Column(Integer, nullable=True)
-    parallel_group = Column(String(50), nullable=True)
-    updated_by_id = Column(String(36), ForeignKey("accounts.id"), nullable=True)
-    updated_at = Column(DateTime(timezone=True), nullable=True)
-    __table_args__ = (CheckConstraint("stage_level IS NULL OR stage_level BETWEEN 1 AND 3", name="ck_constraint_stage"),)
 
 
 class PackageConstraint(Base):

@@ -10,7 +10,6 @@ from app.core.exceptions import AppException, ConstraintViolation, PermissionDen
 from app.models import (
     Company,
     CompanyOnlineRequest,
-    CompanyPackageInvoice,
     CompanyPackageRegistration,
     Package,
     SystemLog,
@@ -179,26 +178,6 @@ class CompanyOnlineService:
         )
         self.db.add(registration)
         self.db.flush()
-        package = self.repo.get(Package, row.package_id, lock=True)
-        self.db.add(
-            CompanyPackageInvoice(
-                id=registration.id,
-                invoice_code=f"HD-DN-{registration.id.replace('-', '').upper()}",
-                company_id=company.id,
-                company_package_registration_id=registration.id,
-                company_name_snapshot=company.name,
-                company_tax_code_snapshot=company.tax_code,
-                package_name_snapshot=package.name,
-                target_group=registration.target_group,
-                quantity=registration.quantity_registered,
-                unit_price=package.base_price,
-                total_amount=package.base_price * registration.quantity_registered,
-                registered_at=registration.registered_at,
-                valid_from=registration.valid_from,
-                valid_to=registration.valid_to,
-                price_is_estimated=False,
-            )
-        )
         row.registration_id = registration.id
         self.db.add(
             SystemLog(

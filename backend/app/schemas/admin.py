@@ -4,7 +4,6 @@ import re
 from datetime import UTC, date, datetime
 from typing import Annotated, Literal
 
-from app.schemas.staffing import ProfessionalProfileWrite
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -14,6 +13,8 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+
+from app.schemas.staffing import ProfessionalProfileWrite
 
 Name = Annotated[str, Field(min_length=1, max_length=150)]
 Identifier = Annotated[str, Field(min_length=1, max_length=36)]
@@ -43,8 +44,6 @@ class ServicePointWrite(NamedWrite):
 
 class ExamServiceWrite(NamedWrite):
     kind: Literal["exam-services"]
-    stage_level: int | None = Field(default=None, ge=1, le=3)
-    parallel_group: str | None = Field(default=None, max_length=50)
     category: str = Field(min_length=1, max_length=50)
     description: str | None = Field(default=None, max_length=2000)
     default_service_point_id: Identifier
@@ -57,9 +56,6 @@ class TierWrite(NamedWrite):
     name: str = Field(min_length=1, max_length=100)
     description: str | None = Field(default=None, max_length=2000)
     tier_order: int = Field(ge=1, le=1000)
-    max_services: int | None = Field(default=None, ge=1, le=1000)
-    required_service_ids: list[Identifier] = Field(default_factory=list, max_length=1000)
-    excluded_service_ids: list[Identifier] = Field(default_factory=list, max_length=1000)
 
 
 class PackageWrite(NamedWrite):
@@ -129,18 +125,9 @@ class RegistrationWrite(WriteModel):
         return self
 
 
-class SystemHealthResponse(BaseModel):
-    database: Literal["HEALTHY", "UNAVAILABLE"]
-    ai_service: Literal["HEALTHY", "UNAVAILABLE"]
-    admin_websocket_connections: int
-    checked_at: datetime
-
-
 class ConstraintWrite(NamedWrite):
     kind: Literal["constraints"]
-    stage_level: int | None = Field(default=None, ge=1, le=3)
-    parallel_group: str | None = Field(default=None, max_length=50)
-    description: str = Field(min_length=1, max_length=2000)
+    description: str | None = Field(default=None, max_length=2000)
     constraint_level: Literal["STRICT", "WARNING"] = "STRICT"
     scope: Literal["PACKAGE", "TIER", "STEP", "STEP_PACKAGE"]
     relation_type: Literal[
@@ -220,7 +207,6 @@ class AccountCreate(WriteModel):
 
 
 class RecordFilters(WriteModel):
-    scope: Literal["", "STEP", "PACKAGE", "TIER", "STEP_PACKAGE", "PACKAGE_RULES"] = ""
     source: Literal["", "ONLINE", "OFFLINE"] = ""
     page: int = Field(default=1, ge=1)
     page_size: int = Field(default=20, ge=1, le=100)

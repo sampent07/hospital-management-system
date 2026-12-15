@@ -13,7 +13,8 @@
 
 ### 2.1. Bệnh nhân chỉ check-in
 
-- Khi dịch vụ ở trạng thái `WAITING`, bệnh nhân có thể xác nhận đã đến đúng điểm dịch vụ bằng QR hoặc mã phòng.
+- Khi dịch vụ ở trạng thái `WAITING`, bệnh nhân quét QR tại đúng phòng để check-in; không hỗ trợ nhập mã thủ công.
+- Theo thống nhất bổ sung ngày 14/12/2026: bệnh nhân check-in tại phòng bằng cách quét QR của phòng; không nhập mã thủ công. Chỉ sau khi quét hợp lệ, lượt mới được tính vào hàng chờ của phòng. Check-in quầy không thay thế check-in phòng.
 - Check-in chỉ ghi nhận sự có mặt; không tự chuyển dịch vụ sang `IN_PROGRESS` hay `COMPLETED`.
 - Bệnh nhân không có nút check-out, không gửi tín hiệu "đã khám xong" và không thể tự đổi trạng thái chuyên môn.
 - Bác sĩ là người bắt đầu và hoàn tất lượt khám trên hệ thống.
@@ -46,31 +47,31 @@
 
 ### Lớp 1: Khóa theo trạng thái và quyền
 
-- Chỉ hiện nút **Xác nhận đã có mặt** khi dịch vụ ở `WAITING`.
+- Chỉ hiện hành động **Quét QR phòng để check-in** khi dịch vụ ở `WAITING` và bệnh nhân chưa check-in phòng.
 - Check-in không mở quyền cập nhật kết quả và không thay thế thao tác bắt đầu khám của bác sĩ.
 - Nút bắt đầu, hoàn tất và hủy lượt chỉ hiện cho bác sĩ được phân công; backend luôn kiểm tra lại quyền và lượt đang hoạt động.
 
 ### Lớp 2: Bằng chứng tại điểm dịch vụ (QR / mã phòng)
 
-- Mỗi điểm dịch vụ có QR và mã xác nhận ngắn 4 ký tự theo ngày/ca.
-- Bệnh nhân quét QR hoặc nhập mã đúng tại điểm dịch vụ khi check-in.
-- Mã sai, hết hạn, dùng cho điểm khác hoặc lượt không thuộc bệnh nhân hiện tại thì từ chối thao tác.
+- Mỗi điểm dịch vụ có QR tương ứng mã phòng 4 ký tự.
+- Bệnh nhân quét QR đúng tại phòng khi dịch vụ ở trạng thái `WAITING`; backend ghi nhận `patient_arrived_at`, xếp vào hàng theo thời điểm quét và phát sự kiện cập nhật hàng chờ.
+- QR sai, thuộc điểm khác hoặc lượt không thuộc bệnh nhân hiện tại thì từ chối thao tác.
 
-### Lớp 3: Xác nhận có chủ đích
+### Trạng thái sau khi quét QR
 
-- Trước khi ghi nhận check-in, hiển thị xác nhận: *"Bạn đang xác nhận đã có mặt tại đúng phòng khám. Thao tác này chưa có nghĩa là lượt khám đã bắt đầu hoặc hoàn tất."*
-- Dùng nút xác nhận rõ ràng; không dùng thao tác check-in để phát tín hiệu hoàn tất.
+- Hành động quét QR là xác nhận có chủ đích; không cần bước nhập mã hoặc nút giữ xác nhận bổ sung.
+- Quét QR chỉ ghi nhận có mặt và vào hàng chờ, không bắt đầu hay hoàn tất lượt khám.
 - UI phân biệt các trạng thái: `Đang chờ`, `Đã check-in`, `Bác sĩ đang khám`, `Đã hoàn tất`, `Đã hủy`.
 
 ---
 
 ## 4. Thay đổi kỹ thuật tóm tắt
 
-- `ServicePoint`: lưu thông tin QR/mã phòng; mã có thời hạn và được quản lý theo điểm dịch vụ.
+- `ServicePoint`: lưu mã QR/mã phòng theo điểm dịch vụ.
 - `VisitProgress`: lưu `patient_arrived_at`, `started_at`, `completed_at`, bác sĩ thực hiện, nguồn hoàn tất (`DOCTOR` hoặc `AUTO_TIMEOUT`) và thông tin hủy/lý do. Không thêm `patient_reported_done_at`.
 - Bổ sung cấu hình `IN_PROGRESS_AUTO_COMPLETE_SECONDS=3600`.
 - Endpoint bệnh nhân duy nhất trong phạm vi này:
-  - `POST /patients/me/visits/{visit_id}/progress/{progress_id}/confirm-arrival` (kèm QR hoặc mã phòng).
+  - `POST /patients/me/visits/{visit_id}/progress/{progress_id}/confirm-arrival` (payload lấy từ QR phòng).
 - Endpoint bác sĩ:
   - Bắt đầu lượt khám: chuyển `WAITING` → `IN_PROGRESS`.
   - Hoàn tất lượt khám: chuyển `IN_PROGRESS` → `COMPLETED`.

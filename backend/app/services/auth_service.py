@@ -51,8 +51,6 @@ class AuthService:
                 raise AppException(code="ACCOUNT_PENDING_APPROVAL", message="Tài khoản doanh nghiệp đang chờ Quản trị viên duyệt.", status_code=403)
             if account.status == "REJECTED":
                 raise AppException(code="ACCOUNT_REJECTED", message="Tài khoản đã bị từ chối. Vui lòng liên hệ Quản trị viên.", status_code=403)
-            if account.status == "DISABLED":
-                raise AppException(code="ACCOUNT_INACTIVE", message="Không đăng nhập được: tài khoản đã bị vô hiệu hóa. Vui lòng liên hệ quản trị viên.", status_code=403)
             raise AppException(code="ACCOUNT_INACTIVE", message=f"Tài khoản đang ở trạng thái '{account.status}'.", status_code=403)
 
         # Cập nhật lần đăng nhập cuối

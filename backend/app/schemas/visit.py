@@ -21,6 +21,7 @@ class VisitProgressResponse(BaseModel):
     status: str
     assigned_at: datetime
     queued_at: Optional[datetime] = None
+    patient_arrived_at: Optional[datetime] = None
     started_at: Optional[datetime] = None
     completed_at: Optional[datetime] = None
     version: int

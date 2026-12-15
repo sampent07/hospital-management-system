@@ -302,23 +302,3 @@
 .company-account-card .text-button { white-space: normal; text-align: left; line-height: 1.5; }
 .company-record-table .row-actions { flex-wrap: wrap; }
 .enterprise-phases { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
-
-/* Dashboard kinh tế và công suất theo lịch lưu trong hệ thống. */
-.business-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:14px;margin:20px 0}
-.business-kpis .panel{padding:18px;display:flex;flex-direction:column;gap:9px;min-width:0}
-.business-kpis .panel strong{font-size:1.35rem;color:#173f37}
-.business-chart,.business-capacity{padding:22px;margin:20px 0}
-.business-chart h2,.business-capacity h2{margin:0 0 12px}
-.business-legend{display:flex;gap:20px;margin-bottom:15px;color:#526860}
-.business-legend span::before{content:'';display:inline-block;width:11px;height:11px;border-radius:3px;background:#1b806f;margin-right:7px}
-.business-legend span+span::before{background:#c89b54}
-.business-bars{display:grid;gap:10px;max-height:560px;overflow:auto}
-.business-day{display:grid;grid-template-columns:55px minmax(0,1fr);gap:14px;align-items:center}
-.business-day>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(90px,auto);gap:3px 10px;align-items:center}
-.business-bar{height:11px;border-radius:6px;min-width:2px}
-.business-bar.individual{background:#1b806f}
-.business-bar.company{background:#c89b54}
-.business-day span{font-variant-numeric:tabular-nums;color:#50635c}
-.system-shortcut{text-align:left;cursor:pointer;border:1px solid #d8e6df}
-.system-shortcut:hover{border-color:#1b806f;background:#f3faf7}
-@media(max-width:680px){.business-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.business-chart,.business-capacity{padding:14px}}

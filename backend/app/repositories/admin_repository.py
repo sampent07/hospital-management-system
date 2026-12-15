@@ -3,6 +3,11 @@
 from datetime import UTC, datetime
 from typing import Any
 
+from fastapi.encoders import jsonable_encoder
+from sqlalchemy import and_, case, func, inspect, or_
+from sqlalchemy.orm import Query, Session, selectinload
+from sqlalchemy.sql import ColumnElement
+
 from app.core.exceptions import ResourceNotFound
 from app.models import (
     Account,
@@ -35,10 +40,6 @@ from app.models import (
     Visit,
     VisitProgress,
 )
-from fastapi.encoders import jsonable_encoder
-from sqlalchemy import and_, case, func, inspect, or_
-from sqlalchemy.orm import Query, Session, selectinload
-from sqlalchemy.sql import ColumnElement
 
 CATALOG_MODELS: dict[str, Any] = {
     "service-points": ServicePoint,
@@ -100,12 +101,6 @@ class AdminRepository:
     def __init__(self, db: Session):
         self.db = db
 
-    def database_alive(self) -> bool:
-        """Trả trạng thái kết nối cơ sở dữ liệu hiện tại."""
-        from sqlalchemy import select
-
-        return self.db.execute(select(1)).scalar_one() == 1
-
     def company_duplicate(self, field: str, value: str, record_id: str | None):
         """Kiểm tra mã doanh nghiệp/mã số thuế trùng, loại trừ chính bản ghi sửa."""
         column: Any = {"code": Company.code, "tax_code": Company.tax_code}[field]
@@ -153,10 +148,6 @@ class AdminRepository:
             query = query.filter(Account.role.in_(["DOCTOR", "COORDINATOR"]))
         if resource == "patient-accounts":
             query = query.filter(Account.role == "PATIENT")
-        if resource == "constraints" and (filters or {}).get("scope"):
-            scope = filters["scope"]
-            scopes = ("PACKAGE", "TIER", "STEP_PACKAGE") if scope == "PACKAGE_RULES" else (scope,)
-            query = query.filter(or_(*[Constraint.id.in_(self.db.query(RULE_MODELS[item].constraint_id)) for item in scopes]))
         if resource in {"accounts", "staff-accounts", "patient-accounts"}:
             query = query.filter(Account.role != "ADMIN")
         columns = [
@@ -604,7 +595,7 @@ class AdminRepository:
         """Khóa các Admin đang hoạt động để bảo vệ quản trị viên cuối cùng."""
         return (
             self.db.query(Account)
-            .filter(Account.role.in_(["ADMIN", "HOSPITAL_MANAGER"]), Account.status == "ACTIVE")
+            .filter(Account.role == "ADMIN", Account.status == "ACTIVE")
             .order_by(Account.id)
             .with_for_update()
             .all()
@@ -761,7 +752,7 @@ class AdminRepository:
         """Tổng hợp hàng đợi mọi điểm bằng một truy vấn, không tải bệnh nhân."""
         period = self.visit_scope(start, end, status=status)
         waiting = func.sum(
-            case((and_(VisitProgress.status == "WAITING", *period), 1), else_=0)
+            case((and_(VisitProgress.status == "WAITING", VisitProgress.patient_arrived_at.is_not(None), *period), 1), else_=0)
         )
         running = func.sum(
             case((and_(VisitProgress.status == "IN_PROGRESS", *period), 1), else_=0)

@@ -13,6 +13,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { patientApi } from '../services/api';
+import { DateRangePicker } from '../components/DateRangePicker';
 import type {
   CompanyExamBatchItem,
   CompanyPackageOption,
@@ -62,6 +63,7 @@ export function EnterpriseBatchesPage({
   });
 
   const approvedMembers = members.filter((m) => m.company_join_status === 'DA_THAM_GIA');
+  const selectedPackage = packages.find((pkg) => pkg.registration_id === createForm.company_package_registration_id);
 
   // Mở modal tạo đợt khám mới
   function openCreateModal() {
@@ -84,6 +86,10 @@ export function EnterpriseBatchesPage({
     }
     if (!createForm.name.trim()) {
       setError('Vui lòng nhập tên đợt khám.');
+      return;
+    }
+    if (!createForm.start_date || !createForm.end_date || createForm.end_date < createForm.start_date) {
+      setError('Vui lòng chọn ngày bắt đầu và ngày kết thúc hợp lệ cho đợt khám.');
       return;
     }
     setActionBusy(true);
@@ -434,28 +440,15 @@ export function EnterpriseBatchesPage({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Ngày bắt đầu *</label>
-                  <input
-                    type="date"
-                    required
-                    value={createForm.start_date}
-                    onChange={(e) => setCreateForm({ ...createForm, start_date: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 p-2.5 outline-none focus:border-blue-500"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Ngày kết thúc *</label>
-                  <input
-                    type="date"
-                    required
-                    value={createForm.end_date}
-                    onChange={(e) => setCreateForm({ ...createForm, end_date: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 p-2.5 outline-none focus:border-blue-500"
-                  />
-                </div>
-              </div>
+              <DateRangePicker
+                label="Thời gian đợt khám *"
+                floating
+                from={createForm.start_date}
+                to={createForm.end_date}
+                min={selectedPackage?.valid_from.split('T')[0]}
+                max={selectedPackage?.valid_to.split('T')[0]}
+                onChange={(start_date, end_date) => setCreateForm({ ...createForm, start_date, end_date })}
+              />
 
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Ghi chú chung cho đợt</label>

@@ -268,6 +268,3 @@ export interface NotificationListResponse {
   limit: number;
   offset: number;
 }
-
-export type PendingCompanyExamBatch = Pick<import('./admin-api').CompanyExamBatchResponse, 'id' | 'batch_code' | 'name' | 'start_date' | 'end_date'> & Partial<import('./admin-api').CompanyExamBatchResponse>;
-export type CompanyBatchApprovalPatient = Pick<import('./admin-api').CompanyBatchPatientItem, 'patient_id' | 'patient_code' | 'full_name'> & Partial<import('./admin-api').CompanyBatchPatientItem>;

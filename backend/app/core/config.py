@@ -1,5 +1,9 @@
 from pydantic_settings import BaseSettings
 from typing import List
+from pathlib import Path
+
+
+PROJECT_ROOT_ENV = Path(__file__).resolve().parents[3] / ".env"
 
 
 class Settings(BaseSettings):
@@ -15,6 +19,15 @@ class Settings(BaseSettings):
     DEMO_MODE: bool = False
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 10080  # 7 ngày (tránh hết hạn phiên khi test/demo)
     PATIENT_DEMO_VERIFICATION_TTL_MINUTES: int = 10
+
+    # OTP delivery: demo mode returns the code to the UI; Gmail SMTP is opt-in.
+    OTP_EMAIL_ENABLED: bool = False
+    SMTP_HOST: str = "smtp.gmail.com"
+    SMTP_PORT: int = 587
+    SMTP_USERNAME: str = ""
+    SMTP_APP_PASSWORD: str = ""
+    SMTP_FROM_EMAIL: str = ""
+    SMTP_FROM_NAME: str = "Smart OPD"
     
     # CORS
     BACKEND_CORS_ORIGINS: List[str] = [
@@ -42,7 +55,7 @@ class Settings(BaseSettings):
     
     class Config:
         case_sensitive = True
-        env_file = ".env"
+        env_file = PROJECT_ROOT_ENV
         extra = "allow"
 
 

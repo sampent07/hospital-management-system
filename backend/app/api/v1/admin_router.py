@@ -1,21 +1,19 @@
-﻿from datetime import date
-from typing import Annotated, Literal
+from datetime import date
+from typing import Annotated, List, Dict, Any, Literal
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Response
+from sqlalchemy import func
+from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.exceptions import PermissionDenied
-from app.core.permissions import (
-    ROLE_PERMISSIONS,
-    require_any_permission,
-    require_permission,
-)
+from app.core.permissions import ROLE_PERMISSIONS, require_permission
 from app.core.websocket import ws_manager
 from app.models import ServicePoint
 from app.schemas.admin import (
     AccountCreate,
     AccountUpdate,
     CatalogWrite,
-    ConstraintWrite,
     DashboardResponse,
     JsonValue,
     NotificationPage,
@@ -23,17 +21,9 @@ from app.schemas.admin import (
     RecordFilters,
     RecordPage,
     SettingWrite,
-    SystemHealthResponse,
     ValidationResponse,
 )
 from app.schemas.auth import AccountResponse
-from app.schemas.patient import (
-    CompanyBatchPatientItem,
-    CompanyExamBatchResponse,
-    CompanyProfileChangeRejectRequest,
-    CompanyProfileChangeRequestResponse,
-    CompanySummaryResponse,
-)
 from app.schemas.staffing import (
     EligibilityPreview,
     EligibilityRoom,
@@ -42,15 +32,20 @@ from app.schemas.staffing import (
     ScheduleStatusWrite,
     ScheduleWrite,
 )
+from app.schemas.patient import (
+    CompanyBatchPatientItem,
+    CompanyExamBatchResponse,
+    CompanyProfileChangeRejectRequest,
+    CompanyProfileChangeRequestResponse,
+    CompanySummaryResponse,
+)
+from app.services.patient_service import PatientService
 from app.services.admin_service import AdminService
 from app.services.company_account_service import CompanyAccountService
 from app.services.company_online_service import CompanyOnlineService
 from app.services.notification_service import NotificationService
-from app.services.patient_service import PatientService
 from app.services.profile_service import ProfileService
 from app.services.staffing_service import StaffingService
-from fastapi import APIRouter, BackgroundTasks, Depends, Query, Response
-from sqlalchemy.orm import Session
 
 router = APIRouter(
     prefix="/admin",
@@ -60,58 +55,32 @@ router = APIRouter(
 Database = Annotated[Session, Depends(get_db)]
 Actor = Annotated[dict, Depends(require_permission("dashboard:view"))]
 StaffActor = Annotated[dict, Depends(require_permission("staff:manage"))]
-SystemActor = Annotated[dict, Depends(require_permission("system:config"))]
 
 
-RESOURCE_READ_PERMISSIONS = {
-    "accounts": {"staff:manage"},
-    "staff-accounts": {"staff:manage"},
-    "eligible-doctors": {"staff:manage"},
-    "patient-accounts": {"account:manage"},
-    "profile-requests": {"staff:manage"},
-    "service-points": {"service:view", "service:reference"},
-    "exam-services": {"service:manage"},
-    "package-tiers": {"package:manage"},
-    "packages": {"package:manage"},
-    "companies": {"company:manage", "company:audit"},
-    "company-accounts": {"company:manage", "company:audit"},
-    "company-account-requests": {"company:manage"},
-    "company-requests": {"company:manage"},
-    "registrations": {"company:manage"},
-    "constraints": {"constraint:tech_manage", "constraint:package_manage"},
-    "logs": {"logs:view"},
-    "decisions": {"visit:view"},
-    "visits": {"visit:view"},
-}
-RESOURCE_WRITE_PERMISSIONS = {
-    "service-points": {"service:manage"},
-    "exam-services": {"service:manage"},
-    "package-tiers": {"package:manage"},
-    "packages": {"package:manage"},
-    "companies": {"company:manage"},
-    "registrations": {"company:manage"},
-    "constraints": {"constraint:tech_manage", "constraint:package_manage"},
-}
-
-
-def _check_resource_access(resource: str, actor: dict, *, write: bool = False, scope: str = "") -> None:
-    """Kiểm tra quyền của đúng danh mục và phạm vi ràng buộc."""
-    mapping = RESOURCE_WRITE_PERMISSIONS if write else RESOURCE_READ_PERMISSIONS
-    required = mapping.get(resource)
-    if required is None:
-        raise PermissionDenied("Danh mục không được phép truy cập.")
-    if resource == "constraints":
-        required = {"constraint:tech_manage"} if scope == "STEP" else {"constraint:package_manage"} if scope in {"PACKAGE", "TIER", "STEP_PACKAGE", "PACKAGE_RULES"} else {"constraint:tech_manage", "constraint:package_manage"}
-        if not scope and actor.get("role") != "ADMIN":
-            raise PermissionDenied("Cần chọn nhóm ràng buộc được phép xem.")
+def _check_service_catalog_access(resource: str, actor: dict, *, write: bool) -> None:
+    if resource not in {"service-points", "exam-services"}:
+        return
     permissions = ROLE_PERMISSIONS.get(actor.get("role", ""), set())
+    if write:
+        required = {"service:manage"}
+    elif resource == "service-points":
+        # System administrators may select an existing point when assigning staff.
+        required = {"service:view", "service:manage", "service:reference"}
+    else:
+        required = {"service:view", "service:manage"}
     if not permissions.intersection(required):
-        raise PermissionDenied("Vai trò này không có quyền với danh mục được yêu cầu.")
+        action = "quản lý" if write else "xem"
+        raise PermissionDenied(f"Vai trò này không có quyền {action} danh mục dịch vụ.")
+
+
+def _check_staff_resource_access(resource: str, actor: dict) -> None:
+    if resource in {"accounts", "profile-requests"} and "staff:manage" not in ROLE_PERMISSIONS.get(actor.get("role", ""), set()):
+        raise PermissionDenied("Chỉ Ban Điều Hành được quyền quản lý hồ sơ nhân sự bệnh viện.")
 
 
 @router.get(
     "/company-exam-batches/pending",
-    response_model=list[CompanyExamBatchResponse],
+    response_model=List[CompanyExamBatchResponse],
     summary="Danh sách đợt khám doanh nghiệp chờ duyệt",
 )
 def list_pending_company_exam_batches(
@@ -124,7 +93,7 @@ def list_pending_company_exam_batches(
 
 @router.get(
     "/company-exam-batches/pending/{batch_id}/patients",
-    response_model=list[CompanyBatchPatientItem],
+    response_model=List[CompanyBatchPatientItem],
     summary="Danh sách nhân viên của đợt khám chờ duyệt",
 )
 def list_pending_company_exam_batch_patients(
@@ -152,7 +121,7 @@ def approve_company_exam_batch(
 
 @router.get(
     "/company-profile-change-requests/pending",
-    response_model=list[CompanyProfileChangeRequestResponse],
+    response_model=List[CompanyProfileChangeRequestResponse],
     summary="Danh sách yêu cầu thay đổi hồ sơ doanh nghiệp chờ duyệt",
 )
 def list_pending_company_profile_change_requests(
@@ -276,7 +245,7 @@ def read_notification(notification_id: str, db: Database, actor: Actor):
 
 
 @router.get("/company-visits.csv", response_class=Response)
-def company_report(db: Database, filters: Annotated[RecordFilters, Query()], actor: dict = Depends(require_permission("company:manage"))):
+def company_report(db: Database, filters: Annotated[RecordFilters, Query()]):
     """Xuất thống kê tiến độ khám theo doanh nghiệp; không suy diễn kết quả sức khỏe."""
     return Response(
         AdminService(db).export_company_visits(filters),
@@ -286,14 +255,14 @@ def company_report(db: Database, filters: Annotated[RecordFilters, Query()], act
 
 
 @router.get("/settings", response_model=list[dict[str, JsonValue]])
-def settings_list(db: Database, actor: dict = Depends(require_permission("system:config"))):
+def settings_list(db: Database):
     """Trả cấu hình công khai, không nhận tham số và không trả secret."""
     return AdminService(db).list_settings()
 
 
 @router.put("/settings/{key}", response_model=dict[str, JsonValue])
 def setting_update(
-    key: str, request: SettingWrite, db: Database, tasks: BackgroundTasks, actor: dict = Depends(require_permission("system:config"))
+    key: str, request: SettingWrite, db: Database, actor: Actor, tasks: BackgroundTasks
 ):
     """Nhận khóa và giá trị; trả cấu hình đã lưu, ném lỗi khi giá trị bị cấm."""
     result = AdminService(db).update_setting(key, request.value, actor["sub"])
@@ -302,7 +271,7 @@ def setting_update(
 
 
 @router.post("/constraints/validate", response_model=ValidationResponse)
-def validate_constraints(db: Database, actor: dict = Depends(require_any_permission("constraint:tech_manage", "constraint:package_manage"))):
+def validate_constraints(db: Database):
     """Kiểm tra toàn bộ ràng buộc; trả kết quả và các xung đột, không ghi dữ liệu."""
     return AdminService(db).validate_constraints()
 
@@ -322,7 +291,7 @@ def account_update(
     account_id: str,
     request: AccountUpdate,
     db: Database,
-    actor: Actor,
+    actor: StaffActor,
     tasks: BackgroundTasks,
 ):
     """Nhận thay đổi tài khoản; trả tài khoản, ném lỗi phân quyền hoặc trạng thái."""
@@ -332,13 +301,13 @@ def account_update(
 
 
 @router.get("/visits/{visit_id}", response_model=dict[str, JsonValue])
-def visit_detail(visit_id: str, db: Database, actor: dict = Depends(require_permission("visit:view"))):
+def visit_detail(visit_id: str, db: Database):
     """Nhận ID lượt khám; trả tiến độ/lộ trình chỉ đọc hoặc lỗi không tìm thấy."""
     return AdminService(db).repo.visit_detail(visit_id)
 
 
 @router.get("/decisions/{decision_id}", response_model=dict[str, JsonValue])
-def decision_detail(decision_id: str, db: Database, actor: dict = Depends(require_permission("visit:view"))):
+def decision_detail(decision_id: str, db: Database):
     """Nhận ID; trả quyết định và đủ bước lộ trình, lỗi khi không tìm thấy."""
     return AdminService(db).repo.decision_detail(decision_id)
 
@@ -359,7 +328,7 @@ def review_profile(
 
 @router.get("/log-actors", response_model=RecordPage)
 def log_actors(
-    db: Database, actor: dict = Depends(require_permission("logs:view")), page: int = Query(1, ge=1), page_size: int = Query(100, ge=1, le=100)
+    db: Database, page: int = Query(1, ge=1), page_size: int = Query(100, ge=1, le=100)
 ):
     """Nhận phân trang; trả ID/tên người trong nhật ký, ném lỗi nếu chưa có quyền xem."""
     return AdminService(db).repo.log_actors(page, page_size)
@@ -468,8 +437,8 @@ def review_company(
     request_id: str,
     request: ProfileReview,
     db: Database,
+    actor: Actor,
     tasks: BackgroundTasks,
-    actor: dict = Depends(require_permission("company:manage")),
 ):
     """Duyệt đăng ký doanh nghiệp một lần; tạo đợt khám khi chấp thuận."""
     result = CompanyOnlineService(db).review(request_id, request, actor["sub"])
@@ -484,19 +453,13 @@ def review_company_account(
     request_id: str,
     request: ProfileReview,
     db: Database,
+    actor: Actor,
     tasks: BackgroundTasks,
-    actor: dict = Depends(require_permission("company:manage")),
 ):
     """Admin duyệt/từ chối tài khoản doanh nghiệp một lần, ghi quyết định và thời điểm."""
     result = CompanyAccountService(db).review(request_id, request, actor["sub"])
     tasks.add_task(ws_manager.broadcast_admin_event, "admin.updated")
     return result
-
-
-@router.get("/system-health", response_model=SystemHealthResponse)
-def system_health(db: Database, actor: SystemActor):
-    """Trả tình trạng DB, AI và số kết nối quản trị cho người quản trị kỹ thuật."""
-    return AdminService(db).system_health()
 
 
 @router.get("/{resource}", response_model=RecordPage)
@@ -507,7 +470,8 @@ def list_records(
     actor: Actor,
 ):
     """Nhận bộ lọc; trả danh sách phân trang hoặc lỗi danh mục không tồn tại."""
-    _check_resource_access(resource, actor, scope=filters.scope)
+    _check_staff_resource_access(resource, actor)
+    _check_service_catalog_access(resource, actor, write=False)
     return AdminService(db).list_records(resource, filters)
 
 
@@ -520,7 +484,8 @@ def create_record(
     tasks: BackgroundTasks,
 ):
     """Nhận danh mục mới; trả bản ghi, ném lỗi ràng buộc hoặc mã trùng."""
-    _check_resource_access(resource, actor, write=True, scope=request.scope if isinstance(request, ConstraintWrite) else "")
+    _check_staff_resource_access(resource, actor)
+    _check_service_catalog_access(resource, actor, write=True)
     result = AdminService(db).save_catalog(resource, request, actor["sub"])
     tasks.add_task(ws_manager.broadcast_admin_event, "admin.updated")
     return result
@@ -536,8 +501,8 @@ def update_record(
     tasks: BackgroundTasks,
 ):
     """Nhận danh mục sửa; trả bản ghi hoặc lỗi ràng buộc/tham chiếu."""
-    _check_resource_access(resource, actor, write=True, scope=request.scope if isinstance(request, ConstraintWrite) else "")
+    _check_staff_resource_access(resource, actor)
+    _check_service_catalog_access(resource, actor, write=True)
     result = AdminService(db).save_catalog(resource, request, actor["sub"], record_id)
     tasks.add_task(ws_manager.broadcast_admin_event, "admin.updated")
     return result
-
