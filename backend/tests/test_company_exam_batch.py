@@ -453,14 +453,14 @@ def test_create_exam_batch(db):
     req = CompanyExamBatchCreate(
         name="Đợt Khám Test Đơn Vị Q1/2027",
         company_package_registration_id=reg.id,
-        start_date=today + timedelta(days=10),
-        end_date=today + timedelta(days=20),
+        start_date=today + timedelta(days=300),
+        end_date=today + timedelta(days=310),
         general_notes="Đợt khám thử nghiệm unit test",
     )
 
     batch_resp = service.create_exam_batch(actor_id=comp.account_id or "admin", company_id=comp.id, req=req)
     assert batch_resp.id is not None
-    assert batch_resp.status == "DRAFT"
+    assert batch_resp.status == "CONFIRMED"
     assert batch_resp.name == "Đợt Khám Test Đơn Vị Q1/2027"
     assert batch_resp.total_patients == 0
 
@@ -677,4 +677,125 @@ def test_patient_owner_profile_uniqueness(db):
     resolved_profile = service.get_profile(account.id)
     assert resolved_profile.id == owner_profile.id
     assert resolved_profile.is_account_owner is True
+
+
+def test_overlapping_batch_requires_reason_and_blocks_duplicate_employee_assignment(db_session):
+    """Đợt trùng thời gian phải có lý do và không được gán trùng nhân viên giữa các đợt giao lịch."""
+    now = get_utc_now()
+    company = Company(
+        id="company-overlap-rules",
+        account_id="acc-admin-01",
+        code="COMPANY-OVERLAP-RULES",
+        name="Công ty kiểm thử trùng lịch",
+        tax_code="012345678999",
+    )
+    package = Package(
+        id="package-overlap-rules",
+        code="PACKAGE-OVERLAP-RULES",
+        name="Gói khám doanh nghiệp",
+        package_type="ENTERPRISE",
+    )
+    reg = CompanyPackageRegistration(
+        id="reg-overlap-rules",
+        company_id=company.id,
+        package_id=package.id,
+        target_group="Nhân viên",
+        quantity_registered=20,
+        valid_from=now,
+        valid_to=now + timedelta(days=30),
+    )
+    p1 = Patient(
+        id="pat-overlap-1",
+        patient_code="BN-OVL-01",
+        full_name="Nhân viên Một",
+        date_of_birth=date(1992, 1, 1),
+        gender="MALE",
+        phone_number="0901111101",
+        company_id=company.id,
+        company_join_status="DA_THAM_GIA",
+    )
+    p2 = Patient(
+        id="pat-overlap-2",
+        patient_code="BN-OVL-02",
+        full_name="Nhân viên Hai",
+        date_of_birth=date(1993, 2, 2),
+        gender="FEMALE",
+        phone_number="0901111102",
+        company_id=company.id,
+        company_join_status="DA_THAM_GIA",
+    )
+    db_session.add_all([company, package, reg, p1, p2])
+    db_session.commit()
+
+    service = PatientService(db_session)
+    start_d = date.today() + timedelta(days=10)
+    end_d = start_d + timedelta(days=5)
+    actor_id = "acc-admin-01"
+
+    batch_a = service.create_exam_batch(
+        actor_id=actor_id,
+        company_id=company.id,
+        req=CompanyExamBatchCreate(
+            name="Đợt A Gốc",
+            company_package_registration_id=reg.id,
+            start_date=start_d,
+            end_date=end_d,
+        ),
+    )
+    assert batch_a.status == "CONFIRMED"
+
+    # Tạo đợt B trùng lịch nhưng không nhập lý do -> bị chặn
+    with pytest.raises(AppException) as exc_reason:
+        service.create_exam_batch(
+            actor_id=actor_id,
+            company_id=company.id,
+            req=CompanyExamBatchCreate(
+                name="Đợt B Trùng Không Lý Do",
+                company_package_registration_id=reg.id,
+                start_date=start_d + timedelta(days=1),
+                end_date=end_d + timedelta(days=1),
+            ),
+        )
+    assert exc_reason.value.code == "OVERLAP_REASON_REQUIRED"
+    assert exc_reason.value.status_code == 400
+
+    # Tạo đợt B trùng lịch có lý do -> thành công, ghi chú & system_logs lưu lý do
+    batch_b = service.create_exam_batch(
+        actor_id=actor_id,
+        company_id=company.id,
+        req=CompanyExamBatchCreate(
+            name="Đợt B Trùng Có Lý Do",
+            company_package_registration_id=reg.id,
+            start_date=start_d + timedelta(days=1),
+            end_date=end_d + timedelta(days=1),
+            overlap_reason="Chia thêm ca khám cho khối sản xuất",
+        ),
+    )
+    assert "[Lý do trùng lịch]: Chia thêm ca khám cho khối sản xuất" in (batch_b.general_notes or "")
+
+    # Gán nhân viên 1 vào đợt A thành công, gán cùng nhân viên 1 vào đợt B trùng lịch -> bị chặn
+    service.assign_patients_to_batch(
+        actor_id=actor_id,
+        company_id=company.id,
+        batch_id=batch_a.id,
+        req=BatchAssignPatientsRequest(patient_ids=[p1.id]),
+    )
+    with pytest.raises(AppException) as exc_assign:
+        service.assign_patients_to_batch(
+            actor_id=actor_id,
+            company_id=company.id,
+            batch_id=batch_b.id,
+            req=BatchAssignPatientsRequest(patient_ids=[p1.id]),
+        )
+    assert exc_assign.value.code == "PATIENT_BATCH_OVERLAP"
+    assert exc_assign.value.status_code == 409
+
+    # Gán nhân viên 2 (chưa thuộc đợt A) vào đợt B -> thành công
+    assigned_b = service.assign_patients_to_batch(
+        actor_id=actor_id,
+        company_id=company.id,
+        batch_id=batch_b.id,
+        req=BatchAssignPatientsRequest(patient_ids=[p2.id]),
+    )
+    assert any(item.patient_id == p2.id for item in assigned_b)
 

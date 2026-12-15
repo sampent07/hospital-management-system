@@ -40,7 +40,12 @@ class CompanyRegistrationRequest(BaseModel):
     phone_number: str = Field(min_length=7, max_length=20)
     email: Optional[str] = Field(default=None, max_length=100)
     company_name: str = Field(min_length=1, max_length=200, description="Tên doanh nghiệp")
-    tax_code: str = Field(min_length=5, max_length=50, description="Mã số thuế")
+    tax_code: str = Field(
+        min_length=10,
+        max_length=14,
+        pattern=r"^[0-9]{10}(-[0-9]{3})?$",
+        description="Mã số thuế (10 chữ số hoặc 10 chữ số-3 chữ số chi nhánh)",
+    )
     company_address: str = Field(min_length=1, max_length=255, description="Địa chỉ doanh nghiệp")
 
 
@@ -518,6 +523,11 @@ class CompanyExamBatchCreate(BaseModel):
     start_date: date = Field(description="Từ ngày")
     end_date: date = Field(description="Đến ngày")
     general_notes: Optional[str] = None
+    overlap_reason: Optional[str] = Field(
+        default=None,
+        max_length=500,
+        description="Lý do bắt buộc khi khoảng thời gian giao với đợt khám khác",
+    )
 
     @field_validator("end_date")
     @classmethod
@@ -534,7 +544,12 @@ class CompanyExamBatchUpdate(BaseModel):
     start_date: Optional[date] = None
     end_date: Optional[date] = None
     general_notes: Optional[str] = None
-    status: Optional[str] = Field(default=None, pattern="^(DRAFT|CONFIRMED|IN_PROGRESS|COMPLETED|CANCELLED)$")
+    overlap_reason: Optional[str] = Field(
+        default=None,
+        max_length=500,
+        description="Lý do bắt buộc khi khoảng thời gian giao với đợt khám khác",
+    )
+    status: Optional[str] = Field(default=None, pattern="^(CONFIRMED|IN_PROGRESS|COMPLETED|CANCELLED)$")
 
 
 class BatchAssignPatientsRequest(BaseModel):

@@ -49,13 +49,19 @@ export function AuthPage({ onAuthenticated, facilityTimezone }: AuthPageProps) {
     setError(null);
     try {
       if (registerType === 'enterprise') {
+        const taxCode = String(form.get('tax_code') ?? '').trim();
+        if (!/^[0-9]{10}(-[0-9]{3})?$/.test(taxCode)) {
+          setError('Mã số thuế phải gồm 10 chữ số (hoặc 10 chữ số-3 chữ số cho chi nhánh, ví dụ: 0312345678 hoặc 0312345678-001).');
+          setBusy(false);
+          return;
+        }
         const compValues: Record<string, string> = {
           username: String(form.get('username') ?? '').trim(),
           password: String(form.get('password') ?? '').trim(),
           full_name: String(form.get('full_name') ?? '').trim(),
           phone_number: String(form.get('phone_number') ?? '').trim(),
           company_name: String(form.get('company_name') ?? '').trim(),
-          tax_code: String(form.get('tax_code') ?? '').trim(),
+          tax_code: taxCode,
           company_address: String(form.get('company_address') ?? '').trim(),
         };
         const email = String(form.get('email') ?? '').trim();
@@ -275,7 +281,13 @@ export function AuthPage({ onAuthenticated, facilityTimezone }: AuthPageProps) {
                   </legend>
                   <FormField name="company_name" label="Tên doanh nghiệp" />
                   <div className="grid grid-cols-2 gap-3">
-                    <FormField name="tax_code" label="Mã số thuế" minLength={5} />
+                    <FormField
+                      name="tax_code"
+                      label="Mã số thuế (10 số)"
+                      minLength={10}
+                      maxLength={14}
+                      placeholder="0312345678"
+                    />
                     <FormField name="email" label="Email doanh nghiệp" type="email" />
                   </div>
                   <FormField name="company_address" label="Địa chỉ trụ sở" />
@@ -322,10 +334,10 @@ function Field({ label, value, onChange, type = 'text', autoComplete }: {
   return <label className="block text-sm font-medium text-slate-700">{label}<input type={type} value={value} onChange={(event) => onChange(event.target.value)} autoComplete={autoComplete} required className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3" /></label>;
 }
 
-function FormField({ name, label, type = 'text', autoComplete, minLength, className = '' }: {
-  name: string; label: string; type?: string; autoComplete?: string; minLength?: number; className?: string;
+function FormField({ name, label, type = 'text', autoComplete, minLength, maxLength, placeholder, className = '' }: {
+  name: string; label: string; type?: string; autoComplete?: string; minLength?: number; maxLength?: number; placeholder?: string; className?: string;
 }) {
-  return <label className={`block text-xs font-medium text-slate-700 ${className}`}>{label}<input name={name} type={type} autoComplete={autoComplete} minLength={minLength} required={name !== 'email' && name !== 'address'} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" /></label>;
+  return <label className={`block text-xs font-medium text-slate-700 ${className}`}>{label}<input name={name} type={type} autoComplete={autoComplete} minLength={minLength} maxLength={maxLength} placeholder={placeholder} required={name !== 'email' && name !== 'address'} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" /></label>;
 }
 
 function SelectField({ name, label, values }: { name: string; label: string; values: [string, string][] }) {

@@ -119,6 +119,8 @@ export interface CompanyPackageOrderRequest {
   package_id: string;
   quantity: number;
   target_group?: string;
+  valid_from?: string;
+  valid_to?: string;
 }
 
 export interface CompanyPackageInvoice {
@@ -149,7 +151,7 @@ export interface CompanyExamBatchItem {
   start_date: string;
   end_date: string;
   general_notes?: string | null;
-  status: 'DRAFT' | 'CONFIRMED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+  status: 'CONFIRMED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
   is_locked: boolean;
   approval_status: 'NOT_SUBMITTED' | 'PENDING_APPROVAL' | 'APPROVED';
   approved_at?: string | null;
@@ -186,6 +188,7 @@ export interface CreateBatchRequest {
   start_date: string;
   end_date: string;
   general_notes?: string;
+  overlap_reason?: string;
 }
 
 export interface CompanyExamBatchUpdate {
@@ -193,6 +196,7 @@ export interface CompanyExamBatchUpdate {
   start_date?: string;
   end_date?: string;
   general_notes?: string;
+  overlap_reason?: string;
 }
 
 export interface NotificationItem {

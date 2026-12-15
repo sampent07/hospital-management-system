@@ -24,6 +24,12 @@ import {
   Receipt,
 } from 'lucide-react';
 import { patientApi } from '../services/api';
+import {
+  fetchConflictingPatientBatchMap,
+  findOverlappingBatches,
+  findPackageForBatch,
+  getBatchStatusMeta,
+} from '../utils/batchRules';
 import { CompanyJoinCodePanel } from '../components/CompanyJoinCodePanel';
 import { EnterpriseInvoicesPage } from './EnterpriseInvoicesPage';
 import { previewCompanyEmployeeCsv, type CompanyEmployeeCsvPreviewRow } from '../utils/companyEmployeeCsv';
@@ -89,8 +95,8 @@ export function EnterpriseHomePage({
   const [healthSearchQuery, setHealthSearchQuery] = useState('');
   const [healthFilterStatus, setHealthFilterStatus] = useState<'ALL' | 'HAS_SUMMARY' | 'NO_SUMMARY'>('ALL');
 
-  // Tab trạng thái cho Mở đợt khám (Đã xác nhận, Bản nháp, Đã hủy, Tất cả)
-  const [batchStatusTab, setBatchStatusTab] = useState<'CONFIRMED' | 'DRAFT' | 'CANCELLED' | 'ALL'>('CONFIRMED');
+  // Tab trạng thái cho Mở đợt khám (Đã xác nhận, Đã hủy, Tất cả)
+  const [batchStatusTab, setBatchStatusTab] = useState<'CONFIRMED' | 'CANCELLED' | 'ALL'>('CONFIRMED');
 
   // Bộ lọc ngày tháng cho Lịch khám
   const [scheduleFromDate, setScheduleFromDate] = useState('');
@@ -102,6 +108,12 @@ export function EnterpriseHomePage({
   const [selectedHospitalPkg, setSelectedHospitalPkg] = useState<PackageSummary | null>(null);
   const [orderQuantity, setOrderQuantity] = useState<number>(50);
   const [orderTargetGroup, setOrderTargetGroup] = useState<string>('Toàn thể cán bộ nhân viên');
+  const [orderValidFrom, setOrderValidFrom] = useState(
+    () => new Date().toISOString().split('T')[0],
+  );
+  const [orderValidTo, setOrderValidTo] = useState(
+    () => new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0],
+  );
 
   // 2. MỞ ĐỢT KHÁM: Modal tạo đợt khám (ràng buộc gói)
   const [showCreateBatchModal, setShowCreateBatchModal] = useState(false);
@@ -112,7 +124,9 @@ export function EnterpriseHomePage({
     start_date: new Date().toISOString().split('T')[0],
     end_date: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
     general_notes: '',
+    overlap_reason: '',
   });
+  const [conflictingPatientMap, setConflictingPatientMap] = useState<Record<string, string>>({});
 
   // Modal gán nhân sự vào đợt (Mở đợt khám)
   const [showAssignModal, setShowAssignModal] = useState(false);
@@ -162,7 +176,7 @@ export function EnterpriseHomePage({
       setLoadingHospitalPackages(true);
       patientApi
         .packages()
-        .then((data) => setHospitalPackages(data))
+        .then((data) => setHospitalPackages(data.filter((p) => p.package_type === 'ENTERPRISE')))
         .catch(() => undefined)
         .finally(() => setLoadingHospitalPackages(false));
     }
@@ -174,6 +188,10 @@ export function EnterpriseHomePage({
   async function handleConfirmOrderPackage(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedHospitalPkg) return;
+    if (!orderValidFrom || !orderValidTo || orderValidTo < orderValidFrom) {
+      setError('Cần chọn ngày bắt đầu và kết thúc hiệu lực gói hợp lệ.');
+      return;
+    }
     setActionBusy(true);
     setError(null);
     try {
@@ -181,6 +199,8 @@ export function EnterpriseHomePage({
         package_id: selectedHospitalPkg.id,
         quantity: Number(orderQuantity) || 1,
         target_group: orderTargetGroup,
+        valid_from: new Date(`${orderValidFrom}T00:00:00+07:00`).toISOString(),
+        valid_to: new Date(`${orderValidTo}T23:59:59+07:00`).toISOString(),
       });
       setSelectedHospitalPkg(null);
       setNotice(`Đã đặt thành công gói khám "${selectedHospitalPkg.name}" (${orderQuantity} suất)!`);
@@ -204,9 +224,16 @@ export function EnterpriseHomePage({
       start_date: validFromStr,
       end_date: validToStr,
       general_notes: '',
+      overlap_reason: '',
     });
     setShowCreateBatchModal(true);
   }
+
+  const overlappingBatchesOnCreate = findOverlappingBatches(
+    batches,
+    createBatchForm.start_date,
+    createBatchForm.end_date,
+  );
 
   async function handleConfirmCreateBatch(e: React.FormEvent) {
     e.preventDefault();
@@ -224,11 +251,19 @@ export function EnterpriseHomePage({
       setError('Ngày kết thúc đợt khám phải sau hoặc bằng ngày bắt đầu.');
       return;
     }
+    if (overlappingBatchesOnCreate.length > 0 && !(createBatchForm.overlap_reason || '').trim()) {
+      setError('Khoảng thời gian trùng với đợt khác. Vui lòng nhập lý do trùng lịch.');
+      return;
+    }
 
     setActionBusy(true);
     setError(null);
     try {
-      await patientApi.createCompanyBatch(token, company.id, createBatchForm);
+      await patientApi.createCompanyBatch(token, company.id, {
+        ...createBatchForm,
+        overlap_reason:
+          overlappingBatchesOnCreate.length > 0 ? createBatchForm.overlap_reason?.trim() : undefined,
+      });
       setShowCreateBatchModal(false);
       setSelectedPackageForBatch(null);
       setBatchPatients([]);
@@ -347,13 +382,18 @@ export function EnterpriseHomePage({
     setActiveBatchForAssign(batch);
     setSelectedPatientIds([]);
     setBatchPatients([]);
+    setConflictingPatientMap({});
     setEmployeeCsvRows([]);
     setEmployeeCsvError(null);
     setShowAssignModal(true);
     setLoadingBatchPatients(true);
     try {
-      const existing = await patientApi.batchPatients(token, company.id, batch.id);
+      const [existing, conflicts] = await Promise.all([
+        patientApi.batchPatients(token, company.id, batch.id),
+        fetchConflictingPatientBatchMap(token, company.id, batch, batches),
+      ]);
       setBatchPatients(existing);
+      setConflictingPatientMap(conflicts);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể tải danh sách');
     } finally {
@@ -363,6 +403,13 @@ export function EnterpriseHomePage({
 
   async function handleConfirmAssign() {
     if (!activeBatchForAssign || selectedPatientIds.length === 0) return;
+    const activeBatchPkg = findPackageForBatch(packages, activeBatchForAssign);
+    if (activeBatchPkg && selectedPatientIds.length > activeBatchPkg.quantity_available) {
+      setError(
+        `Vượt quá hạn mức suất còn lại của gói (${activeBatchPkg.quantity_available} suất).`,
+      );
+      return;
+    }
     setActionBusy(true);
     setError(null);
     try {
@@ -748,6 +795,34 @@ export function EnterpriseHomePage({
                     />
                   </div>
 
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        Hiệu lực từ ngày *
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        value={orderValidFrom}
+                        onChange={(e) => setOrderValidFrom(e.target.value)}
+                        className="w-full rounded-xl border border-slate-200 p-2.5 outline-none focus:border-blue-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        Hiệu lực đến ngày *
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        min={orderValidFrom}
+                        value={orderValidTo}
+                        onChange={(e) => setOrderValidTo(e.target.value)}
+                        className="w-full rounded-xl border border-slate-200 p-2.5 outline-none focus:border-blue-500"
+                      />
+                    </div>
+                  </div>
+
                   <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
                     <button
                       type="button"
@@ -1021,7 +1096,7 @@ export function EnterpriseHomePage({
               </h3>
             </div>
 
-            {/* Các tab trạng thái: Đã xác nhận | Bản nháp | Đã hủy | Tất cả */}
+            {/* Các tab trạng thái: Đã xác nhận | Đã hủy | Tất cả */}
             <div className="flex gap-1.5 overflow-x-auto pb-1 text-[11px]">
               <button
                 type="button"
@@ -1033,17 +1108,6 @@ export function EnterpriseHomePage({
                 }`}
               >
                 Đã xác nhận ({batches.filter((b) => b.status === 'CONFIRMED' || b.status === 'IN_PROGRESS' || b.status === 'COMPLETED').length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setBatchStatusTab('DRAFT')}
-                className={`rounded-xl px-3 py-1 font-bold whitespace-nowrap transition ${
-                  batchStatusTab === 'DRAFT'
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                Bản nháp ({batches.filter((b) => b.status === 'DRAFT').length})
               </button>
               <button
                 type="button"
@@ -1073,9 +1137,6 @@ export function EnterpriseHomePage({
               const filteredBatches = batches.filter((b) => {
                 if (batchStatusTab === 'CONFIRMED') {
                   return b.status === 'CONFIRMED' || b.status === 'IN_PROGRESS' || b.status === 'COMPLETED';
-                }
-                if (batchStatusTab === 'DRAFT') {
-                  return b.status === 'DRAFT';
                 }
                 if (batchStatusTab === 'CANCELLED') {
                   return b.status === 'CANCELLED';
@@ -1113,26 +1174,10 @@ export function EnterpriseHomePage({
                           </span>
                           <span
                             className={`rounded px-2 py-0.5 text-[10px] font-bold ${
-                              b.status === 'CONFIRMED'
-                                ? 'bg-blue-100 text-blue-700'
-                                : b.status === 'IN_PROGRESS'
-                                ? 'bg-emerald-100 text-emerald-700'
-                                : b.status === 'COMPLETED'
-                                ? 'bg-slate-200 text-slate-700'
-                                : b.status === 'CANCELLED'
-                                ? 'bg-rose-100 text-rose-700'
-                                : 'bg-amber-100 text-amber-800'
+                              getBatchStatusMeta(b.status).className
                             }`}
                           >
-                            {b.status === 'CONFIRMED'
-                              ? 'Đã xác nhận'
-                              : b.status === 'IN_PROGRESS'
-                              ? 'Đang diễn ra'
-                              : b.status === 'COMPLETED'
-                              ? 'Đã hoàn thành'
-                              : b.status === 'CANCELLED'
-                              ? 'Đã hủy'
-                              : 'Bản nháp'}
+                            {getBatchStatusMeta(b.status).label}
                           </span>
                           {b.is_locked && !isApproved ? (
                             <span className="rounded px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200 inline-flex items-center gap-1">
@@ -1342,6 +1387,34 @@ export function EnterpriseHomePage({
                     />
                   </div>
 
+                  {overlappingBatchesOnCreate.length > 0 && (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2">
+                      <div className="flex items-start gap-2 text-[11px] text-amber-800">
+                        <AlertTriangle size={15} className="shrink-0 mt-0.5" />
+                        <span>
+                          Khoảng thời gian này trùng với đợt:{' '}
+                          <strong>{overlappingBatchesOnCreate.map((b) => b.name).join(', ')}</strong>.
+                          Vui lòng nhập lý do để tiếp tục mở đợt.
+                        </span>
+                      </div>
+                      <div>
+                        <label className="block font-semibold text-amber-900 mb-1">
+                          Lý do trùng thời gian *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="Ví dụ: Chia ca khám theo khu vực hoặc khám bổ sung..."
+                          value={createBatchForm.overlap_reason ?? ''}
+                          onChange={(e) =>
+                            setCreateBatchForm({ ...createBatchForm, overlap_reason: e.target.value })
+                          }
+                          className="w-full rounded-xl border border-amber-300 bg-white p-2.5 outline-none focus:border-amber-500"
+                        />
+                      </div>
+                    </div>
+                  )}
+
                   <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
                     <button
                       type="button"
@@ -1507,90 +1580,136 @@ export function EnterpriseHomePage({
                   )}
                 </div>
 
-                <div className="flex items-center justify-between bg-blue-50 p-2.5 rounded-xl text-xs text-blue-900">
-                  <span>Đã chọn: <strong>{selectedPatientIds.length}</strong> nhân sự</span>
-                  {availableToAssign.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (selectedPatientIds.length === availableToAssign.length) {
-                          setSelectedPatientIds([]);
-                        } else {
-                          setSelectedPatientIds(availableToAssign.map((m) => m.patient_id));
-                        }
-                      }}
-                      className="font-bold text-blue-600 hover:underline"
-                    >
-                      {selectedPatientIds.length === availableToAssign.length ? 'Bỏ chọn tất cả' : 'Chọn tất cả'}
-                    </button>
-                  )}
-                </div>
-
-                {loadingBatchPatients ? (
-                  <div className="py-8 text-center text-xs text-slate-400">Đang tải danh sách...</div>
-                ) : availableToAssign.length === 0 ? (
-                  <div className="py-8 text-center text-xs text-slate-500">
-                    Tất cả nhân sự đã có trong đợt này.
-                  </div>
-                ) : (
-                  <div className="space-y-1.5 overflow-y-auto max-h-60 pr-1 text-xs">
-                    {availableToAssign.map((m) => {
-                      const isSelected = selectedPatientIds.includes(m.patient_id);
-                      return (
+                {(() => {
+                  const activeBatchPkg = findPackageForBatch(packages, activeBatchForAssign);
+                  const isOverQuota = Boolean(
+                    activeBatchPkg && selectedPatientIds.length > activeBatchPkg.quantity_available,
+                  );
+                  const selectableToAssign = availableToAssign.filter(
+                    (m) => !conflictingPatientMap[m.patient_id],
+                  );
+                  return (
+                    <>
+                      {activeBatchPkg && (
                         <div
-                          key={m.patient_id}
-                          onClick={() =>
-                            setSelectedPatientIds((prev) =>
-                              prev.includes(m.patient_id)
-                                ? prev.filter((id) => id !== m.patient_id)
-                                : [...prev, m.patient_id],
-                            )
-                          }
-                          className={`flex items-center justify-between p-2.5 rounded-xl border cursor-pointer transition ${
-                            isSelected
-                              ? 'border-blue-500 bg-blue-50/50'
-                              : 'border-slate-200 bg-white hover:border-slate-300'
+                          className={`rounded-xl p-2.5 text-[11px] font-medium border ${
+                            isOverQuota
+                              ? 'border-rose-200 bg-rose-50 text-rose-700'
+                              : 'border-slate-200 bg-slate-50 text-slate-700'
                           }`}
                         >
-                          <div className="flex items-center gap-2">
-                            <div
-                              className={`flex h-4 w-4 items-center justify-center rounded border ${
-                                isSelected ? 'bg-blue-600 text-white border-blue-600' : 'border-slate-300'
-                              }`}
-                            >
-                              {isSelected && <Check size={12} strokeWidth={3} />}
-                            </div>
-                            <div>
-                              <strong className="text-slate-900 block">{m.full_name}</strong>
-                              <span className="text-[10px] text-slate-400">
-                                {m.patient_code} {m.employee_code && `· Mã NV: ${m.employee_code}`}
-                              </span>
-                            </div>
-                          </div>
-                          <span className="text-[10px] text-slate-500">{m.phone_number}</span>
+                          Hạn mức gói <strong>{activeBatchPkg.package_name}</strong>: đã dùng{' '}
+                          <strong>
+                            {activeBatchPkg.quantity_used}/{activeBatchPkg.quantity_registered}
+                          </strong>{' '}
+                          · Còn lại <strong>{activeBatchPkg.quantity_available} suất</strong>
+                          {isOverQuota && ' (Đang chọn vượt quá hạn mức còn lại!)'}
                         </div>
-                      );
-                    })}
-                  </div>
-                )}
+                      )}
 
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-                  <button
-                    type="button"
-                    onClick={() => setShowAssignModal(false)}
-                    className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-                  >
-                    Hủy
-                  </button>
-                  <button
-                    type="button"
-                    disabled={actionBusy || selectedPatientIds.length === 0}
-                    onClick={() => void handleConfirmAssign()}
-                    className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50"
-                  >
-                    {actionBusy ? 'Đang gán...' : `Xác nhận gán (${selectedPatientIds.length})`}
-                  </button>
-                </div>
+                      <div className="flex items-center justify-between bg-blue-50 p-2.5 rounded-xl text-xs text-blue-900">
+                        <span>Đã chọn: <strong>{selectedPatientIds.length}</strong> nhân sự</span>
+                        {selectableToAssign.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (selectedPatientIds.length === selectableToAssign.length) {
+                                setSelectedPatientIds([]);
+                              } else {
+                                setSelectedPatientIds(selectableToAssign.map((m) => m.patient_id));
+                              }
+                            }}
+                            className="font-bold text-blue-600 hover:underline"
+                          >
+                            {selectedPatientIds.length === selectableToAssign.length
+                              ? 'Bỏ chọn tất cả'
+                              : 'Chọn tất cả hợp lệ'}
+                          </button>
+                        )}
+                      </div>
+
+                      {loadingBatchPatients ? (
+                        <div className="py-8 text-center text-xs text-slate-400">Đang tải danh sách...</div>
+                      ) : availableToAssign.length === 0 ? (
+                        <div className="py-8 text-center text-xs text-slate-500">
+                          Tất cả nhân sự đã có trong đợt này.
+                        </div>
+                      ) : (
+                        <div className="space-y-1.5 overflow-y-auto max-h-60 pr-1 text-xs">
+                          {availableToAssign.map((m) => {
+                            const conflictBatchNames = conflictingPatientMap[m.patient_id];
+                            const isConflict = Boolean(conflictBatchNames);
+                            const isSelected = selectedPatientIds.includes(m.patient_id);
+                            return (
+                              <div
+                                key={m.patient_id}
+                                onClick={() => {
+                                  if (isConflict) return;
+                                  setSelectedPatientIds((prev) =>
+                                    prev.includes(m.patient_id)
+                                      ? prev.filter((id) => id !== m.patient_id)
+                                      : [...prev, m.patient_id],
+                                  );
+                                }}
+                                className={`flex items-center justify-between p-2.5 rounded-xl border transition ${
+                                  isConflict
+                                    ? 'border-amber-200 bg-amber-50/60 opacity-75 cursor-not-allowed'
+                                    : isSelected
+                                    ? 'border-blue-500 bg-blue-50/50 cursor-pointer'
+                                    : 'border-slate-200 bg-white hover:border-slate-300 cursor-pointer'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2">
+                                  <div
+                                    className={`flex h-4 w-4 items-center justify-center rounded border ${
+                                      isConflict
+                                        ? 'border-amber-300 bg-amber-100 text-amber-600'
+                                        : isSelected
+                                        ? 'bg-blue-600 text-white border-blue-600'
+                                        : 'border-slate-300'
+                                    }`}
+                                  >
+                                    {isSelected && <Check size={12} strokeWidth={3} />}
+                                  </div>
+                                  <div>
+                                    <strong className="text-slate-900 block">{m.full_name}</strong>
+                                    <span className="text-[10px] text-slate-400">
+                                      {m.patient_code} {m.employee_code && `· Mã NV: ${m.employee_code}`}
+                                    </span>
+                                    {isConflict && (
+                                      <span className="block text-[10px] font-semibold text-amber-700 mt-0.5">
+                                        Trùng lịch: {conflictBatchNames}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                                <span className="text-[10px] text-slate-500">{m.phone_number}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                        <button
+                          type="button"
+                          onClick={() => setShowAssignModal(false)}
+                          className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                        >
+                          Hủy
+                        </button>
+                        <button
+                          type="button"
+                          disabled={actionBusy || selectedPatientIds.length === 0 || isOverQuota}
+                          onClick={() => void handleConfirmAssign()}
+                          className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50"
+                        >
+                          {actionBusy ? 'Đang gán...' : `Xác nhận gán (${selectedPatientIds.length})`}
+                        </button>
+                      </div>
+                    </>
+                  );
+                })()}
               </div>
             </div>
           )}
