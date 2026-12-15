@@ -1,6 +1,5 @@
 {
   "sample_data_only": true,
-  "reference_document": "seed/REFERENCES.md",
   "researched_on": "2026-12-09",
   "notes": "Tên nhóm/thành phần tham khảo nguồn bệnh viện; cấu hình cấp độ, giới hạn và giá do Smart OPD đặt cho demo. Không dùng làm chỉ định y khoa. COMPANY ánh xạ ENTERPRISE khi nạp.",
   "sources": [

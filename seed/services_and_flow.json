@@ -1,6 +1,5 @@
 {
   "sample_data_only": true,
-  "reference_document": "seed/REFERENCES.md",
   "exam_services": [
     {"code": "DV-XN-MAU", "stage_level": 1},
     {"code": "DV-DUONG-HUYET", "stage_level": 1},

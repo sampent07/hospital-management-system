@@ -1,6 +1,6 @@
 # Nguồn và cách tạo ba file seed bàn giao
 
-**Kiểm tra nguồn: 15/12/2026.** Tài liệu này là điểm truy cập chung cho [`packages_and_tiers.json`](packages_and_tiers.json), [`services_and_flow.json`](services_and_flow.json) và [`sample_employees.csv`](sample_employees.csv). Dữ liệu trong ba file phục vụ **demo Smart OPD**; không phải bảng giá, phác đồ, danh sách nhân viên hay quy trình chính thức của bất kỳ bệnh viện nào.
+**Kiểm tra nguồn: 15/12/2026.** Tài liệu này là điểm truy cập chung cho [`packages_and_tiers.json`](../seed/packages_and_tiers.json), [`services_and_flow.json`](../seed/services_and_flow.json) và [`sample_employees.csv`](../seed/sample_employees.csv). Dữ liệu trong ba file phục vụ **demo Smart OPD**; không phải bảng giá, phác đồ, danh sách nhân viên hay quy trình chính thức của bất kỳ bệnh viện nào.
 
 ## 1. Bảng nguồn công khai đã đối chiếu
 
@@ -16,7 +16,7 @@
 | S08 | [MEDIC Hòa Hảo – khám chương trình cho cơ quan, đoàn thể](https://medic.com.vn/dang-ky-kham-chuong-trinh-tai-medic/) | Có dịch vụ khám theo chương trình cho đơn vị/doanh nghiệp. MEDIC là trung tâm y khoa. | Bối cảnh về khám đoàn; trang này không xác nhận ma trận hoặc giá trọn gói của seed. |
 | S09 | [BV Từ Dũ – chăm sóc sức khỏe phụ nữ định kỳ cho đoàn](https://tudu.com.vn/vn/huong-dan-dich-vu/kham-phu-khoa/dich-vu-cham-soc-suc-khoe-phu-nu-dinh-ky-tai-benh-vien-tu-du-danh-cho-cac-co-quan-doan-the/) | Ví dụ gói khám chuyên khoa phụ nữ cho cơ quan, đoàn thể; bài đăng năm 2019. | Bối cảnh bổ sung về gói theo đối tượng; **không dùng giá lịch sử làm giá hiện hành**. |
 
-Bảng đối chiếu chi tiết hơn theo từng chương trình, hạng mục và mã dịch vụ có trong [`docs/packages_and_tiers.json`](../docs/packages_and_tiers.json). Các nguồn S06–S09 là **nguồn khảo sát bổ sung**, không phải bằng chứng rằng 8 gói seed được sao chép nguyên từ những cơ sở đó.
+Bảng đối chiếu chi tiết hơn theo từng chương trình, hạng mục và mã dịch vụ có trong [`docs/packages_and_tiers.json`](packages_and_tiers.json). Các nguồn S06–S09 là **nguồn khảo sát bổ sung**, không phải bằng chứng rằng 8 gói seed được sao chép nguyên từ những cơ sở đó.
 
 ## 2. Truy vết `packages_and_tiers.json`
 
@@ -36,7 +36,7 @@ Mã `DV-DINH-DUONG` trong gói VIP là dịch vụ của danh mục Smart OPD; c
 | Phần dữ liệu | Nguồn gốc và giới hạn |
 | --- | --- |
 | `exam_services[].code` | Tham chiếu mã dịch vụ đã có trong danh mục Smart OPD, không phải mã của bệnh viện. |
-| `stage_level` 1/2/3 | Nhãn phân nhóm **do nhóm đặt để thử giao diện và thuật toán**. Quy tắc nội bộ nằm ở [`docs/DOMAIN_RULES.md`](../docs/DOMAIN_RULES.md), mục “Gói khám, dịch vụ và ràng buộc”. Trang bệnh viện S01–S09 không công bố phân mức này. |
+| `stage_level` 1/2/3 | Nhãn phân nhóm **do nhóm đặt để thử giao diện và thuật toán**. Quy tắc nội bộ nằm ở [`docs/DOMAIN_RULES.md`](DOMAIN_RULES.md), mục “Gói khám, dịch vụ và ràng buộc”. Trang bệnh viện S01–S09 không công bố phân mức này. |
 | `parallel_group = INDEPENDENT_DIAGNOSTICS` | Nhóm demo để thử khả năng đổi thứ tự các bước độc lập; **không phải tuyên bố các dịch vụ luôn được thực hiện song song ở bệnh viện**. |
 | Hai quan hệ `PRECEDES` trước `DV-NOI` | **Kịch bản kiểm thử ràng buộc của Smart OPD**. Không có link bệnh viện nào trong bảng nguồn chứng minh xét nghiệm máu hoặc siêu âm bụng *luôn bắt buộc* hoàn tất trước khám Nội. Không áp dụng quy tắc này cho bệnh nhân thật nếu chưa được bệnh viện xác nhận. |
 
