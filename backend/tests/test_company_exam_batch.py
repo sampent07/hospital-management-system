@@ -2,7 +2,7 @@
 import pytest
 from datetime import date, timedelta
 from decimal import Decimal
-from app.core.database import SessionLocal, get_utc_now
+from app.core.database import get_utc_now
 from app.models.account import Account, SystemLog
 from app.models.customer import (
     Company,
@@ -232,7 +232,7 @@ def test_locked_batch_requires_relock_after_unlock_and_cannot_reopen_after_appro
     assert service.list_pending_company_exam_batches() == []
     approved_patient_batch = service.list_my_company_batches(patient_account.id)[0]
     assert approved_patient_batch.approval_status == "APPROVED"
-    assert approved_patient_batch.qr_payload == batch.batch_code
+    assert approved_patient_batch.qr_payload is None  # Mã check-in chỉ có sau khi đặt lịch được xác nhận.
     approval_notifications = (
         db_session.query(Notification)
         .filter(
@@ -437,10 +437,44 @@ def test_cancelled_batches_are_deleted_after_24_hours_and_keep_audit_logs(db_ses
 
 
 @pytest.fixture
-def db():
-    session = SessionLocal()
-    yield session
-    session.close()
+def db(db_session):
+    """Dữ liệu đoàn tối thiểu, độc lập với database/seed ở máy chạy test."""
+    now = get_utc_now()
+    company = Company(
+        id="company-batch-test", account_id="acc-admin-01", code="DN-FPT-01",
+        name="Doanh nghiệp kiểm thử", tax_code="0100000001",
+    )
+    package = Package(
+        id="package-batch-test", code="PKG-BATCH-TEST", name="Gói đoàn kiểm thử",
+        package_type="ENTERPRISE", base_price=100000,
+    )
+    registration = CompanyPackageRegistration(
+        id="registration-batch-test", company_id=company.id, package_id=package.id,
+        target_group="Nhân viên", quantity_registered=50,
+        valid_from=now, valid_to=now + timedelta(days=60),
+    )
+    account = Account(
+        id="patient-batch-owner", username="patient", full_name="Nhân viên chính chủ",
+        hashed_password="hashed-password", role="PATIENT", status="ACTIVE",
+    )
+    patients = [
+        Patient(
+            id=f"patient-batch-{index}", account_id=account.id if index == 1 else None,
+            is_account_owner=index == 1, company_id=company.id,
+            company_join_status="DA_THAM_GIA", full_name=f"Nhân viên {index}",
+            date_of_birth=date(1990, 1, index), gender="OTHER",
+            phone_number=f"090000000{index}",
+        ) for index in (1, 2)
+    ]
+    batch = CompanyExamBatch(
+        id="batch-test-draft", company_id=company.id,
+        company_package_registration_id=registration.id, name="Đợt khám mẫu",
+        start_date=date.today() + timedelta(days=10),
+        end_date=date.today() + timedelta(days=20),
+    )
+    db_session.add_all([company, package, registration, account, *patients, batch])
+    db_session.commit()
+    return db_session
 
 
 def test_create_exam_batch(db):
@@ -646,7 +680,7 @@ def test_lock_and_unlock_exam_batch(db):
     if patients[0].account_id:
         notifs = service.list_notifications(account_id=patients[0].account_id)
         assert len(notifs) >= 1
-        assert "Đợt Khám Test Khóa Mở" in notifs[0].content
+        assert any("Đợt Khám Test Khóa Mở" in item.content for item in notifs)
 
 
 def test_patient_owner_profile_uniqueness(db):

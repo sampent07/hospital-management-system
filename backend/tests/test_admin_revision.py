@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from app.api.v1.admin_router import router as admin_router
 from app.api.v1.auth_router import router as auth_router
 from app.core.database import get_db
-from app.core.exceptions import AppException, app_exception_handler
+from app.core.exceptions import AppException, ConstraintViolation, app_exception_handler
 from app.core.security import create_access_token
 from app.models import (
     Account,
@@ -301,7 +301,7 @@ def test_admin_can_complete_legacy_doctor_profile_before_assignment(client, db_s
 
 
 @pytest.mark.asyncio
-async def test_journey_retains_doctor_when_coordinator_completes_service(
+async def test_journey_rejects_coordinator_completion_and_retains_doctor(
     client, db_session
 ):
     from app.schemas.visit import StatusTransitionRequest
@@ -340,18 +340,22 @@ async def test_journey_retains_doctor_when_coordinator_completes_service(
         ),
         actor_id=doctor["id"],
     )
+    with pytest.raises(ConstraintViolation):
+        await service.update_progress_status(
+            progress.id,
+            StatusTransitionRequest(new_status="COMPLETED", expected_version=2),
+            actor_id=coordinator["id"],
+        )
+    assert db_session.get(VisitProgress, progress.id).status == "IN_PROGRESS"
     await service.update_progress_status(
         progress.id,
-        StatusTransitionRequest(
-            new_status="COMPLETED",
-            expected_version=2,
-        ),
-        actor_id=coordinator["id"],
+        StatusTransitionRequest(new_status="COMPLETED", expected_version=2),
+        actor_id=doctor["id"],
     )
     detail = client.get(f"/admin/visits/{visit.id}").json()
     assert detail["progress"][0]["doctor_code"] == doctor["public_code"]
     assert detail["progress"][0]["doctor_name"] == doctor["full_name"]
-    assert detail["progress"][0]["performed_by_id"] == coordinator["id"]
+    assert detail["progress"][0]["performed_by_id"] == doctor["id"]
     assert detail["progress"][0]["department_name"] == "Phòng Khám Nội"
     assert (
         detail["visit"]["patient_code"] == db_session.get(Patient, "pat-01").public_code

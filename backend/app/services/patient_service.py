@@ -8,7 +8,6 @@ from app.core.config import settings
 from app.core.database import get_utc_now
 from app.core.exceptions import AppException, PermissionDenied, ResourceNotFound
 from app.core.security import create_access_token, get_password_hash, verify_password
-from app.services.email_service import send_otp_email
 from app.models.account import Account, Doctor, SystemLog
 from app.models.customer import (
     Appointment,
@@ -19,7 +18,6 @@ from app.models.customer import (
     Company,
     CompanyJoinCode,
     CompanyProfileChangeRequest,
-    CompanyProfileVerification,
     CompanyPackageRegistration,
     CompanyPackageInvoice,
     CompanyExamBatch,
@@ -67,7 +65,6 @@ from app.schemas.patient import (
     ImagingPacsItemResponse,
     CompanySummaryResponse,
     CompanyProfileUpdateRequest,
-    CompanyProfileOtpUpdateRequest,
     CompanyProfileChangeRequestResponse,
     CompanyProfileChangeRejectRequest,
     CompanyJoinCodeResponse,
@@ -103,17 +100,8 @@ class PatientService:
         self.db = db
         self.repo = PatientRepository(db)
 
-    @staticmethod
-    def _deliver_otp(email: Optional[str], code: str, purpose: str) -> Optional[str]:
-        if not settings.OTP_EMAIL_ENABLED:
-            return code
-        if not email or "@" not in email:
-            raise AppException("OTP_EMAIL_REQUIRED", "Cần địa chỉ email hợp lệ để nhận mã OTP.", 422)
-        send_otp_email(email, code, purpose)
-        return None
-
     def register(self, req: PatientRegistrationRequest) -> dict:
-        """Tạo tài khoản bệnh nhân và gửi hoặc trả mã OTP theo cấu hình."""
+        """Tạo tài khoản bệnh nhân chờ xác nhận bằng mã demo."""
         if self.repo.get_account_by_username(req.username):
             raise AppException("USERNAME_EXISTS", "Tên đăng nhập đã tồn tại.", 409)
         account = Account(
@@ -144,19 +132,17 @@ class PatientService:
             code_hash=get_password_hash(code),
             expires_at=expires_at,
         ))
-        demo_code = self._deliver_otp(req.email, code, "kích hoạt tài khoản bệnh nhân")
         self.db.commit()
         return {
             "account_id": account.id,
             "username": account.username,
             "verification_required": True,
-            "demo_verification_code": demo_code,
-            "email": req.email,
+            "demo_verification_code": code,
             "expires_at": expires_at,
         }
 
     def register_company(self, req) -> dict:
-        """Tạo tài khoản COMPANY chờ xác nhận OTP rồi kích hoạt trực tiếp."""
+        """Tạo tài khoản COMPANY chờ xác nhận mã demo rồi kích hoạt trực tiếp."""
         if self.repo.get_account_by_username(req.username):
             raise AppException("USERNAME_EXISTS", "Tên đăng nhập đã tồn tại.", 409)
         existing_company = self.db.query(Company).filter(Company.tax_code == req.tax_code).first()
@@ -198,7 +184,6 @@ class PatientService:
                 expires_at=expires_at,
             )
         )
-        demo_code = self._deliver_otp(req.email, code, "kích hoạt tài khoản doanh nghiệp")
         self._log(account.id, "COMPANY_REGISTRATION_REQUESTED", "COMPANY", company.id)
         self.db.commit()
         return {
@@ -206,8 +191,7 @@ class PatientService:
             "username": account.username,
             "company_name": company.name,
             "verification_required": True,
-            "demo_verification_code": demo_code,
-            "email": company.email,
+            "demo_verification_code": code,
             "expires_at": expires_at,
             "status": "PENDING_VERIFICATION",
             "message": "Đăng ký thành công. Nhập mã xác nhận để kích hoạt tài khoản doanh nghiệp.",
@@ -700,8 +684,8 @@ class PatientService:
             for progress in existing_visit.progress_items:
                 if progress.status == "NOT_STARTED" and progress.cancelled_at:
                     progress.status = "WAITING"
-                    progress.queued_at = None
-                    progress.patient_arrived_at = None
+                    progress.queued_at = get_utc_now()
+                    progress.patient_arrived_at = progress.queued_at
                     progress.version += 1
                     restored.append(progress.id)
             if restored:
@@ -910,7 +894,6 @@ class PatientService:
                 status=item.status,
                 assigned_at=item.assigned_at,
                 queued_at=item.queued_at,
-                patient_arrived_at=item.patient_arrived_at,
                 started_at=item.started_at,
                 completed_at=item.completed_at,
                 version=item.version,
@@ -1258,64 +1241,6 @@ class PatientService:
         self.db.commit()
         self.db.refresh(change_request)
         return self._company_profile_change_response(change_request)
-
-    def issue_company_profile_otp(self, actor_id: str, company_id: str) -> dict:
-        company = self.db.query(Company).filter(Company.id == company_id).first()
-        if not company:
-            raise ResourceNotFound("Company", company_id)
-        code = f"{secrets.randbelow(1_000_000):06d}"
-        expires_at = get_utc_now() + timedelta(minutes=settings.PATIENT_DEMO_VERIFICATION_TTL_MINUTES)
-        verification = self.db.query(CompanyProfileVerification).filter_by(company_id=company_id).first()
-        if verification:
-            verification.code_hash = get_password_hash(code)
-            verification.expires_at = expires_at
-            verification.used_at = None
-            verification.created_at = get_utc_now()
-        else:
-            self.db.add(CompanyProfileVerification(
-                company_id=company_id, code_hash=get_password_hash(code), expires_at=expires_at,
-            ))
-        demo_code = self._deliver_otp(company.email, code, "cập nhật hồ sơ doanh nghiệp")
-        self._log(actor_id, "COMPANY_PROFILE_OTP_ISSUED", "COMPANY", company_id)
-        self.db.commit()
-        return {"company_id": company_id, "demo_verification_code": demo_code, "email": company.email, "expires_at": expires_at}
-
-    def update_company_profile_with_otp(
-        self, actor_id: str, company_id: str, req: CompanyProfileOtpUpdateRequest
-    ) -> CompanySummaryResponse:
-        company = self.db.query(Company).filter(Company.id == company_id).with_for_update().first()
-        if not company:
-            raise ResourceNotFound("Company", company_id)
-        verification = self.db.query(CompanyProfileVerification).filter_by(company_id=company_id).with_for_update().first()
-        if not verification or verification.used_at:
-            raise AppException("PROFILE_OTP_UNAVAILABLE", "Mã OTP chưa được cấp hoặc đã sử dụng.", 409)
-        expiry = verification.expires_at
-        if expiry.tzinfo is None:
-            expiry = expiry.replace(tzinfo=timezone.utc)
-        if expiry <= get_utc_now():
-            raise AppException("PROFILE_OTP_EXPIRED", "Mã OTP đã hết hạn. Hãy yêu cầu mã mới.", 400)
-        if not verify_password(req.otp_code, verification.code_hash):
-            raise AppException("PROFILE_OTP_INVALID", "Mã OTP không chính xác.", 400)
-        proposed = {
-            "contact_person": req.contact_person.strip() if req.contact_person is not None else company.contact_person,
-            "phone_number": req.phone_number.strip() if req.phone_number is not None else company.phone_number,
-            "email": (req.email.strip() or None) if req.email is not None else company.email,
-            "address": (req.address.strip() or None) if req.address is not None else company.address,
-        }
-        if not proposed["contact_person"] or not proposed["phone_number"]:
-            raise AppException("INVALID_COMPANY_PROFILE", "Người đại diện và số điện thoại không được để trống.", 400)
-        if proposed == {"contact_person": company.contact_person, "phone_number": company.phone_number,
-                        "email": company.email, "address": company.address}:
-            raise AppException("COMPANY_PROFILE_UNCHANGED", "Thông tin không có thay đổi.", 400)
-        before = {key: getattr(company, key) for key in proposed}
-        for key, value in proposed.items():
-            setattr(company, key, value)
-        verification.used_at = get_utc_now()
-        self._log(actor_id, "COMPANY_PROFILE_UPDATED_WITH_OTP", "COMPANY", company.id,
-                  {"before": before, "after": proposed, "verification": "OTP"})
-        self.db.commit()
-        self.db.refresh(company)
-        return CompanySummaryResponse.model_validate(company)
 
     def list_pending_company_profile_change_requests(self) -> List[CompanyProfileChangeRequestResponse]:
         requests = (
@@ -1785,39 +1710,59 @@ class PatientService:
             .all()
         )
 
-    def order_company_package(self, actor_id: str, company_id: str, req: CompanyPackageOrderRequest) -> dict:
+    def order_company_package(self, actor_id: str, company_id: str, req: CompanyPackageOrderRequest) -> CompanyPackageOption:
         comp = self.db.query(Company).filter(Company.id == company_id).first()
         if not comp:
             raise ResourceNotFound("Company", company_id)
         pkg = self.db.query(Package).filter(Package.id == req.package_id, Package.status == "ACTIVE").first()
         if not pkg:
             raise ResourceNotFound("Package", req.package_id)
-        valid_from = req.valid_from
-        valid_to = req.valid_to
-        if valid_from is None or valid_to is None:
-            raise AppException("VALIDITY_REQUIRED", "Cần chọn ngày bắt đầu và kết thúc hiệu lực gói.", 422)
-        if valid_from.tzinfo is None or valid_to.tzinfo is None or valid_to <= valid_from:
-            raise AppException("INVALID_VALIDITY", "Khoảng ngày hiệu lực không hợp lệ.", 422)
-        # Package registrations are materialized only after hospital approval.
-        from app.schemas.admin import CompanyOnlineWrite
-        from app.services.company_online_service import CompanyOnlineService
-        if not comp.email:
-            raise AppException("COMPANY_EMAIL_REQUIRED", "Cần bổ sung email doanh nghiệp trước khi gửi yêu cầu gói.", 422)
-        online_request = CompanyOnlineWrite(
-            name=comp.name,
-            tax_code=comp.tax_code,
-            contact_person=comp.contact_person,
-            phone_number=comp.phone_number,
-            email=comp.email,
-            address=comp.address,
+        now = get_utc_now()
+        reg = CompanyPackageRegistration(
+            company_id=comp.id,
             package_id=pkg.id,
             target_group=req.target_group.strip() if req.target_group else (pkg.target_group or "Mọi đối tượng"),
-            quantity_registered=req.max_quantity or req.quantity,
-            valid_from=valid_from,
-            valid_to=valid_to,
+            quantity_registered=req.quantity,
+            registered_at=now,
+            valid_from=now,
+            valid_to=now + timedelta(days=365),
+            status="ACTIVE",
         )
-        result = CompanyOnlineService(self.db).submit(online_request, company_id=comp.id)
-        return {**result, "status": "PENDING_APPROVAL"}
+        self.db.add(reg)
+        self.db.flush()
+        invoice = CompanyPackageInvoice(
+            id=reg.id,
+            invoice_code=f"HD-DN-{reg.id.replace('-', '').upper()}",
+            company_id=comp.id,
+            company_package_registration_id=reg.id,
+            company_name_snapshot=comp.name,
+            company_tax_code_snapshot=comp.tax_code,
+            package_name_snapshot=pkg.name,
+            target_group=reg.target_group,
+            quantity=reg.quantity_registered,
+            unit_price=pkg.base_price,
+            total_amount=pkg.base_price * req.quantity,
+            registered_at=reg.registered_at,
+            valid_from=reg.valid_from,
+            valid_to=reg.valid_to,
+            price_is_estimated=False,
+        )
+        self.db.add(invoice)
+        self._log(actor_id, "COMPANY_PACKAGE_ORDERED", "COMPANY_PACKAGE_REGISTRATION", reg.id)
+        self.db.commit()
+        self.db.refresh(reg)
+        return CompanyPackageOption(
+            registration_id=reg.id,
+            package_id=reg.package_id,
+            package_name=pkg.name,
+            target_group=reg.target_group,
+            quantity_registered=reg.quantity_registered,
+            quantity_used=0,
+            quantity_available=reg.quantity_registered,
+            valid_from=reg.valid_from,
+            valid_to=reg.valid_to,
+            status=reg.status,
+        )
 
     def _batch_response(self, batch: CompanyExamBatch) -> CompanyExamBatchResponse:
         pts = self.db.query(CompanyBatchPatient).filter(CompanyBatchPatient.batch_id == batch.id).all()
@@ -2475,7 +2420,6 @@ class PatientService:
         from app.core.database import get_facility_tz
 
         res = []
-        expired_changed = False
         seen_batch_ids: set = set()
         facility_today = get_utc_now().astimezone(get_facility_tz()).date()
         for a in assignments:
@@ -2505,13 +2449,10 @@ class PatientService:
                 appointment and appointment.status == "CHECKED_IN"
             ):
                 assignment_status = "USED"
-            elif (b.end_date < facility_today or (b.package_registration and b.package_registration.valid_to.date() < facility_today)) and not (
+            elif b.end_date < facility_today and not (
                 appointment and appointment.status == "CHECKED_IN"
             ):
                 assignment_status = "EXPIRED"
-                if a.status not in {"USED", "COMPLETED", "CHECKED_IN"}:
-                    a.status = "EXPIRED"
-                    expired_changed = True
             elif appointment and appointment.status == "CONFIRMED":
                 assignment_status = "BOOKED"
             else:
@@ -2543,8 +2484,6 @@ class PatientService:
                     else None,
                 )
             )
-        if expired_changed:
-            self.db.commit()
         return res
 
     def book_company_batch_appointment(

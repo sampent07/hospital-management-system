@@ -27,13 +27,12 @@ class PatientRegistrationResponse(BaseModel):
     account_id: str
     username: str
     verification_required: bool
-    demo_verification_code: Optional[str] = None
-    email: Optional[str] = None
+    demo_verification_code: str
     expires_at: datetime
 
 
 class CompanyRegistrationRequest(BaseModel):
-    """Đăng ký tài khoản doanh nghiệp và xác nhận trực tiếp bằng OTP."""
+    """Đăng ký tài khoản doanh nghiệp và xác nhận trực tiếp bằng mã demo."""
     username: str = Field(min_length=3, max_length=50)
     password: str = Field(min_length=8, max_length=128)
     full_name: str = Field(min_length=1, max_length=100, description="Họ tên người đại diện")
@@ -49,8 +48,7 @@ class CompanyRegistrationResponse(BaseModel):
     username: str
     company_name: str
     verification_required: bool
-    demo_verification_code: Optional[str] = None
-    email: Optional[str] = None
+    demo_verification_code: str
     expires_at: datetime
     status: str
     message: str
@@ -412,10 +410,6 @@ class CompanyProfileUpdateRequest(BaseModel):
     address: Optional[str] = Field(default=None, max_length=255)
 
 
-class CompanyProfileOtpUpdateRequest(CompanyProfileUpdateRequest):
-    otp_code: str = Field(min_length=6, max_length=6)
-
-
 class CompanyProfileChangeRequestResponse(BaseModel):
     id: str
     company_id: str
@@ -634,9 +628,6 @@ class CompanyPackageOrderRequest(BaseModel):
     package_id: str
     quantity: int = Field(ge=1, description="Số lượng nhân viên đăng ký")
     target_group: Optional[str] = Field(default=None, description="Nhóm đối tượng áp dụng")
-    max_quantity: Optional[int] = Field(default=None, ge=1, description="Hạn mức tối đa")
-    valid_from: Optional[datetime] = None
-    valid_to: Optional[datetime] = None
 
 
 class HealthSummaryResponse(BaseModel):

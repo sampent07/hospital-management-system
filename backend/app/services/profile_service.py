@@ -78,7 +78,7 @@ class ProfileService:
         """Duyệt/từ chối một lần; áp dụng và ghi audit cùng transaction, lỗi nếu xung đột."""
         try:
             actor = self.repo.get(Account, actor_id, lock=True)
-            if actor.role != "ADMIN" or actor.status != "ACTIVE":
+            if actor.role not in {"ADMIN", "HOSPITAL_MANAGER"} or actor.status != "ACTIVE":
                 raise PermissionDenied("Chỉ Admin đang hoạt động được duyệt hồ sơ.")
             row = self.repo.get(ProfileChangeRequest, request_id, lock=True)
             account = self.repo.get(Account, row.account_id, lock=True)

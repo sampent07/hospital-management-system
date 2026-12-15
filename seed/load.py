@@ -1,9 +1,8 @@
-import csv
 import os
 import json
 import sys
 import uuid
-from datetime import date, datetime, timedelta, time as clock_time, timezone
+from datetime import datetime, timedelta, time as clock_time, timezone
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
@@ -175,175 +174,6 @@ def _ensure_employee_account(db, patient, demo_password):
     if account.full_name != patient.full_name:
         account.full_name = patient.full_name
     return account
-
-
-def _ensure_reference_company(db, company_data, demo_password):
-    account = db.query(Account).filter_by(id=company_data["account_id"]).first()
-    if account is None:
-        account = db.query(Account).filter_by(username=company_data["username"]).first()
-    if account is None:
-        account = Account(
-            id=company_data["account_id"],
-            username=company_data["username"],
-            full_name=company_data["contact_person"],
-            role="COMPANY",
-            status="ACTIVE",
-            hashed_password=get_password_hash(demo_password),
-        )
-        db.add(account)
-        db.flush()
-    elif account.role != "COMPANY":
-        raise ValueError("The reference company account is already used by another role.")
-
-    company = db.query(Company).filter_by(id=company_data["id"]).first()
-    if company is None:
-        company = db.query(Company).filter_by(code=company_data["code"]).first()
-    if company is None:
-        company = Company(
-            id=company_data["id"],
-            account_id=account.id,
-            code=company_data["code"],
-            name=company_data["name"],
-            tax_code=company_data["tax_code"],
-            contact_person=company_data["contact_person"],
-            phone_number=company_data["phone_number"],
-            email=company_data["email"],
-            address=company_data["address"],
-            status="ACTIVE",
-        )
-        db.add(company)
-        db.flush()
-    else:
-        company.account_id = account.id
-    account.company_id = company.id
-    return company
-
-
-def _ensure_reference_registration(db, registration_data, company):
-    registration = db.query(CompanyPackageRegistration).filter_by(
-        id=registration_data["id"]
-    ).first()
-    registration_values = {
-        "company_id": company.id,
-        "package_id": registration_data["package_id"],
-        "target_group": registration_data["target_group"],
-        "quantity_registered": registration_data["quantity_registered"],
-        "valid_from": datetime.fromisoformat(
-            registration_data["valid_from"].replace("Z", "+00:00")
-        ),
-        "valid_to": datetime.fromisoformat(
-            registration_data["valid_to"].replace("Z", "+00:00")
-        ),
-        "status": "ACTIVE",
-    }
-    if registration is None:
-        registration = CompanyPackageRegistration(
-            id=registration_data["id"], **registration_values
-        )
-        db.add(registration)
-        db.flush()
-    else:
-        for field, value in registration_values.items():
-            setattr(registration, field, value)
-    return registration
-
-
-def _seed_reference_roster(db, fixture, company, now, demo_password):
-    seed_dir = os.path.dirname(__file__)
-    roster_path = os.path.join(seed_dir, fixture["roster_file"])
-    with open(roster_path, encoding="utf-8-sig", newline="") as file:
-        roster = list(csv.DictReader(file))
-    if len(roster) != fixture["roster_count"]:
-        raise ValueError("The employee fixture row count does not match the company rounds.")
-
-    for index, employee in enumerate(roster, start=1):
-        employee_code = employee["employee_code"].strip()
-        if not employee_code or not employee["full_name"].strip():
-            raise ValueError(f"Employee fixture row {index} is missing a code or name.")
-        patient_id = f"pat-company-rounds-{index:03d}"
-        patient_values = {
-            "account_id": None,
-            "patient_code": f"BN-CASE-{index:04d}",
-            "employee_code": employee_code,
-            "department": employee["department"].strip(),
-            "full_name": employee["full_name"].strip(),
-            "date_of_birth": date.fromisoformat(employee["date_of_birth"]),
-            "gender": employee["gender"].strip(),
-            "phone_number": employee["phone_number"].strip(),
-            "id_card_number": employee["id_card_number"].strip(),
-            "country": "Vietnam",
-            "address": "Sample address used for testing",
-            "company_id": company.id,
-            "company_join_status": "DA_THAM_GIA",
-            "company_joined_at": now,
-            "is_health_share_consented": False,
-            "creator_type": "PATIENT",
-        }
-        patient = db.query(Patient).filter_by(id=patient_id).first()
-        if patient is None:
-            patient = Patient(id=patient_id, **patient_values)
-            db.add(patient)
-            db.flush()
-        else:
-            for field, value in patient_values.items():
-                if field != "account_id":
-                    setattr(patient, field, value)
-        _ensure_employee_account(db, patient, demo_password)
-
-
-def _upsert_reference_batches(db, fixture, company, registration):
-    for batch_data in fixture["batches"]:
-        batch = db.query(CompanyExamBatch).filter_by(id=batch_data["id"]).first()
-        event_start = datetime.fromisoformat(
-            batch_data["valid_from"].replace("Z", "+00:00")
-        )
-        values = {
-            "company_id": company.id,
-            "company_package_registration_id": registration.id,
-            "batch_code": batch_data["batch_code"],
-            "name": batch_data["name"],
-            "start_date": date.fromisoformat(batch_data["start_date"]),
-            "end_date": date.fromisoformat(batch_data["end_date"]),
-            "general_notes": (
-                f"{batch_data['description']}\nLocation: {batch_data['location']}.\n"
-                f"Reference quota: {batch_data['max_quantity']} employees.\n"
-                "Synthetic workflow state; no attendance or examination result was provided."
-            ),
-            "status": batch_data["status"],
-            "is_locked": True,
-            "approval_status": "APPROVED",
-            "approved_at": event_start - timedelta(days=7),
-            "approved_by_id": "acc-06-manager",
-            "locked_at": event_start - timedelta(days=8),
-            "created_at": event_start - timedelta(days=10),
-            "confirmed_at": event_start - timedelta(days=7),
-        }
-        if batch is None:
-            db.add(CompanyExamBatch(id=batch_data["id"], **values))
-        else:
-            for field, value in values.items():
-                setattr(batch, field, value)
-
-    db.flush()
-
-
-def _seed_company_rounds_reference(db, demo_password, now):
-    """Load the anonymized enterprise screening reference fixture."""
-    seed_dir = os.path.dirname(__file__)
-    fixture_path = os.path.join(seed_dir, "company_batches.json")
-    with open(fixture_path, encoding="utf-8") as file:
-        fixture = json.load(file)
-
-    company = _ensure_reference_company(db, fixture["company"], demo_password)
-    registration = _ensure_reference_registration(
-        db, fixture["registration"], company
-    )
-    package = db.query(Package).filter_by(id=registration.package_id).one()
-    _ensure_company_package_invoice(
-        db, registration, company, package, price_is_estimated=True
-    )
-    _seed_reference_roster(db, fixture, company, now, demo_password)
-    _upsert_reference_batches(db, fixture, company, registration)
 
 
 def _validate_seed_integrity(db):
@@ -1980,8 +1810,6 @@ def load_seed_data():
         "AVAILABLE",
         assigned_at=now - timedelta(hours=2),
     )
-
-    _seed_company_rounds_reference(db, demo_password, now)
 
     _validate_seed_integrity(db)
     db.commit()

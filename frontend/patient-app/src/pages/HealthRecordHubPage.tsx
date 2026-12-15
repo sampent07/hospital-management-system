@@ -30,7 +30,6 @@ import type {
 } from '../types/api';
 import type { PatientPage } from '../types/navigation';
 import { AddNewProfileModal } from '../components/AddNewProfileModal';
-import { DateRangePicker } from '../components/DateRangePicker';
 import { ErrorState, LoadingState } from '../components/PageState';
 import { formatFacilityDate, formatFacilityDateTime } from '../utils/facilityTime';
 
@@ -597,7 +596,26 @@ export function HealthRecordHubPage({ token, facilityTimezone, onNavigate, onReg
             )}
           </div>
 
-          <DateRangePicker from={fromDate} to={toDate} onChange={(from, to) => { setFromDate(from); setToDate(to); }} label="Khoảng thời gian" />
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Từ ngày</label>
+              <input
+                type="date"
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-800 focus:bg-white focus:border-blue-500 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Đến ngày</label>
+              <input
+                type="date"
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-800 focus:bg-white focus:border-blue-500 focus:outline-none"
+              />
+            </div>
+          </div>
         </div>
 
         {/* =========================================================================

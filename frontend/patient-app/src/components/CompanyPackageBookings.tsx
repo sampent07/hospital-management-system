@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Building2, CalendarDays, CheckCircle2, RotateCw, XCircle } from 'lucide-react';
+import { Building2, CalendarDays, CheckCircle2, Clock3, RotateCw, XCircle } from 'lucide-react';
 import { patientApi } from '../services/api';
 import { AppointmentQr } from './AppointmentQr';
 import { vi } from '../i18n/vi';
@@ -70,7 +70,7 @@ function Card({
     setError(null);
     setNotice(null);
     try {
-      const result = await patientApi.enterprisePackageSchedules(token, item.assignment_id, month);
+      const result = await patientApi.packageSchedules(item.package_id, month);
       setScheduleData(result);
       const firstDay = result.days.find((day) =>
         day.status === 'AVAILABLE' && day.date >= item.start_date && day.date <= item.end_date,
@@ -99,12 +99,11 @@ function Card({
     setError(null);
     setNotice(null);
     try {
-      await patientApi.bookEnterprisePackage(
+      await patientApi.bookCompanyBatchAppointment(
         token,
         item.assignment_id,
         slot.id,
         facilityLocalInputToUtc(`${selectedDay.date}T${slot.start_time}`, timezone),
-        item.assignment_status === 'BOOKED',
       );
       setNotice(vi.companyPackagesBookingSuccess);
       setIsEditing(false);
@@ -124,7 +123,7 @@ function Card({
     setError(null);
     setNotice(null);
     try {
-      await patientApi.cancelEnterprisePackageBooking(token, item.assignment_id);
+      await patientApi.cancelCompanyBatchAppointment(token, item.assignment_id);
       setNotice(vi.companyPackagesCancelSuccess);
       await onRefresh();
     } catch (reason) {
@@ -260,7 +259,7 @@ export function CompanyPackageBookings({ token, facilityTimezone, assignments, o
         ))}
       </div>
       {filteredAssignments.length === 0 ? (
-        <p className="surface-card p-6 text-center text-sm text-slate-500">{assignments.length === 0 ? 'Chưa có suất khám doanh nghiệp được phân bổ. Hãy liên hệ bộ phận nhân sự để được thêm vào đợt khám.' : vi.companyPackagesNoItems}</p>
+        <p className="surface-card p-6 text-center text-sm text-slate-500">{vi.companyPackagesNoItems}</p>
       ) : (
         <div className="space-y-3">
           {filteredAssignments.map((item) => (

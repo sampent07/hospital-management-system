@@ -93,22 +93,6 @@ docker compose logs seed
 
 Địa chỉ backend: [http://localhost:8000](http://localhost:8000), tài liệu API: [http://localhost:8000/api/v1/docs](http://localhost:8000/api/v1/docs). AI service: [http://localhost:8001/docs](http://localhost:8001/docs).
 
-### Gửi OTP qua Gmail (tùy chọn)
-
-Mặc định hệ thống dùng mã OTP demo hiển thị ngay trên giao diện. Để gửi OTP thật qua Gmail, bật các biến sau trong `.env` ở thư mục gốc:
-
-```dotenv
-OTP_EMAIL_ENABLED=true
-SMTP_HOST=smtp.gmail.com
-SMTP_PORT=587
-SMTP_USERNAME=your-account@gmail.com
-SMTP_APP_PASSWORD=your-google-app-password
-SMTP_FROM_EMAIL=your-account@gmail.com
-SMTP_FROM_NAME=Smart OPD
-```
-
-Tạo App Password trong tài khoản Google đã bật xác minh hai bước. Không dùng mật khẩu Gmail thường và không commit `.env`. Khi bật chế độ email, OTP đăng ký bệnh nhân/doanh nghiệp và cập nhật hồ sơ doanh nghiệp được gửi đến email đã đăng ký; API không trả mã OTP demo. Khởi động lại backend để nạp cấu hình mới. Nếu tắt `OTP_EMAIL_ENABLED`, luồng demo hiển thị mã tiếp tục hoạt động.
-
 ### Nạp lại migration và seed khi cần
 
 ```powershell

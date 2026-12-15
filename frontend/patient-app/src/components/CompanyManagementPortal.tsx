@@ -22,7 +22,6 @@ import {
 } from 'lucide-react';
 import { patientApi } from '../services/api';
 import { CompanyJoinCodePanel } from './CompanyJoinCodePanel';
-import { DateRangePicker } from './DateRangePicker';
 import type {
   CompanySummary,
   CompanyMemberItem,
@@ -32,7 +31,6 @@ import type {
   CompanyBatchPatientItem,
   CompanyMemberProxyCreateRequest,
   CreateBatchRequest,
-  PackageSummary,
 } from '../types/api';
 
 interface CompanyManagementPortalProps {
@@ -49,9 +47,6 @@ export function CompanyManagementPortal({ token, company }: CompanyManagementPor
   const [healthSummaries, setHealthSummaries] = useState<HealthSummaryItem[]>([]);
   const [batches, setBatches] = useState<CompanyExamBatchItem[]>([]);
   const [packages, setPackages] = useState<CompanyPackageOption[]>([]);
-  const [packageCatalog, setPackageCatalog] = useState<PackageSummary[]>([]);
-  const [packageRequests, setPackageRequests] = useState<{ id: string; package_id: string; quantity_registered: number; valid_from: string; valid_to: string; status: string; review_note: string | null }[]>([]);
-  const [packageOrder, setPackageOrder] = useState({ package_id: '', quantity: '1', valid_from: '', valid_to: '' });
   const [loading, setLoading] = useState(true);
   const [actionBusy, setActionBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -98,24 +93,16 @@ export function CompanyManagementPortal({ token, company }: CompanyManagementPor
     setLoading(true);
     setError(null);
     try {
-      const [membersData, summariesData, batchesData, packagesData, catalogData, requestsData] = await Promise.all([
+      const [membersData, summariesData, batchesData, packagesData] = await Promise.all([
         patientApi.companyMembers(token, company.id),
         patientApi.companyHealthSummaries(token, company.id).catch(() => []),
         patientApi.companyBatches(token, company.id).catch(() => []),
         patientApi.companyPackages(token, company.id).catch(() => []),
-        patientApi.packages().catch(() => []),
-        patientApi.companyPackageRequests(token, company.id).catch(() => []),
       ]);
       setMembers(membersData);
       setHealthSummaries(summariesData);
       setBatches(batchesData);
       setPackages(packagesData);
-      const enterpriseCatalog = catalogData.filter((pkg) => pkg.package_type === 'ENTERPRISE');
-      setPackageCatalog(enterpriseCatalog);
-      setPackageRequests(requestsData);
-      if (!packageOrder.package_id && enterpriseCatalog.length) {
-        setPackageOrder((prev) => ({ ...prev, package_id: enterpriseCatalog[0].id }));
-      }
 
       // Mặc định chọn gói khám đầu tiên nếu có
       if (packagesData.length > 0 && !createBatchForm.company_package_registration_id) {
@@ -129,7 +116,7 @@ export function CompanyManagementPortal({ token, company }: CompanyManagementPor
     } finally {
       setLoading(false);
     }
-  }, [token, company.id, createBatchForm.company_package_registration_id, packageOrder.package_id]);
+  }, [token, company.id, createBatchForm.company_package_registration_id]);
 
   useEffect(() => {
     void loadData();
@@ -137,7 +124,6 @@ export function CompanyManagementPortal({ token, company }: CompanyManagementPor
 
   const pendingMembers = members.filter((m) => m.company_join_status === 'CHO_DUYET');
   const approvedMembers = members.filter((m) => m.company_join_status === 'DA_THAM_GIA');
-  const selectedCreatePackage = packages.find((pkg) => pkg.registration_id === createBatchForm.company_package_registration_id);
 
   // Duyệt nhân viên
   async function handleApprove(patientId: string, name: string) {
@@ -218,10 +204,6 @@ export function CompanyManagementPortal({ token, company }: CompanyManagementPor
     }
     if (!createBatchForm.name.trim()) {
       setError('Vui lòng nhập tên đợt khám.');
-      return;
-    }
-    if (!createBatchForm.start_date || !createBatchForm.end_date || createBatchForm.end_date < createBatchForm.start_date) {
-      setError('Vui lòng chọn ngày bắt đầu và ngày kết thúc hợp lệ cho đợt khám.');
       return;
     }
     setActionBusy(true);
@@ -335,30 +317,6 @@ export function CompanyManagementPortal({ token, company }: CompanyManagementPor
     } finally {
       setActionBusy(false);
     }
-  }
-
-  async function handleAssignAll() {
-    if (!activeBatch) return;
-    setActionBusy(true); setError(null);
-    try {
-      const result = await patientApi.assignAllBatchPatients(token, company.id, activeBatch.id);
-      setNotice(`Đã cập nhật phân công cho toàn bộ nhân viên (${result.length}).`);
-      setShowAssignModal(false);
-      await loadData();
-    } catch (err) { setError(err instanceof Error ? err.message : 'Không thể gán toàn bộ nhân viên'); }
-    finally { setActionBusy(false); }
-  }
-
-  async function handleImportCsv(file: File) {
-    if (!activeBatch) return;
-    setActionBusy(true); setError(null);
-    try {
-      const result = await patientApi.importCompanyMembersCsv(token, company.id, activeBatch.id, await file.text());
-      setNotice(`Đã nhập và gán ${result.length} nhân viên từ CSV.`);
-      setShowAssignModal(false);
-      await loadData();
-    } catch (err) { setError(err instanceof Error ? err.message : 'Không thể nhập CSV'); }
-    finally { setActionBusy(false); }
   }
 
   // Lọc nhân sự công ty chưa có trong đợt để gán
@@ -489,40 +447,6 @@ export function CompanyManagementPortal({ token, company }: CompanyManagementPor
       {/* ============================================================ */}
       {activeTab === 'batches' && (
         <div className="space-y-3">
-          <form className="grid gap-2 rounded-xl border border-blue-100 bg-blue-50/50 p-3 sm:grid-cols-2" onSubmit={async (event) => {
-            event.preventDefault();
-            if (!packageOrder.package_id || !packageOrder.valid_from || !packageOrder.valid_to) return;
-            setActionBusy(true); setError(null);
-            try {
-              const result = await patientApi.orderCompanyPackage(token, company.id, {
-                package_id: packageOrder.package_id,
-                quantity: Number(packageOrder.quantity),
-                max_quantity: Number(packageOrder.quantity),
-                valid_from: `${packageOrder.valid_from}T00:00:00Z`,
-                valid_to: `${packageOrder.valid_to}T23:59:59Z`,
-              });
-              setNotice(`Yêu cầu gói đã gửi, trạng thái: ${result.status}.`);
-              await loadData();
-            } catch (err) { setError(err instanceof Error ? err.message : 'Không thể gửi yêu cầu gói khám'); }
-            finally { setActionBusy(false); }
-          }}>
-            <label className="text-xs font-semibold text-slate-700">Gói khám doanh nghiệp
-              <select className="form-control mt-1" value={packageOrder.package_id} onChange={(e) => setPackageOrder({ ...packageOrder, package_id: e.target.value })} required>
-                {packageCatalog.map((pkg) => <option key={pkg.id} value={pkg.id}>{pkg.name}</option>)}
-              </select>
-            </label>
-            <label className="text-xs font-semibold text-slate-700">Số lượng tối đa
-              <input className="form-control mt-1" type="number" min="1" value={packageOrder.quantity} onChange={(e) => setPackageOrder({ ...packageOrder, quantity: e.target.value })} required />
-            </label>
-            <label className="text-xs font-semibold text-slate-700">Có hiệu lực từ
-              <input className="form-control mt-1" type="date" value={packageOrder.valid_from} onChange={(e) => setPackageOrder({ ...packageOrder, valid_from: e.target.value })} required />
-            </label>
-            <label className="text-xs font-semibold text-slate-700">Đến ngày
-              <input className="form-control mt-1" type="date" min={packageOrder.valid_from} value={packageOrder.valid_to} onChange={(e) => setPackageOrder({ ...packageOrder, valid_to: e.target.value })} required />
-            </label>
-            <button className="primary-button sm:col-span-2" disabled={actionBusy || packageCatalog.length === 0}>Gửi yêu cầu gói để bệnh viện duyệt</button>
-          </form>
-          {packageRequests.length > 0 && <div className="rounded-xl border border-slate-200 p-3"><p className="mb-2 text-xs font-bold text-slate-800">Yêu cầu gói đã gửi</p><div className="space-y-2">{packageRequests.map((request) => <div key={request.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 p-2 text-xs"><span>{packageCatalog.find((pkg) => pkg.id === request.package_id)?.name ?? 'Gói khám'} · tối đa {request.quantity_registered} suất · {request.valid_from.slice(0, 10)} → {request.valid_to.slice(0, 10)}</span><strong className={request.status === 'APPROVED' ? 'text-emerald-700' : request.status === 'REJECTED' ? 'text-rose-700' : 'text-amber-700'}>{request.status === 'APPROVED' ? 'Đã duyệt' : request.status === 'REJECTED' ? 'Từ chối' : 'Chờ duyệt'}</strong></div>)}</div></div>}
           <div className="flex items-center justify-between">
             <div>
               <span className="text-xs font-bold text-slate-800">Các đợt khám sức khỏe</span>
@@ -954,15 +878,28 @@ export function CompanyManagementPortal({ token, company }: CompanyManagementPor
                 />
               </div>
 
-              <DateRangePicker
-                label="Thời gian đợt khám *"
-                floating
-                from={createBatchForm.start_date}
-                to={createBatchForm.end_date}
-                min={selectedCreatePackage?.valid_from.split('T')[0]}
-                max={selectedCreatePackage?.valid_to.split('T')[0]}
-                onChange={(start_date, end_date) => setCreateBatchForm({ ...createBatchForm, start_date, end_date })}
-              />
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Ngày bắt đầu *</label>
+                  <input
+                    type="date"
+                    required
+                    value={createBatchForm.start_date}
+                    onChange={(e) => setCreateBatchForm({ ...createBatchForm, start_date: e.target.value })}
+                    className="w-full rounded-xl border border-slate-200 p-2.5 outline-none focus:border-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Ngày kết thúc *</label>
+                  <input
+                    type="date"
+                    required
+                    value={createBatchForm.end_date}
+                    onChange={(e) => setCreateBatchForm({ ...createBatchForm, end_date: e.target.value })}
+                    className="w-full rounded-xl border border-slate-200 p-2.5 outline-none focus:border-blue-500"
+                  />
+                </div>
+              </div>
 
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Ghi chú chung cho đợt</label>
@@ -1085,10 +1022,6 @@ export function CompanyManagementPortal({ token, company }: CompanyManagementPor
             )}
 
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-              <button type="button" disabled={actionBusy} onClick={() => void handleAssignAll()} className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-800">Gán toàn bộ</button>
-              <label className="cursor-pointer rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800">
-                Upload CSV<input type="file" accept=".csv,text/csv" className="hidden" disabled={actionBusy} onChange={(event) => { const file = event.target.files?.[0]; if (file) void handleImportCsv(file); event.target.value = ''; }} />
-              </label>
               <button
                 type="button"
                 onClick={() => setShowAssignModal(false)}

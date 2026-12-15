@@ -125,10 +125,7 @@ class StaffingRepository:
         return (
             self.db.query(VisitProgress.id)
             .filter(
-                or_(
-                    VisitProgress.status == "IN_PROGRESS",
-                    and_(VisitProgress.status == "WAITING", VisitProgress.patient_arrived_at.is_not(None)),
-                ),
+                VisitProgress.status.in_(["WAITING", "IN_PROGRESS"]),
                 or_(
                     VisitProgress.responsible_doctor_id == doctor_id,
                     VisitProgress.performed_by_id == doctor_id,

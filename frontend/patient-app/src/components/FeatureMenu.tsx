@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  BookOpen, Building2, CalendarCheck2, CreditCard, FileText, HeartPulse,
+  BookOpen, CalendarCheck2, CreditCard, FileText, HeartPulse,
   History, Map, Microscope, Search, Stethoscope, Users, X,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -25,7 +25,6 @@ const featureItems: FeatureItem[] = [
   { id: 'health', title: vi.menuHealthRecord, description: vi.menuHealthRecordDescription, icon: HeartPulse, destination: 'healthRecordHub' },
   { id: 'results', title: vi.menuResults, description: vi.menuResultsDescription, icon: Microscope, destination: 'labResultsShortcut' },
   { id: 'schedule', title: vi.menuAppointments, description: vi.menuAppointmentsDescription, icon: CalendarCheck2, destination: 'appointments' },
-  { id: 'enterprise-packages', title: 'Gói khám doanh nghiệp', description: 'Xem suất khám được công ty phân bổ và đặt lịch trong thời hạn', icon: Building2, destination: 'appointments' },
   { id: 'manage-profiles', title: 'Quản lý hồ sơ người thân', description: 'Chỉnh sửa thông tin hoặc xóa hồ sơ người thân trong tài khoản', icon: Users, destination: 'manageProfiles' },
   { id: 'guide', title: vi.menuGuide, description: vi.menuGuideDescription, icon: BookOpen, destination: 'guide' },
   { id: 'journey', title: vi.menuJourney, description: vi.menuJourneyDescription, icon: Map, destination: 'journey' },

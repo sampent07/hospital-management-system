@@ -22,6 +22,20 @@ class AIClient:
         self.base_url = settings.AI_SERVICE_URL
         self.timeout_seconds = settings.AI_INFERENCE_TIMEOUT_MS / 1000.0
 
+    def check_health(self) -> bool:
+        """Kiểm tra AI Service đã nạp mô hình; lỗi kết nối trả False."""
+        try:
+            with httpx.Client(
+                timeout=settings.AI_INFERENCE_TIMEOUT_MS / 1000.0
+            ) as client:
+                response = client.get(f"{self.base_url.rstrip('/')}/health")
+            return (
+                response.status_code == 200
+                and response.json().get("is_model_loaded") is True
+            )
+        except (httpx.HTTPError, ValueError, TypeError):
+            return False
+
     async def infer_next_step_or_route(
         self,
         patient_state: dict[str, Any],

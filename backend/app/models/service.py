@@ -1,5 +1,5 @@
 import uuid
-from sqlalchemy import Column, String, Integer, Boolean, Text, ForeignKey
+from sqlalchemy import Column, String, Integer, Boolean, Text, ForeignKey, CheckConstraint
 from sqlalchemy.orm import relationship
 from app.core.database import Base
 
@@ -35,6 +35,9 @@ class ExamService(Base):
     name = Column(String(150), nullable=False)
     category = Column(String(50), nullable=False)  # Lâm sàng, Cận lâm sàng, Xét nghiệm...
     description = Column(Text, nullable=True)
+    stage_level = Column(Integer, nullable=True)
+    parallel_group = Column(String(50), nullable=True)
+    __table_args__ = (CheckConstraint("stage_level IS NULL OR stage_level BETWEEN 1 AND 3", name="ck_exam_service_stage"),)
     has_result_waiting = Column(Boolean, nullable=False, default=False)
     default_service_point_id = Column(String(36), ForeignKey("service_points.id"), nullable=False)
     status = Column(String(20), nullable=False, default="ACTIVE")

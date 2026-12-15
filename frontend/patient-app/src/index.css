@@ -29,12 +29,6 @@ button { -webkit-tap-highlight-color: transparent; }
   .app-shell { width: min(100%, 28rem); position: relative; overflow-x: clip; box-shadow: 0 0 44px rgb(24 58 97 / 8%); }
   .app-header { background: rgb(255 255 255 / 94%); border-bottom: 1px solid rgb(226 232 240 / 80%); backdrop-filter: blur(16px); }
   .home-hero { border-radius: 1.65rem; background: radial-gradient(circle at 92% 12%, rgb(124 182 255 / 52%), transparent 34%), linear-gradient(135deg, #1553bd 0%, #246fda 56%, #3687e8 100%); padding: 1.35rem; color: white; box-shadow: 0 14px 30px rgb(29 91 182 / 19%); }
-  .enterprise-promotion { background: radial-gradient(circle at 88% 12%, rgb(68 143 237 / 55%), transparent 32%), linear-gradient(120deg, #103d86, #1764c5 58%, #287bd0); touch-action: pan-y; }
-  .enterprise-carousel-control { display: grid; width: 1.8rem; height: 1.8rem; place-items: center; border: 1px solid rgb(255 255 255 / 35%); border-radius: 999px; background: rgb(15 48 100 / 30%); color: #fff; }
-  .enterprise-carousel-dot { width: .4rem; height: .4rem; border: 0; border-radius: 999px; background: rgb(255 255 255 / 55%); padding: 0; }
-  .enterprise-carousel-dot-active { width: 1rem; background: #fff; }
-  .promotion-copy { animation: promotion-enter .3s ease-out; }
-  @keyframes promotion-enter { from { opacity: .35; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
   .hospital-brand-card { border: 1px solid #dcecf9; border-radius: 1.5rem; background: radial-gradient(circle at 100% 0%, #d8f1ff 0, transparent 46%), linear-gradient(145deg, #fff 12%, #f0f8ff 100%); padding: 1.15rem; box-shadow: 0 9px 24px rgb(32 105 180 / 7%); }
   .hospital-brand-icon { display: grid; width: 2.8rem; height: 2.8rem; flex: 0 0 auto; place-items: center; border-radius: 1rem; background: #e2f1ff; color: #1761c7; }
   .hospital-signout { display: grid; width: 2.5rem; height: 2.5rem; flex: 0 0 auto; place-items: center; border: 1px solid #dfebf6; border-radius: 50%; background: #fff; color: #5d6e83; }

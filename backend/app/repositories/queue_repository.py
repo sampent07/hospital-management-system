@@ -1,5 +1,5 @@
 from typing import Dict, List, Any
-from sqlalchemy import func, case, and_, or_
+from sqlalchemy import func, case
 from sqlalchemy.orm import Session
 from app.models.service import ServicePoint
 from app.models.visit import VisitProgress, Visit
@@ -17,7 +17,7 @@ class QueueRepository:
         """
         metrics = self.db.query(
             VisitProgress.service_point_id,
-            func.count(case((and_(VisitProgress.status == "WAITING", VisitProgress.patient_arrived_at.is_not(None)), 1))).label("waiting_count"),
+            func.count(case((VisitProgress.status == "WAITING", 1))).label("waiting_count"),
             func.count(case((VisitProgress.status == "IN_PROGRESS", 1))).label("in_progress_count")
         ).group_by(VisitProgress.service_point_id).all()
 
@@ -37,7 +37,6 @@ class QueueRepository:
             .join(Patient, Visit.patient_id == Patient.id)
             .filter(VisitProgress.service_point_id == service_point_id)
             .filter(VisitProgress.status.in_(["WAITING", "IN_PROGRESS", "COMPLETED"]))
-            .filter(or_(VisitProgress.status != "WAITING", VisitProgress.patient_arrived_at.is_not(None)))
             .order_by(Visit.is_priority.desc(), VisitProgress.queued_at.asc(), VisitProgress.completed_at.desc())
             .all()
         )

@@ -112,8 +112,8 @@ class VisitService:
                         service_source="PACKAGE",
                         status="WAITING",
                         assigned_at=now,
-                        queued_at=None,
-                        patient_arrived_at=None,
+                        queued_at=now,
+                        patient_arrived_at=now,
                         version=1,
                     )
                     self.db.add(progress)
@@ -200,7 +200,6 @@ class VisitService:
                     .filter(
                         VisitProgress.service_point_id == sp.id,
                         VisitProgress.status == "WAITING",
-                        VisitProgress.patient_arrived_at.is_not(None),
                     )
                     .count()
                 )
@@ -211,8 +210,6 @@ class VisitService:
             progress.queued_at = now
 
         elif req.new_status == "IN_PROGRESS":
-            if not progress.patient_arrived_at:
-                raise ConstraintViolation("Bệnh nhân cần quét QR check-in tại phòng trước khi bác sĩ bắt đầu khám.")
             progress.started_at = now
 
         elif req.new_status == "COMPLETED":

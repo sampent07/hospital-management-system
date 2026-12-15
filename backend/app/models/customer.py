@@ -122,19 +122,6 @@ class CompanyProfileChangeRequest(Base):
     reviewed_by = relationship("Account")
 
 
-class CompanyProfileVerification(Base):
-    """Mã OTP demo một lần xác nhận cập nhật thông tin liên hệ doanh nghiệp."""
-    __tablename__ = "company_profile_verifications"
-
-    company_id = Column(String(36), ForeignKey("companies.id"), primary_key=True)
-    code_hash = Column(String(255), nullable=False)
-    expires_at = Column(DateTime(timezone=True), nullable=False)
-    used_at = Column(DateTime(timezone=True), nullable=True)
-    created_at = Column(DateTime(timezone=True), default=get_utc_now, nullable=False)
-
-    company = relationship("Company")
-
-
 class CompanyJoinCode(Base):
     """Mã một lần để xác thực yêu cầu bệnh nhân gia nhập doanh nghiệp."""
     __tablename__ = "company_join_codes"

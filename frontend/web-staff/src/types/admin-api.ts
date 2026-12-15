@@ -30,6 +30,11 @@ export type AccountResponse = {
   "created_at": string | null;
   "last_login_at"?: string | null;
   "assigned_service_point_id"?: string | null;
+  "acting_doctor_id"?: string | null;
+  "acting_doctor_name"?: string | null;
+  "authorization_id"?: string | null;
+  "effective_service_point_id"?: string | null;
+  "delegation_expires_at"?: string | null;
 };
 
 export type AccountUpdate = {
@@ -46,6 +51,43 @@ export type AccountUpdate = {
   "qualified_service_point_ids"?: Array<string> | null;
 };
 
+export type BusinessDay = {
+  "date": string;
+  "individual_value": number;
+  "company_value": number;
+  "individual_packages": number;
+  "company_slots": number;
+};
+
+export type BusinessSummary = {
+  "start_date": string;
+  "end_date": string;
+  "generated_at": string;
+  "individual_value": number;
+  "company_value": number;
+  "individual_packages": number;
+  "reserved_slots": number;
+  "used_slots": number;
+  "expired_unused_slots": number;
+  "utilization_percent": number;
+  "missing_price_records": number;
+  "avg_stay_minutes": number | null;
+  "days": Array<BusinessDay>;
+  "capacity": Array<CapacityRow>;
+};
+
+export type CapacityRow = {
+  "service_point_id": string;
+  "name": string;
+  "places": number;
+  "scheduled_minutes": number | null;
+  "estimated_slots": number | null;
+  "committed_services": number;
+  "requested_services": number;
+  "remaining_slots": number | null;
+  "occupancy_percent": number | null;
+};
+
 export type CompanyAccountProfile = {
   "account": Record<string, JsonValue>;
   "company": Record<string, JsonValue>;
@@ -60,6 +102,48 @@ export type CompanyAccountWrite = {
   "phone_number": string;
   "email": string;
   "address"?: string | null;
+};
+
+export type CompanyBatchPatientItem = {
+  "id": string;
+  "patient_id": string;
+  "patient_code": string;
+  "employee_code"?: string | null;
+  "department"?: string | null;
+  "full_name": string;
+  "phone_number": string;
+  "gender": string;
+  "date_of_birth": string;
+  "status": string;
+  "assigned_at": string;
+  "is_health_share_consented": boolean;
+};
+
+export type CompanyExamBatchResponse = {
+  "id": string;
+  "company_id": string;
+  "company_name"?: string | null;
+  "company_package_registration_id": string;
+  "package_name"?: string | null;
+  "batch_code": string;
+  "name": string;
+  "start_date": string;
+  "end_date": string;
+  "general_notes"?: string | null;
+  "status": string;
+  "is_locked"?: boolean;
+  "approval_status"?: string;
+  "approved_at"?: string | null;
+  "approved_by_id"?: string | null;
+  "locked_at"?: string | null;
+  "unlocked_at"?: string | null;
+  "unlock_reason"?: string | null;
+  "created_at": string;
+  "confirmed_at"?: string | null;
+  "total_patients"?: number;
+  "completed_patients"?: number;
+  "absent_patients"?: number;
+  "pending_patients"?: number;
 };
 
 export type CompanyOnlineReceipt = {
@@ -79,6 +163,58 @@ export type CompanyOnlineWrite = {
   "quantity_registered": number;
   "valid_from": string;
   "valid_to": string;
+};
+
+export type CompanyProfileChangeRejectRequest = {
+  "rejection_reason": string;
+};
+
+export type CompanyProfileChangeRequestResponse = {
+  "id": string;
+  "company_id": string;
+  "company_name": string;
+  "contact_person"?: string | null;
+  "phone_number"?: string | null;
+  "email"?: string | null;
+  "address"?: string | null;
+  "status": string;
+  "submitted_at": string;
+  "reviewed_at"?: string | null;
+  "rejection_reason"?: string | null;
+};
+
+export type CompanyRegistrationRequest = {
+  "username": string;
+  "password": string;
+  "full_name": string;
+  "phone_number": string;
+  "email"?: string | null;
+  "company_name": string;
+  "tax_code": string;
+  "company_address": string;
+};
+
+export type CompanyRegistrationResponse = {
+  "account_id": string;
+  "username": string;
+  "company_name": string;
+  "verification_required": boolean;
+  "demo_verification_code": string;
+  "expires_at": string;
+  "status": string;
+  "message": string;
+};
+
+export type CompanySummaryResponse = {
+  "id": string;
+  "code": string;
+  "name": string;
+  "tax_code": string;
+  "contact_person"?: string | null;
+  "phone_number"?: string | null;
+  "email"?: string | null;
+  "address"?: string | null;
+  "status": string;
 };
 
 export type CompanyWrite = {
@@ -101,7 +237,9 @@ export type ConstraintWrite = {
   "code": string;
   "name": string;
   "kind": "constraints";
-  "description"?: string | null;
+  "stage_level"?: number | null;
+  "parallel_group"?: string | null;
+  "description": string;
   "constraint_level"?: "STRICT" | "WARNING";
   "scope": "PACKAGE" | "TIER" | "STEP" | "STEP_PACKAGE";
   "relation_type": "MUTEX" | "REQUIRED" | "INCLUDES" | "PRECEDES" | "ALLOWED" | "EXCLUDED";
@@ -166,6 +304,8 @@ export type ExamServiceWrite = {
   "code": string;
   "name": string;
   "kind": "exam-services";
+  "stage_level"?: number | null;
+  "parallel_group"?: string | null;
   "category": string;
   "description"?: string | null;
   "default_service_point_id": string;
@@ -204,6 +344,31 @@ export type PackageWrite = {
   "package_tier_id": string;
   "service_ids": Array<string>;
   "status"?: "ACTIVE" | "DISABLED";
+};
+
+export type PatientRegistrationRequest = {
+  "username": string;
+  "password": string;
+  "full_name": string;
+  "date_of_birth": string;
+  "gender": string;
+  "marital_status"?: string | null;
+  "phone_number": string;
+  "email"?: string | null;
+  "address"?: string | null;
+};
+
+export type PatientRegistrationResponse = {
+  "account_id": string;
+  "username": string;
+  "verification_required": boolean;
+  "demo_verification_code": string;
+  "expires_at": string;
+};
+
+export type PatientVerificationRequest = {
+  "username": string;
+  "code": string;
 };
 
 export type ProfessionalProfileWrite = {
@@ -269,6 +434,10 @@ export type RegistrationWrite = {
   "status"?: "ACTIVE" | "DISABLED";
 };
 
+export type ReviewReason = {
+  "reason": string;
+};
+
 export type RoomCoverage = {
   "service_point_id": string;
   "required_doctors": number;
@@ -314,6 +483,13 @@ export type SettingWrite = {
   "value": number;
 };
 
+export type SystemHealthResponse = {
+  "database": "HEALTHY" | "UNAVAILABLE";
+  "ai_service": "HEALTHY" | "UNAVAILABLE";
+  "admin_websocket_connections": number;
+  "checked_at": string;
+};
+
 export type TierWrite = {
   "change_reason"?: string | null;
   "code": string;
@@ -321,6 +497,9 @@ export type TierWrite = {
   "kind": "package-tiers";
   "description"?: string | null;
   "tier_order": number;
+  "max_services"?: number | null;
+  "required_service_ids"?: Array<string>;
+  "excluded_service_ids"?: Array<string>;
 };
 
 export type TokenResponse = {
@@ -350,3 +529,4 @@ export type VisitStatusSummary = {
   "count": number;
   "percentage": number;
 };
+

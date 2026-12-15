@@ -38,11 +38,11 @@
 - Hoàn tác trong cửa sổ `STATUS_UNDO_WINDOW_SECONDS`; sau đó chỉ sửa kèm nhật ký.
 - Hủy lượt `IN_PROGRESS` do sự cố là thao tác nghiệp vụ riêng, không phải hoàn tác trạng thái: bác sĩ nhập lý do, lượt cũ được giữ ở `CANCELLED`; suất gói doanh nghiệp trở lại `AVAILABLE` và bệnh nhân có thể đặt lượt mới. Lượt mới xếp hàng theo thời điểm quay lại; không đổi lịch hoặc vị trí của bệnh nhân khác.
 - Hai người cập nhật đồng thời: dùng khóa lạc quan (cột `version`), trả lỗi xung đột `409`, **không ghi đè**.
-- Với AI, tiến độ chỉ tính dịch vụ `COMPLETED`; thời gian chờ chỉ tính `WAITING` đã check-in QR tại phòng và các lượt `IN_PROGRESS`.
+- Với AI, tiến độ chỉ tính dịch vụ `COMPLETED`; `WAITING` và `IN_PROGRESS` tính vào hàng đợi.
 
 ## 4. Hàng đợi
 
-- **Không có bảng hàng đợi riêng.** Hàng đợi của một điểm gồm bản ghi `WAITING` đã có `patient_arrived_at`, xếp theo ưu tiên rồi thời điểm quét QR phòng. Bản ghi `WAITING` chưa quét QR chưa được tính vào số chờ hoặc danh sách nhân viên.
+- **Không có bảng hàng đợi riêng.** Hàng đợi của một điểm là các bản ghi `WAITING`, xếp theo ưu tiên rồi thời điểm vào hàng.
 - Độ dài hàng đợi, số đang thực hiện, thời gian chờ ước tính là **giá trị dẫn xuất**, tính từ dữ liệu, không lưu trùng.
 - Sức chứa hàng đợi lấy từ cấu hình điểm dịch vụ. Đầy thì không xếp thêm.
 - Xếp vào hàng đợi chỉ qua **một hàm dùng chung** trong tầng service.
@@ -195,9 +195,6 @@ Ghi chú: tên `ExamService` tránh nhầm với tầng `services/` ở backend.
 
 
 ### Tài khoản doanh nghiệp — làm rõ và phê duyệt ngày 01/12/2026
-
-- **Điều chỉnh theo phân công Khánh ngày 14/12/2026:** tài khoản COMPANY tự đăng ký được kích hoạt `ACTIVE` ngay sau khi xác minh OTP demo qua `/auth/verify-company`; không chờ Admin duyệt tài khoản. Quy tắc này thay thế các dòng bên dưới nói rằng tài khoản chỉ đăng nhập sau khi duyệt. Admin vẫn duyệt yêu cầu đăng ký gói khám và đợt khám theo các luồng riêng.
-- Doanh nghiệp cập nhật người đại diện và thông tin liên hệ trực tiếp sau khi xác minh OTP một lần; không cần Admin duyệt. Tên pháp nhân và mã số thuế giữ nguyên, điều chỉnh sai mã số thuế vẫn theo quy trình đối chiếu riêng tại mục 10a.
 
 - Bổ sung vai trò `COMPANY` (Doanh nghiệp), mã tài khoản `DN1…`. Không đồng nhất đăng ký tài khoản với đăng ký gói khám.
 - Doanh nghiệp đăng ký tên đăng nhập, mật khẩu và thông tin pháp nhân/liên hệ, không cần chọn gói. Mật khẩu băm, không lưu vào yêu cầu/nhật ký. Tài khoản `PENDING` chưa đăng nhập được. Trạng thái PENDING/REJECTED được dùng cho tài khoản COMPANY mới, ngoại lệ đối với quy tắc tài khoản nhân viên mục 10.

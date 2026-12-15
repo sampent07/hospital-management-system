@@ -5,9 +5,6 @@ import io
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
-
 from app.core.config import settings
 from app.core.database import get_utc_now
 from app.core.exceptions import (
@@ -16,6 +13,7 @@ from app.core.exceptions import (
     InvalidStatusTransition,
     PermissionDenied,
 )
+from app.core.permissions import ROLE_PERMISSIONS
 from app.core.security import get_password_hash
 from app.models import (
     Account,
@@ -35,9 +33,11 @@ from app.repositories.admin_repository import (
     AdminRepository,
     record_dict,
 )
-from app.schemas.admin import AccountCreate, AccountUpdate, CatalogWrite, RecordFilters
+from app.schemas.admin import AccountCreate, AccountUpdate, CatalogWrite, ConstraintWrite, RecordFilters
 from app.services.queue_service import QueueService
 from app.services.staffing_service import StaffingService
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
 SETTING_LIMITS = {
     "AI_INFERENCE_TIMEOUT_MS": (1, 60000),
@@ -74,7 +74,7 @@ class AdminService:
     def create_account(self, request: AccountCreate, actor_id: str):
         """Tạo tài khoản từ dữ liệu và Admin; trả tài khoản, ném lỗi trùng hoặc phân công."""
         try:
-            self._lock_actor(actor_id)
+            self._lock_actor(actor_id, "staff:manage")
             if request.role == "PATIENT":
                 raise PermissionDenied(
                     "Bệnh nhân tự đăng ký; Admin không tạo tài khoản bệnh nhân."
@@ -233,8 +233,18 @@ class AdminService:
     def update_account(self, account_id: str, request: AccountUpdate, actor_id: str):
         """Cập nhật tài khoản và thu hồi phiên; trả tài khoản, ném lỗi quyền/trạng thái."""
         try:
-            self._lock_actor(actor_id)
             account = self.repo.get(Account, account_id, lock=True)
+            actor = self.repo.get(Account, actor_id, lock=True)
+            if account.role == "PATIENT":
+                permission = "account:manage"
+            elif account.role == "COMPANY":
+                permission = "company:audit" if actor.role == "SYSTEM_ADMIN" else "company:manage"
+            else:
+                permission = "staff:manage"
+            self._lock_actor(actor_id, permission)
+            if actor.role == "SYSTEM_ADMIN" and account.role == "COMPANY":
+                if request.model_fields_set - {"role", "status", "disable_note"} or request.status == "DELETED":
+                    raise PermissionDenied("Hậu kiểm chỉ được khóa hoặc mở tài khoản doanh nghiệp.")
             if account.role == "ADMIN":
                 raise PermissionDenied(
                     "Tài khoản Admin không thuộc phạm vi kiểm soát tài khoản nhân sự."
@@ -449,7 +459,23 @@ class AdminService:
         if resource != request.kind:
             raise ConstraintViolation("Loại dữ liệu không khớp danh mục.")
         try:
-            self._lock_actor(actor_id)
+            permission = {
+                "service-points": "service:manage",
+                "exam-services": "service:manage",
+                "packages": "package:manage",
+                "package-tiers": "package:manage",
+                "companies": "company:manage",
+                "registrations": "company:manage",
+                "constraints": "constraint:package_manage",
+            }[resource]
+            if isinstance(request, ConstraintWrite) and request.scope == "STEP":
+                permission = "constraint:tech_manage"
+            self._lock_actor(actor_id, permission)
+            if resource == "constraints" and record_id:
+                previous_rule = next((rule for rule in self.repo.rules() if rule["constraint_id"] == record_id), None)
+                if previous_rule:
+                    previous_permission = "constraint:tech_manage" if previous_rule["scope"] == "STEP" else "constraint:package_manage"
+                    self._lock_actor(actor_id, previous_permission)
             data = request.model_dump(exclude={"kind"})
             if (
                 resource == "service-points"
@@ -513,6 +539,9 @@ class AdminService:
             for key, value in data.items():
                 if key not in special:
                     setattr(row, key, value)
+            if resource == "constraints":
+                row.updated_by_id = actor_id
+                row.updated_at = get_utc_now()
             self.db.add(row)
             self.db.flush()
             if resource == "packages":
@@ -520,7 +549,7 @@ class AdminService:
             if resource == "constraints":
                 self.repo.replace_rule(row.id, data)
             self.db.flush()
-            if resource in {"packages", "constraints"}:
+            if resource in {"packages", "package-tiers", "constraints"}:
                 issues = self.validate_constraints()["issues"]
                 if issues:
                     raise ConstraintViolation(
@@ -683,6 +712,17 @@ class AdminService:
                     raise ConstraintViolation(
                         "Gói không được chứa dịch vụ đã ngừng hoạt động."
                     )
+        if resource == "package-tiers":
+            required = set(data["required_service_ids"])
+            excluded = set(data["excluded_service_ids"])
+            if required & excluded:
+                raise ConstraintViolation("Dịch vụ không thể vừa bắt buộc vừa bị loại trừ.")
+            if len(required) != len(data["required_service_ids"]) or len(excluded) != len(data["excluded_service_ids"]):
+                raise ConstraintViolation("Mỗi dịch vụ chỉ được khai báo một lần trong cấp độ.")
+            if data["max_services"] is not None and len(required) > data["max_services"]:
+                raise ConstraintViolation("Số dịch vụ bắt buộc vượt giới hạn cấp độ.")
+            for service_id in required | excluded:
+                self.repo.get(ExamService, service_id)
         if resource == "constraints":
             self._validate_rule(data)
         if resource == "registrations":
@@ -810,6 +850,14 @@ class AdminService:
     def _package_issues(package, rules: list[dict]):
         ids = {part.exam_service_id for part in package.service_items}
         issues = []
+        tier = package.tier
+        if tier:
+            if tier.max_services and len(ids) > tier.max_services:
+                issues.append(f"{package.name}: vượt số dịch vụ tối đa của cấp độ.")
+            if not set(tier.required_service_ids or []).issubset(ids):
+                issues.append(f"{package.name}: thiếu dịch vụ bắt buộc của cấp độ.")
+            if set(tier.excluded_service_ids or []) & ids:
+                issues.append(f"{package.name}: chứa dịch vụ bị cấp độ loại trừ.")
         allowed_tiers = {
             r["target_id"]
             for r in rules
@@ -1152,7 +1200,7 @@ class AdminService:
                 f"Giá trị phải nằm trong {low}–{high}; thời gian phải là số nguyên."
             )
         try:
-            self._lock_actor(actor_id)
+            self._lock_actor(actor_id, "system:config")
             row = self.repo.setting(key)
             old = row.value if row else getattr(settings, key)
             if row is None:
@@ -1235,7 +1283,20 @@ class AdminService:
             )
         )
 
-    def _lock_actor(self, actor_id: str):
-        admins = self.repo.active_admins()
-        if not any(account.id == actor_id for account in admins):
-            raise PermissionDenied("Tài khoản quản trị không còn hoạt động.")
+    def system_health(self):
+        """Trả trạng thái kỹ thuật đọc trực tiếp từ DB, AI và WebSocket."""
+        from app.core.websocket import ws_manager
+        from app.integrations.ai_client import AIClient
+
+        return {
+            "database": "HEALTHY" if self.repo.database_alive() else "UNAVAILABLE",
+            "ai_service": "HEALTHY" if AIClient().check_health() else "UNAVAILABLE",
+            "admin_websocket_connections": len(ws_manager.admin_connections),
+            "checked_at": get_utc_now(),
+        }
+
+    def _lock_actor(self, actor_id: str, permission: str):
+        """Khóa tài khoản quản trị và kiểm tra quyền trước khi ghi dữ liệu."""
+        actor = self.repo.get(Account, actor_id, lock=True)
+        if actor.status != "ACTIVE" or permission not in ROLE_PERMISSIONS.get(actor.role, set()):
+            raise PermissionDenied("Tài khoản không còn hoạt động hoặc không có quyền quản lý.")

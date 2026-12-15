@@ -18,11 +18,11 @@ function initialValue(field: FieldSpec, row?: Row): unknown {
   return value ?? (field.type === 'checkbox' ? false : field.type === 'multi' ? [] : field.options?.[0] || '');
 }
 
-function GenericAdminEditor({ resource, row, onClose, onSaved }: { resource: string; row?: Row; onClose: () => void; onSaved: (warnings?: string[]) => void }) {
+function GenericAdminEditor({ resource, row, onClose, onSaved, allowedConstraintScopes }: { resource: string; row?: Row; onClose: () => void; onSaved: (warnings?: string[]) => void; allowedConstraintScopes?: string[] }) {
   const spec = resources[resource];
   const isAccount = ['accounts', 'patient-accounts', 'company-accounts'].includes(resource);
   const fields = isAccount && !row ? accountCreateFields : spec.fields;
-  const [initialForm] = useState<Record<string, unknown>>(() => Object.fromEntries(fields.map(field => [field.key, initialValue(field, row)])));
+  const [initialForm] = useState<Record<string, unknown>>(() => ({ ...Object.fromEntries(fields.map(field => [field.key, initialValue(field, row)])), ...(resource === 'constraints' && !row && allowedConstraintScopes?.length ? { scope: allowedConstraintScopes[0] } : {}) }));
   const [form, setForm] = useState(initialForm);
   const visibleFields = fields.filter(field => !(isAccount && form.role === 'PATIENT' && ['employee_code', 'assigned_service_point_id'].includes(field.key))).filter(field => ['specialty', 'license_number', 'degree_name', 'qualified_service_point_ids'].includes(field.key) ? form.role === 'DOCTOR' : !['date_of_birth', 'gender', 'phone_number'].includes(field.key) || form.role === 'PATIENT');
   const [professionalProfile, setProfessionalProfile] = useState<ProfessionalProfileWrite>();
@@ -55,6 +55,7 @@ function GenericAdminEditor({ resource, row, onClose, onSaved }: { resource: str
     }
     if (isAccount && row && ['specialty', 'license_number', 'degree_name'].includes(field.key)) return { ...field, required: false };
     if (resource !== 'constraints') return field;
+    if (field.key === 'scope' && allowedConstraintScopes) return { ...field, options: allowedConstraintScopes };
     const scope = String(form.scope);
     if (field.key === 'source_id') return { ...field, reference: ['STEP', 'STEP_PACKAGE'].includes(scope) ? 'exam-services' : 'packages' };
     if (field.key === 'target_id') return { ...field, reference: scope === 'STEP' ? 'exam-services' : scope === 'TIER' ? 'package-tiers' : 'packages' };
@@ -69,7 +70,7 @@ function GenericAdminEditor({ resource, row, onClose, onSaved }: { resource: str
       if (isAccount && row && !['role', 'status'].includes(field.key) && JSON.stringify(form[field.key]) === JSON.stringify(initialForm[field.key])) continue;
       const value = form[field.key];
       if (field.type === 'multi' && field.required && (!Array.isArray(value) || value.length === 0)) { setError(`${fieldLabel(field.key)}: ${vi.invalid}`); return; }
-      payload[field.key] = field.type === 'number' ? Number(value) : field.type === 'datetime-local' ? new Date(String(value)).toISOString() : value === '' ? null : value;
+      payload[field.key] = field.type === 'number' ? (value === '' || value === null ? null : Number(value)) : field.type === 'datetime-local' ? new Date(String(value)).toISOString() : value === '' ? null : value;
     }
     if (isAccount && form.role === 'DOCTOR') {
       if (professionalProfile && (!row || professionalDirty)) payload.professional_profile = professionalProfile;
@@ -92,6 +93,6 @@ function GenericAdminEditor({ resource, row, onClose, onSaved }: { resource: str
   return <Modal title={discard ? vi.unsavedTitle : `${row ? vi.edit : vi.add} · ${spec.title}`} onClose={discard ? () => setDiscard(false) : close} busy={busy}><form hidden={discard} onSubmit={submit}><div className="dialog-body"><p className="form-hint">{vi.formHint}</p>{isAccount && !row && <p className="form-hint">{vi.passwordHint}</p>}{loading ? <Loading/> : <div className="form-grid">{isAccount && row && <div className="form-field wide"><label htmlFor="account-id-fixed">{vi.accountId}</label><input id="account-id-fixed" value={String(row.public_code || row.id)} readOnly aria-describedby="account-id-note"/><small id="account-id-note">{vi.accountIdFixed}</small></div>}{visibleFields.filter(field => form.role !== 'DOCTOR' || field.key !== 'assigned_service_point_id').map(renderField)}{isAccount && form.role === 'DOCTOR' && <><DoctorCredentialsEditor doctorId={row ? String(row.id) : undefined} licenseNumber={String(form.license_number || '')} currentPoint={String(row?.assigned_service_point_id || '')} legacyDegree={String(row?.degree_name || '')} onChange={(profile, changed) => { setProfessionalProfile(profile); if (changed) setProfessionalDirty(true); }} onRooms={setEligibleRooms} onLoading={setProfessionalLoading}/>{visibleFields.filter(field => field.key === 'assigned_service_point_id').map(renderField)}<label className="form-field wide">{t.reason}<textarea minLength={3} maxLength={1000} required={String(form.assigned_service_point_id || '') !== String(row?.assigned_service_point_id || '')} value={transferReason} onChange={e => setTransferReason(e.target.value)}/></label></>}</div>}{['DISABLED', 'DELETED'].includes(String(form.status)) && <label className="form-field">{fieldLabel('disable_note')}<textarea required={form.status !== row?.status} value={disableNote} onChange={event => { setDisableNote(event.target.value); setConfirm(false); }} minLength={3} maxLength={1000} disabled={busy}/></label>}{error && <ErrorPanel message={error}/>} {confirm && <div className="confirm-box" role="alert"><strong>{vi.confirm}</strong><p>{resource === 'registrations' ? vi.confirmRegistration : row ? vi.confirmText : vi.confirmCreate}</p>{form.status === 'DELETED' && <p>{vi.deleteNote}</p>}</div>}</div><div className="dialog-footer"><button type="button" className="secondary-button" disabled={busy} onClick={close}>{vi.cancel}</button><button className="primary-button" disabled={busy || loading || professionalLoading}>{busy ? vi.saving : confirm ? vi.confirm : vi.save}</button></div></form>{discard && <><div className="dialog-body"><p>{vi.unsavedText}</p></div><div className="dialog-footer unsaved-actions"><button type="button" className="secondary-button" onClick={() => setDiscard(false)}>{vi.keepEditing}</button><button type="button" className="danger-button" onClick={onClose}>{vi.discardChanges}</button></div></>}</Modal>;
 }
 
-export function AdminEditor(props: { resource: string; row?: Row; onClose: () => void; onSaved: (warnings?: string[]) => void }) {
+export function AdminEditor(props: { resource: string; row?: Row; onClose: () => void; onSaved: (warnings?: string[]) => void; allowedConstraintScopes?: string[] }) {
   return props.resource === 'companies' ? <AdminCompanyEditor {...props}/> : <GenericAdminEditor {...props}/>;
 }
