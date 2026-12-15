@@ -30,6 +30,7 @@ from app.models import (
     Route,
     RouteDecision,
     RouteStep,
+    ServiceEligibilityConstraint,
     ServicePoint,
     StaffMember,
     StepConstraint,
@@ -69,12 +70,14 @@ RULE_MODELS: dict[str, Any] = {
     "TIER": PackageTierConstraint,
     "STEP": StepConstraint,
     "STEP_PACKAGE": StepPackageConstraint,
+    "SERVICE_ELIGIBILITY": ServiceEligibilityConstraint,
 }
 RULE_COLUMNS = {
     "PACKAGE": ("source_package_id", "target_package_id"),
     "TIER": ("package_id", "package_tier_id"),
     "STEP": ("prior_service_id", "later_service_id"),
     "STEP_PACKAGE": ("exam_service_id", "package_id"),
+    "SERVICE_ELIGIBILITY": ("exam_service_id", None),
 }
 
 
@@ -514,11 +517,12 @@ class AdminRepository:
                     row[f"{key}_label"] = reference[1] if reference else row[key]
                     if has_code:
                         row[f"{key}_code"] = reference[2] if reference else None
-        rule_models: dict[str, tuple[Any, Any]] = {
+        rule_models: dict[str, tuple[Any, ...]] = {
             "PACKAGE": (Package, Package),
             "TIER": (Package, PackageTier),
             "STEP": (ExamService, ExamService),
             "STEP_PACKAGE": (ExamService, Package),
+            "SERVICE_ELIGIBILITY": (ExamService,),
         }
         for scope, models in rule_models.items():
             scoped = [row for row in items if row.get("scope") == scope]
@@ -536,7 +540,7 @@ class AdminRepository:
                         )
 
     def rules(self) -> list[dict]:
-        """Đọc bốn loại ràng buộc và chuẩn hóa các khóa tham chiếu."""
+        """Đọc ràng buộc và chuẩn hóa khóa tham chiếu."""
         result = []
         for scope, model in RULE_MODELS.items():
             source, target = RULE_COLUMNS[scope]
@@ -550,12 +554,13 @@ class AdminRepository:
                         "constraint_id": header.id,
                         "scope": scope,
                         "source_id": getattr(rule, source),
-                        "target_id": getattr(rule, target),
-                        "relation_type": rule.relation_type,
+                        "target_id": getattr(rule, target) if target else None,
+                        "relation_type": getattr(rule, "relation_type", "ALLOWED"),
                         "status": header.status,
                         "constraint_level": header.constraint_level,
                         "name": header.name,
                         "package_tier_id": getattr(rule, "package_tier_id", None),
+                        "condition_json": getattr(rule, "condition_json", None),
                     }
                 )
         return result
@@ -569,11 +574,14 @@ class AdminRepository:
         data = {
             "constraint_id": constraint_id,
             source: values["source_id"],
-            target: values["target_id"],
-            "relation_type": values["relation_type"],
         }
+        if target:
+            data[target] = values["target_id"]
+            data["relation_type"] = values["relation_type"]
         if scope == "STEP_PACKAGE":
             data["package_tier_id"] = values.get("package_tier_id")
+        if scope in {"TIER", "SERVICE_ELIGIBILITY"}:
+            data["condition_json"] = values.get("condition_json")
         self.db.add(RULE_MODELS[scope](**data))
 
     def replace_services(self, package: Package, service_ids: list[str]):

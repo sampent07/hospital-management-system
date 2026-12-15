@@ -1,5 +1,24 @@
-from typing import List, Optional
-from pydantic import BaseModel, Field
+from typing import List, Literal, Optional
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+
+class ServiceEligibilityCondition(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    allowed_genders: list[Literal["MALE", "FEMALE", "OTHER"]] = Field(default_factory=list)
+    allowed_marital_statuses: list[Literal["SINGLE", "MARRIED", "DIVORCED"]] = Field(default_factory=list)
+    min_age: int | None = Field(default=None, ge=0, le=150, strict=True)
+    max_age: int | None = Field(default=None, ge=0, le=150, strict=True)
+    visit_types: list[Literal["PACKAGE", "SYMPTOM_ORDER"]] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_conditions(self):
+        """Kiểm tra có điều kiện đối tượng và khoảng tuổi hợp lệ."""
+        if not (self.allowed_genders or self.allowed_marital_statuses or self.min_age is not None or self.max_age is not None):
+            raise ValueError("Cần ít nhất một điều kiện giới tính, tuổi hoặc tình trạng hôn nhân.")
+        if self.min_age is not None and self.max_age is not None and self.min_age > self.max_age:
+            raise ValueError("Tuổi tối thiểu phải nhỏ hơn hoặc bằng tuổi tối đa.")
+        return self
 
 
 class ExamServiceItemResponse(BaseModel):
@@ -8,6 +27,8 @@ class ExamServiceItemResponse(BaseModel):
     name: str
     category: str
     has_result_waiting: bool
+    stage_level: int = 2
+    parallel_group: Optional[str] = None
     default_service_point_id: str
     service_point_name: Optional[str] = None
 

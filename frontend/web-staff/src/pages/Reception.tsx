@@ -1,14 +1,24 @@
 import { apiFetch as fetch } from '../session';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { UserCheck, Sparkles, CheckCircle2, Search, Plus, User, FileText, HeartPulse } from 'lucide-react';
-import { Package, Patient, Account, MedicalRecord } from '../types';
+import { Package, Patient, Account, MedicalRecord, ExamService } from '../types';
 import { PatientDetailModal } from '../components/PatientDetailModal';
 import { RouteSupportModal } from '../components/RouteSupportModal';
+import { formatFacilityDateTime } from '../utils/formatTime';
+import { vi } from '../i18n/vi';
 
 interface ReceptionProps {
   packages: Package[];
-  onCreateVisit: (patientId: string, packageId?: string, isPriority?: boolean) => Promise<void>;
+  services: ExamService[];
+  onCreateVisit: (patientId: string, packageId?: string, isPriority?: boolean) => Promise<string>;
+  onCheckInAppointment: (appointmentCode: string) => Promise<ReceivedVisit & { routeError: string | null }>;
+  onRetryAppointmentRoute: (visitId: string) => Promise<string | null>;
   currentAccount?: Account;
+}
+
+interface ReceivedVisit {
+  id: string;
+  patientName: string;
 }
 
 interface PatientPayload {
@@ -45,6 +55,19 @@ interface MedicalRecordPayload {
   created_at?: MedicalRecord['createdAt'];
 }
 
+interface UpcomingCompanyAppointment {
+  appointment_id: string;
+  appointment_code: string;
+  appointment_time: string;
+  patient_id: string;
+  patient_name: string;
+  employee_code?: string | null;
+  department?: string | null;
+  company_name: string;
+  package_name: string;
+  status: string;
+}
+
 function normalizePatient(p: PatientPayload): Patient {
   return {
     id: p.id,
@@ -68,7 +91,16 @@ function normalizePatient(p: PatientPayload): Patient {
   };
 }
 
-export const Reception: React.FC<ReceptionProps> = ({ packages, onCreateVisit, currentAccount }) => {
+export const Reception: React.FC<ReceptionProps> = ({ packages, services, onCreateVisit, onCheckInAppointment, onRetryAppointmentRoute, currentAccount }) => {
+  const [activeTab, setActiveTab] = useState<'individual' | 'company'>('individual');
+  const [companyAppointments, setCompanyAppointments] = useState<UpcomingCompanyAppointment[]>([]);
+  const [loadingCompanyAppointments, setLoadingCompanyAppointments] = useState(false);
+  const [companyAppointmentsError, setCompanyAppointmentsError] = useState('');
+  const [appointmentCode, setAppointmentCode] = useState('');
+  const [checkingInCode, setCheckingInCode] = useState(false);
+  const [checkInError, setCheckInError] = useState('');
+  const [appointmentVisit, setAppointmentVisit] = useState<ReceivedVisit | null>(null);
+  const [appointmentRouteError, setAppointmentRouteError] = useState<string | null>(null);
   const authHeaderStr = `Bearer mock-token:${currentAccount?.role || 'COORDINATOR'}:${currentAccount?.id || 'acc-02-coord'}`;
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [patientId, setPatientId] = useState<string>('pat-01-hung');
@@ -77,7 +109,7 @@ export const Reception: React.FC<ReceptionProps> = ({ packages, onCreateVisit, c
   const [isPriority, setIsPriority] = useState<boolean>(false);
   const [isCreated, setIsCreated] = useState<boolean>(false);
   const [createdInfo, setCreatedInfo] = useState<string | null>(null);
-  const [lastCreatedVisitId, setLastCreatedVisitId] = useState<string | null>(null);
+  const [lastCreatedVisit, setLastCreatedVisit] = useState<ReceivedVisit | null>(null);
   const [isSearching, setIsSearching] = useState<boolean>(false);
   const [searchResults, setSearchResults] = useState<Patient[]>([]);
 
@@ -85,7 +117,7 @@ export const Reception: React.FC<ReceptionProps> = ({ packages, onCreateVisit, c
   const [selectedPatientForModal, setSelectedPatientForModal] = useState<string | null>(null);
 
   // Modal hỗ trợ lộ trình
-  const [showRouteSupport, setShowRouteSupport] = useState<boolean>(false);
+  const [routeSupportVisit, setRouteSupportVisit] = useState<ReceivedVisit | null>(null);
 
   // Form tạo bệnh nhân mới
   const [showNewPatientForm, setShowNewPatientForm] = useState<boolean>(false);
@@ -96,6 +128,49 @@ export const Reception: React.FC<ReceptionProps> = ({ packages, onCreateVisit, c
   const [newCccd, setNewCccd] = useState<string>('');
   const [newAddress, setNewAddress] = useState<string>('');
   const [isCreatingPatient, setIsCreatingPatient] = useState<boolean>(false);
+
+  const loadCompanyAppointments = async () => {
+    setLoadingCompanyAppointments(true);
+    setCompanyAppointmentsError('');
+    try {
+      const response = await fetch('/api/v1/company-appointments/upcoming');
+      if (!response.ok) throw new Error('Không thể tải lịch hẹn doanh nghiệp sắp tới.');
+      setCompanyAppointments(await response.json() as UpcomingCompanyAppointment[]);
+    } catch (error) {
+      setCompanyAppointmentsError(error instanceof Error ? error.message : 'Không thể tải lịch hẹn.');
+    } finally {
+      setLoadingCompanyAppointments(false);
+    }
+  };
+
+  useEffect(() => { void loadCompanyAppointments(); }, []);
+
+  const handleAppointmentCheckIn = async (code: string) => {
+    setCheckingInCode(true);
+    setCheckInError('');
+    setAppointmentVisit(null);
+    setAppointmentRouteError(null);
+    try {
+      const visit = await onCheckInAppointment(code.trim().toUpperCase());
+      setAppointmentCode('');
+      setAppointmentVisit(visit);
+      setAppointmentRouteError(visit.routeError);
+    } catch (error) {
+      setCheckInError(error instanceof Error ? error.message : 'Không thể check-in lịch hẹn.');
+    } finally {
+      void loadCompanyAppointments();
+      setCheckingInCode(false);
+    }
+  };
+
+  const retryAppointmentRoute = async (visitId: string) => {
+    setCheckingInCode(true);
+    try {
+      setAppointmentRouteError(await onRetryAppointmentRoute(visitId));
+    } finally {
+      setCheckingInCode(false);
+    }
+  };
 
   // Tìm kiếm bệnh nhân theo SĐT hoặc CCCD
   const handleSearchPatient = async (e: React.FormEvent) => {
@@ -169,10 +244,9 @@ export const Reception: React.FC<ReceptionProps> = ({ packages, onCreateVisit, c
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await onCreateVisit(patientId, selectedPackageId || undefined, isPriority);
+      const visitId = await onCreateVisit(patientId, selectedPackageId || undefined, isPriority);
       setIsCreated(true);
-      const generatedCode = `VK-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-001`;
-      setLastCreatedVisitId(generatedCode);
+      setLastCreatedVisit({ id: visitId, patientName });
       setCreatedInfo(`Tiếp nhận thành công! Lượt khám đã được tạo và kích hoạt lộ trình khám thông minh.`);
       setTimeout(() => setIsCreated(false), 5000);
     } catch {
@@ -182,6 +256,39 @@ export const Reception: React.FC<ReceptionProps> = ({ packages, onCreateVisit, c
 
   return (
     <div className="p-6 max-w-5xl mx-auto space-y-6">
+      <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-5">
+        <form className="flex flex-wrap gap-2" onSubmit={event => { event.preventDefault(); if (appointmentCode.trim()) void handleAppointmentCheckIn(appointmentCode); }}>
+          <label className="sr-only" htmlFor="appointment-check-in-code">Mã QR hoặc mã lịch hẹn cá nhân/doanh nghiệp</label>
+          <input id="appointment-check-in-code" className="min-w-64 flex-1 rounded-lg border px-3 py-2 font-mono" value={appointmentCode} onChange={event => setAppointmentCode(event.target.value)} placeholder="Nhập mã lịch hẹn cá nhân hoặc doanh nghiệp" maxLength={40}/>
+          <button className="primary-button" disabled={checkingInCode || !appointmentCode.trim()}>{checkingInCode ? 'Đang check-in…' : 'Check-in lịch hẹn'}</button>
+        </form>
+        <p className="text-sm text-slate-600">{vi.receptionCheckIn.scanHelp}</p>
+        {checkInError && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{checkInError}</p>}
+        {appointmentVisit && appointmentRouteError && (
+          <div className="space-y-2">
+            <p role="alert" className="text-sm text-amber-900">
+              {vi.receptionCheckIn.checkedInWithoutRoute} {appointmentRouteError}
+            </p>
+            <button type="button" className="secondary-button" disabled={checkingInCode}
+              onClick={() => void retryAppointmentRoute(appointmentVisit.id)}>
+              {vi.receptionCheckIn.retryRoute}
+            </button>
+          </div>
+        )}
+        {appointmentVisit && !appointmentRouteError && (
+          <div className="flex flex-wrap items-center gap-3">
+            <p role="status" className="text-sm text-green-800">{vi.receptionCheckIn.success}</p>
+            <button type="button" className="secondary-button" onClick={() => setRouteSupportVisit(appointmentVisit)}>
+              {vi.consultation.viewRoute}
+            </button>
+          </div>
+        )}
+      </section>
+      <div className="flex gap-2" role="tablist" aria-label="Loại tiếp nhận">
+        <button type="button" role="tab" aria-selected={activeTab === 'individual'} className={activeTab === 'individual' ? 'primary-button' : 'secondary-button'} onClick={() => setActiveTab('individual')}>Tiếp nhận trực tiếp</button>
+        <button type="button" role="tab" aria-selected={activeTab === 'company'} className={activeTab === 'company' ? 'primary-button' : 'secondary-button'} onClick={() => setActiveTab('company')}>Lịch hẹn doanh nghiệp</button>
+      </div>
+      {activeTab === 'individual' && <>
       {/* Khối tìm kiếm bệnh nhân */}
       <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
         <div className="flex items-center justify-between">
@@ -364,10 +471,10 @@ export const Reception: React.FC<ReceptionProps> = ({ packages, onCreateVisit, c
               <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
               <span>{createdInfo}</span>
             </div>
-            {lastCreatedVisitId && (
+            {lastCreatedVisit && (
               <button
                 type="button"
-                onClick={() => setShowRouteSupport(true)}
+                onClick={() => setRouteSupportVisit(lastCreatedVisit)}
                 className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-lg text-xs transition-all shadow-sm flex items-center gap-1.5"
               >
                 <HeartPulse className="w-3.5 h-3.5" />
@@ -450,6 +557,17 @@ export const Reception: React.FC<ReceptionProps> = ({ packages, onCreateVisit, c
           </button>
         </form>
       </div>
+      </>}
+
+      {activeTab === 'company' && <section className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5" role="tabpanel" aria-label="Lịch hẹn doanh nghiệp">
+        <div><h2 className="text-lg font-bold text-slate-900">Lịch hẹn doanh nghiệp sắp tới</h2><p className="text-sm text-slate-600">Chỉ hiển thị lịch thuộc đợt đã được bệnh viện duyệt.</p></div>
+        <button type="button" className="secondary-button" disabled={loadingCompanyAppointments} onClick={() => void loadCompanyAppointments()}>Làm mới</button>
+        {companyAppointmentsError && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{companyAppointmentsError}</p>}
+        {loadingCompanyAppointments ? <p role="status">Đang tải lịch hẹn…</p> : companyAppointments.length === 0 ? <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">Không có lịch hẹn doanh nghiệp sắp tới.</p> : <div className="space-y-3">{companyAppointments.map(item => <article key={item.appointment_id} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4">
+          <div><h3 className="font-bold">{item.patient_name}{item.employee_code ? ` · ${item.employee_code}` : ''}</h3><p className="text-sm text-slate-600">{item.company_name} · {item.package_name}</p><p className="text-sm text-slate-600">{formatFacilityDateTime(item.appointment_time)}{item.department ? ` · ${item.department}` : ''}</p><p className="font-mono text-xs text-slate-500">Mã lịch: {item.appointment_code}</p></div>
+          <button type="button" className="primary-button" disabled={checkingInCode} onClick={() => void handleAppointmentCheckIn(item.appointment_code)}>Check-in &amp; tạo lượt khám</button>
+        </article>)}</div>}
+      </section>}
 
       {/* Modal chi tiết hồ sơ bệnh nhân */}
       {selectedPatientForModal && (
@@ -461,12 +579,13 @@ export const Reception: React.FC<ReceptionProps> = ({ packages, onCreateVisit, c
       )}
 
       {/* Modal hỗ trợ lộ trình khám */}
-      {showRouteSupport && lastCreatedVisitId && (
+      {routeSupportVisit && (
         <RouteSupportModal
           isOpen={true}
-          onClose={() => setShowRouteSupport(false)}
-          visitId={lastCreatedVisitId}
-          patientName={patientName}
+          onClose={() => setRouteSupportVisit(null)}
+          visitId={routeSupportVisit.id}
+          patientName={routeSupportVisit.patientName}
+          services={services}
         />
       )}
     </div>

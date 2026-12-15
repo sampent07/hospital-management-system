@@ -10,6 +10,7 @@ from app.schemas.patient import (
     AppointmentCreateRequest,
     AppointmentResponse,
     CheckInRequest,
+    CompanyAppointmentReceptionItem,
     HealthRecordTabResponse,
     ImagingPacsItemResponse,
     LabResultItemResponse,
@@ -47,7 +48,7 @@ from app.schemas.patient import (
 )
 from app.schemas.route import RouteResponse
 from app.schemas.queue import PatientQueueSummary
-from app.schemas.visit import VisitResponse
+from app.schemas.visit import ArrivalConfirmationRequest, VisitProgressResponse, VisitResponse
 from app.services.patient_service import PatientService
 from app.services.route_service import RouteService
 from app.services.queue_service import QueueService
@@ -62,6 +63,45 @@ class StaffMedicalRecordCreate(BaseModel):
     medical_history: str | None = None
     family_history: str | None = None
     allergies: str | None = None
+
+
+@router.post(
+    "/patients/me/visits/{visit_id}/progress/{progress_id}/confirm-arrival",
+    response_model=VisitProgressResponse,
+    summary="Bệnh nhân xác nhận đã đến đúng điểm dịch vụ",
+)
+async def confirm_patient_arrival(
+    visit_id: str,
+    progress_id: str,
+    req: ArrivalConfirmationRequest,
+    payload: dict = Depends(require_permission("progress:confirm_arrival")),
+    db: Session = Depends(get_db),
+):
+    """Ghi nhận sự có mặt đúng phòng; không bắt đầu hay hoàn tất lượt khám."""
+    from app.services.visit_service import VisitService
+
+    return await VisitService(db).confirm_patient_arrival(
+        progress_id, payload["sub"], req, expected_visit_id=visit_id
+    )
+
+
+@router.get("/company-appointments/upcoming", response_model=List[CompanyAppointmentReceptionItem], summary="Lịch hẹn doanh nghiệp sắp tới cho quầy tiếp nhận")
+def list_upcoming_company_appointments(
+    payload: dict = Depends(require_permission("appointment:manage")),
+    db: Session = Depends(get_db),
+):
+    """Lấy danh sách nhân viên có lịch trong các đợt doanh nghiệp đã được duyệt."""
+    return PatientService(db).list_upcoming_company_appointments()
+
+
+@router.post("/appointments/check-in", response_model=VisitResponse, summary="Lễ tân check-in bằng mã lịch cá nhân hoặc doanh nghiệp")
+def staff_check_in_appointment(
+    req: CheckInRequest,
+    payload: dict = Depends(require_permission("appointment:manage")),
+    db: Session = Depends(get_db),
+):
+    """Tạo lượt khám và đánh dấu USED cho suất doanh nghiệp nếu có."""
+    return PatientService(db).staff_check_in_appointment(payload["sub"], req.appointment_code)
 
 
 @router.get("/patients", response_model=List[PatientProfileResponse])

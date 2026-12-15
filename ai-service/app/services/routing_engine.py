@@ -26,7 +26,6 @@ class RoutingEngine:
                 confidence=1.0,
                 estimated_total_duration_seconds=0,
                 steps=[],
-                is_fallback=False
             )
 
         # Tính điểm chi phí cho từng hoạt động dựa trên:
@@ -68,12 +67,9 @@ class RoutingEngine:
 
         return RecalculateRouteResponse(
             model_version=self.version,
-            suggestion_source="AI_RL",
-            method_label="Học tăng cường (RL Inference)",
             confidence=0.92,
             estimated_total_duration_seconds=accumulated_seconds,
             steps=steps,
-            is_fallback=False
         )
 
 

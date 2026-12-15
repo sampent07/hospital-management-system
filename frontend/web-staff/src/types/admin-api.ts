@@ -103,11 +103,12 @@ export type ConstraintWrite = {
   "kind": "constraints";
   "description"?: string | null;
   "constraint_level"?: "STRICT" | "WARNING";
-  "scope": "PACKAGE" | "TIER" | "STEP" | "STEP_PACKAGE";
+  "scope": "PACKAGE" | "TIER" | "STEP" | "STEP_PACKAGE" | "SERVICE_ELIGIBILITY";
   "relation_type": "MUTEX" | "REQUIRED" | "INCLUDES" | "PRECEDES" | "ALLOWED" | "EXCLUDED";
   "source_id": string;
-  "target_id": string;
+  "target_id"?: string | null;
   "package_tier_id"?: string | null;
+  "condition_json"?: Record<string, JsonValue> | null;
   "status"?: "ACTIVE" | "DISABLED";
 };
 
@@ -170,6 +171,8 @@ export type ExamServiceWrite = {
   "description"?: string | null;
   "default_service_point_id": string;
   "has_result_waiting"?: boolean;
+  "stage_level"?: number;
+  "parallel_group"?: string | null;
   "status"?: "ACTIVE" | "DISABLED";
 };
 

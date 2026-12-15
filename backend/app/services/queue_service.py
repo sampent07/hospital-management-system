@@ -1,8 +1,11 @@
 from typing import Dict, List, Any
 from sqlalchemy.orm import Session
 from app.models.service import ServicePoint
+from app.core.arrival_codes import make_arrival_code, make_arrival_qr_payload
+from app.core.database import get_utc_now, get_facility_tz
+from app.core.exceptions import ResourceNotFound
 from app.repositories.queue_repository import QueueRepository
-from app.schemas.queue import ServicePointQueueSummary, QueuePatientItem, PatientQueueSummary
+from app.schemas.queue import ServicePointQueueSummary, QueuePatientItem, PatientQueueSummary, ServicePointArrivalCode
 
 
 class QueueService:
@@ -110,4 +113,21 @@ class QueueService:
             waiting_patients=[QueuePatientItem(**p) for p in patient_buckets["waiting"]],
             in_progress_patients=[QueuePatientItem(**p) for p in patient_buckets["in_progress"]],
             recently_completed_patients=[QueuePatientItem(**p) for p in patient_buckets["completed"]]
+        )
+
+    def get_arrival_code(self, service_point_id: str) -> ServicePointArrivalCode:
+        """Lấy mã PIN và QR của phòng có hiệu lực đến hết ngày theo múi giờ cơ sở."""
+        point = self.db.query(ServicePoint).filter(ServicePoint.id == service_point_id, ServicePoint.status == "ACTIVE").first()
+        if not point:
+            raise ResourceNotFound("ServicePoint", service_point_id)
+        from datetime import datetime, time, timedelta, timezone
+
+        today = get_utc_now().astimezone(get_facility_tz()).date()
+        valid_until = datetime.combine(today + timedelta(days=1), time.min, tzinfo=get_facility_tz()).astimezone(timezone.utc)
+        return ServicePointArrivalCode(
+            service_point_id=point.id,
+            service_point_code=point.code,
+            room_code=make_arrival_code(point.code, today),
+            qr_payload=make_arrival_qr_payload(point.code, today),
+            valid_until=valid_until,
         )

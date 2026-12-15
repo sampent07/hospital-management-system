@@ -102,6 +102,16 @@ class PackageTierConstraint(Base):
     condition_json = Column(JSON, nullable=True)
 
 
+class ServiceEligibilityConstraint(Base):
+    """Điều kiện đối tượng áp dụng cho một dịch vụ, kể cả khi khám lẻ."""
+
+    __tablename__ = "service_eligibility_constraints"
+
+    constraint_id = Column(String(36), ForeignKey("constraints.id"), primary_key=True)
+    exam_service_id = Column(String(36), ForeignKey("exam_services.id"), nullable=False, index=True)
+    condition_json = Column(JSON, nullable=False)
+
+
 class StepConstraint(Base):
     """Ràng buộc thứ tự/phụ thuộc giữa các bước khám (Dịch vụ trước -> Dịch vụ sau)."""
 

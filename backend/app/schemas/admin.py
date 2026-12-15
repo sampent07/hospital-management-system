@@ -15,6 +15,7 @@ from pydantic import (
 )
 
 from app.schemas.staffing import ProfessionalProfileWrite
+from app.schemas.package import ServiceEligibilityCondition
 
 Name = Annotated[str, Field(min_length=1, max_length=150)]
 Identifier = Annotated[str, Field(min_length=1, max_length=36)]
@@ -48,6 +49,8 @@ class ExamServiceWrite(NamedWrite):
     description: str | None = Field(default=None, max_length=2000)
     default_service_point_id: Identifier
     has_result_waiting: bool = False
+    stage_level: int = Field(default=2, ge=1, le=3)
+    parallel_group: str | None = Field(default=None, max_length=80)
     status: Status = "ACTIVE"
 
 
@@ -129,14 +132,29 @@ class ConstraintWrite(NamedWrite):
     kind: Literal["constraints"]
     description: str | None = Field(default=None, max_length=2000)
     constraint_level: Literal["STRICT", "WARNING"] = "STRICT"
-    scope: Literal["PACKAGE", "TIER", "STEP", "STEP_PACKAGE"]
+    scope: Literal["PACKAGE", "TIER", "STEP", "STEP_PACKAGE", "SERVICE_ELIGIBILITY"]
     relation_type: Literal[
         "MUTEX", "REQUIRED", "INCLUDES", "PRECEDES", "ALLOWED", "EXCLUDED"
     ]
     source_id: Identifier
-    target_id: Identifier
+    target_id: Identifier | None = None
     package_tier_id: Identifier | None = None
+    condition_json: dict[str, JsonValue] | None = None
     status: Status = "ACTIVE"
+
+    @model_validator(mode="after")
+    def validate_scope(self):
+        """Kiểm tra khóa tham chiếu và cấu hình theo loại ràng buộc."""
+        if self.scope == "SERVICE_ELIGIBILITY":
+            if self.relation_type != "ALLOWED" or self.target_id is not None or self.package_tier_id is not None:
+                raise ValueError("Ràng buộc đối tượng chỉ tham chiếu một dịch vụ với quan hệ áp dụng.")
+            if not self.description:
+                raise ValueError("Cần nhập mô tả ràng buộc để bác sĩ biết lý do.")
+            condition = ServiceEligibilityCondition.model_validate(self.condition_json or {})
+            self.condition_json = condition.model_dump(exclude_defaults=True)
+        elif not self.target_id:
+            raise ValueError("Cần chọn đối tượng đích của ràng buộc.")
+        return self
 
 
 CatalogWrite = Annotated[

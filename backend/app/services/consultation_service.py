@@ -25,7 +25,7 @@ class ConsultationService:
         self.visits = VisitService(db)
         self.clinical = ClinicalService(db)
 
-    def _validate(self, visit_id, draft, doctor_id):
+    def _validate(self, visit_id, draft, doctor_id, *, lock_progress=False):
         visit = self.visits.require_current_visit(doctor_id, visit_id)
         if visit.status in {"COMPLETED", "CANCELLED"}:
             raise ConstraintViolation("Lượt khám đã đóng, không thể lưu phiếu mới.")
@@ -34,26 +34,17 @@ class ConsultationService:
                 "Vui lòng nhập nhận định tương ứng với mã ICD-10."
             )
         current = self.visits.current_consultation(doctor_id)
-        if current.id != draft.progress_id or current.version != draft.expected_version:
+        if lock_progress and current:
+            current = self.visits.progress_repo.lock_progress(current.id)
+        if not current or current.status != "IN_PROGRESS" or current.id != draft.progress_id or current.version != draft.expected_version:
             raise ConcurrentUpdateError()
-        requested = set(draft.service_ids)
-        if draft.package_id:
-            package = self.repo.package(draft.package_id)
-            if not package or package.status != "ACTIVE" or not package.service_items:
-                raise ConstraintViolation(
-                    "Gói khám không hợp lệ hoặc không có dịch vụ."
-                )
-            requested |= {item.exam_service_id for item in package.service_items}
-        services = self.repo.services(requested)
-        if {s.id for s in services} != requested or any(
-            s.status != "ACTIVE" or s.default_service_point.status != "ACTIVE"
-            for s in services
-        ):
-            raise ConstraintViolation("Dịch vụ hoặc phòng khám không hoạt động.")
+        services = []
+        if draft.service_ids or draft.package_id:
+            orders = OrderService(self.db)
+            orders.require_doctor(doctor_id)
+            services, _ = orders.validate_order(visit, draft.service_ids, draft.package_id)
+        requested = {service.id for service in services}
         existing = {item.exam_service_id for item in visit.progress_items}
-        for rule in OrderService(self.db).repo.exclusions():
-            if {rule.prior_service_id, rule.later_service_id} <= existing | requested:
-                raise ConstraintViolation("Chỉ định vi phạm ràng buộc loại trừ.")
         now = get_utc_now()
         if draft.follow_up:
             if (
@@ -233,7 +224,7 @@ class ConsultationService:
                     sheet_type=receipt.details["sheet_type"],
                 )
             visit, current, _services, final = self._validate(
-                visit_id, draft, doctor_id
+                visit_id, draft, doctor_id, lock_progress=True,
             )
             if draft.service_ids or draft.package_id:
                 OrderService(self.db).order_services(

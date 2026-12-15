@@ -1,4 +1,21 @@
 export const vi = {
+  consultation: {
+    viewRoute: 'Xem lộ trình khám',
+    parallelGroup: 'Nhóm có thể thực hiện song song',
+  },
+  receptionCheckIn: {
+    scanHelp: 'Đặt con trỏ vào ô mã lịch để quét bằng đầu đọc QR hoặc nhập mã trên phiếu hẹn.',
+    success: 'Đã check-in lịch hẹn và khởi tạo lộ trình khám.',
+    checkedInWithoutRoute: 'Đã check-in lịch hẹn. Chưa tạo được lộ trình ban đầu.',
+    routeUnavailable: 'Không thể kết nối với dịch vụ lộ trình.',
+    retryRoute: 'Thử tạo lại lộ trình',
+  },
+  routeSupport: {
+    fallback: 'Nguồn lộ trình: Dự phòng',
+    recalculationTitle: 'Tính lại lộ trình khám',
+    recalculating: 'Đang tính lại lộ trình…',
+    recalculate: 'Tính lại lộ trình',
+  },
   companyBatchApprovals: {
     nav: 'Duyệt đợt khám đoàn',
     title: 'Duyệt đợt khám doanh nghiệp',

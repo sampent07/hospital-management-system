@@ -1,0 +1,711 @@
+{
+  "exam_services": [
+    {
+      "code": "DV-TIEP-NHAN",
+      "name": "Tiếp nhận & Xác nhận hồ sơ khám",
+      "service_point_code": "SP-REC",
+      "stage_level": 1,
+      "parallel_group": null,
+      "avg_duration_seconds": 180
+    },
+    {
+      "code": "DV-SINH-HIEU",
+      "name": "Đo sinh hiệu & Chỉ số cơ thể (BMI)",
+      "service_point_code": "SP-REC",
+      "stage_level": 1,
+      "parallel_group": null,
+      "avg_duration_seconds": 180
+    },
+    {
+      "code": "DV-LAY-MAU-MAU",
+      "name": "Lấy mẫu máu xét nghiệm",
+      "service_point_code": "SP-LAB",
+      "stage_level": 1,
+      "parallel_group": "PG-NHIN-AN-MUC1",
+      "avg_duration_seconds": 240
+    },
+    {
+      "code": "DV-SA-BUNG",
+      "name": "Siêu âm ổ bụng tổng quát",
+      "service_point_code": "SP-US",
+      "stage_level": 1,
+      "parallel_group": "PG-NHIN-AN-MUC1",
+      "avg_duration_seconds": 600
+    },
+    {
+      "code": "DV-NUOC-TIEU",
+      "name": "Tổng phân tích nước tiểu",
+      "service_point_code": "SP-LAB",
+      "stage_level": 1,
+      "parallel_group": null,
+      "avg_duration_seconds": 240
+    },
+    {
+      "code": "DV-XN-MAU",
+      "name": "Tổng phân tích tế bào máu (CBC)",
+      "service_point_code": "SP-LAB",
+      "stage_level": 1,
+      "parallel_group": "PG-PHAN-TICH-MAU",
+      "avg_duration_seconds": 240
+    },
+    {
+      "code": "DV-DUONG-HUYET",
+      "name": "Xét nghiệm đường huyết",
+      "service_point_code": "SP-LAB",
+      "stage_level": 1,
+      "parallel_group": "PG-PHAN-TICH-MAU",
+      "avg_duration_seconds": 240
+    },
+    {
+      "code": "DV-MO-MAU",
+      "name": "Xét nghiệm bộ mỡ máu",
+      "service_point_code": "SP-LAB",
+      "stage_level": 1,
+      "parallel_group": "PG-PHAN-TICH-MAU",
+      "avg_duration_seconds": 240
+    },
+    {
+      "code": "DV-CHUC-NANG-GAN",
+      "name": "Xét nghiệm chức năng gan",
+      "service_point_code": "SP-LAB",
+      "stage_level": 1,
+      "parallel_group": "PG-PHAN-TICH-MAU",
+      "avg_duration_seconds": 240
+    },
+    {
+      "code": "DV-CHUC-NANG-THAN",
+      "name": "Xét nghiệm chức năng thận",
+      "service_point_code": "SP-LAB",
+      "stage_level": 1,
+      "parallel_group": "PG-PHAN-TICH-MAU",
+      "avg_duration_seconds": 240
+    },
+    {
+      "code": "DV-XQ-NGUC",
+      "name": "Chụp X-quang ngực thẳng",
+      "service_point_code": "SP-XRAY",
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP",
+      "avg_duration_seconds": 360
+    },
+    {
+      "code": "DV-DIEN-TIM",
+      "name": "Điện tâm đồ (ECG)",
+      "service_point_code": "SP-ECG",
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP",
+      "avg_duration_seconds": 420
+    },
+    {
+      "code": "DV-SA-TUYEN-GIAP",
+      "name": "Siêu âm tuyến giáp",
+      "service_point_code": "SP-US",
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP",
+      "avg_duration_seconds": 480
+    },
+    {
+      "code": "DV-SA-VU",
+      "name": "Siêu âm tuyến vú",
+      "service_point_code": "SP-US",
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP",
+      "avg_duration_seconds": 600
+    },
+    {
+      "code": "DV-SA-TIEN-LIET",
+      "name": "Siêu âm tuyến tiền liệt",
+      "service_point_code": "SP-US",
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP",
+      "avg_duration_seconds": 480
+    },
+    {
+      "code": "DV-NOI",
+      "name": "Khám Nội tổng quát",
+      "service_point_code": "SP-INT",
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP",
+      "avg_duration_seconds": 600
+    },
+    {
+      "code": "DV-MAT",
+      "name": "Khám chuyên khoa Mắt",
+      "service_point_code": "SP-EYE",
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP",
+      "avg_duration_seconds": 480
+    },
+    {
+      "code": "DV-TMH",
+      "name": "Khám Tai Mũi Họng",
+      "service_point_code": "SP-ENT",
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP",
+      "avg_duration_seconds": 480
+    },
+    {
+      "code": "DV-RHM",
+      "name": "Khám Răng Hàm Mặt",
+      "service_point_code": "SP-DENT",
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP",
+      "avg_duration_seconds": 600
+    },
+    {
+      "code": "DV-DA-LIEU",
+      "name": "Khám Da liễu",
+      "service_point_code": "SP-DERM",
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP",
+      "avg_duration_seconds": 600
+    },
+    {
+      "code": "DV-CO-XUONG",
+      "name": "Khám Cơ Xương Khớp",
+      "service_point_code": "SP-MSK",
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP",
+      "avg_duration_seconds": 720
+    },
+    {
+      "code": "DV-PHU-KHOA",
+      "name": "Khám Phụ khoa",
+      "service_point_code": "SP-GYN",
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP",
+      "avg_duration_seconds": 600
+    },
+    {
+      "code": "DV-TIM-MACH",
+      "name": "Khám chuyên khoa Tim mạch",
+      "service_point_code": "SP-CARD",
+      "stage_level": 2,
+      "parallel_group": null,
+      "avg_duration_seconds": 900
+    },
+    {
+      "code": "DV-HO-HAP",
+      "name": "Khám chuyên khoa Hô hấp",
+      "service_point_code": "SP-RESP",
+      "stage_level": 2,
+      "parallel_group": null,
+      "avg_duration_seconds": 720
+    },
+    {
+      "code": "DV-KET-LUAN",
+      "name": "Khám tổng hợp & Tư vấn kết luận sức khỏe",
+      "service_point_code": "SP-INT",
+      "stage_level": 3,
+      "parallel_group": null,
+      "avg_duration_seconds": 600
+    },
+    {
+      "code": "DV-DINH-DUONG",
+      "name": "Tư vấn Dinh dưỡng",
+      "service_point_code": "SP-NUTR",
+      "stage_level": 3,
+      "parallel_group": null,
+      "avg_duration_seconds": 900
+    }
+  ],
+  "service_constraints": [
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-TIEP-NHAN",
+      "target_code": "DV-SINH-HIEU",
+      "condition": "visit_includes(DV-TIEP-NHAN) && visit_includes(DV-SINH-HIEU)",
+      "description": "Cần hoàn tất Tiếp nhận & Xác nhận hồ sơ khám (DV-TIEP-NHAN) trước khi Đo sinh hiệu & Chỉ số cơ thể (DV-SINH-HIEU) để định danh đúng bệnh nhân và khởi tạo lượt khám. Đây là quy tắc cấu hình hỗ trợ điều phối luồng, không thay thế quyết định chuyên môn."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-TIEP-NHAN",
+      "target_code": "DV-LAY-MAU-MAU",
+      "condition": "visit_includes(DV-TIEP-NHAN) && visit_includes(DV-LAY-MAU-MAU)",
+      "description": "Hoàn tất Tiếp nhận hồ sơ (DV-TIEP-NHAN) trước khi Lấy mẫu máu xét nghiệm (DV-LAY-MAU-MAU) nhằm xác nhận đúng gói khám/chỉ định và kiểm tra tình trạng nhịn ăn khi có xét nghiệm chuyển hóa. Quy tắc cấu hình hỗ trợ nhân viên phân luồng."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-TIEP-NHAN",
+      "target_code": "DV-SA-BUNG",
+      "condition": "visit_includes(DV-TIEP-NHAN) && visit_includes(DV-SA-BUNG)",
+      "description": "Hoàn tất Tiếp nhận hồ sơ (DV-TIEP-NHAN) trước khi Siêu âm ổ bụng tổng quát (DV-SA-BUNG) để xác nhận chỉ định và hướng dẫn chuẩn bị (nhịn ăn hoặc uống nước giữ bàng quang tùy yêu cầu). Quy tắc cấu hình hỗ trợ điều phối."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-TIEP-NHAN",
+      "target_code": "DV-NUOC-TIEU",
+      "condition": "visit_includes(DV-TIEP-NHAN) && visit_includes(DV-NUOC-TIEU)",
+      "description": "Hoàn tất Tiếp nhận hồ sơ (DV-TIEP-NHAN) trước khi Tổng phân tích nước tiểu (DV-NUOC-TIEU) để cấp mã mẫu và hướng dẫn lấy mẫu nước tiểu giữa dòng đúng quy trình. Quy tắc cấu hình hỗ trợ nhân viên."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-SINH-HIEU",
+      "target_code": "DV-NOI",
+      "condition": "visit_includes(DV-SINH-HIEU) && visit_includes(DV-NOI)",
+      "description": "Hoàn tất Đo sinh hiệu & Chỉ số cơ thể (DV-SINH-HIEU) trước khi Khám Nội tổng quát (DV-NOI) để bác sĩ có sẵn chỉ số mạch, huyết áp, chiều cao, cân nặng và BMI khi thăm khám. Quy tắc cấu hình hỗ trợ điều phối, không thay thế quyết định chuyên môn."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-SINH-HIEU",
+      "target_code": "DV-MAT",
+      "condition": "visit_includes(DV-SINH-HIEU) && visit_includes(DV-MAT)",
+      "description": "Hoàn tất Đo sinh hiệu (DV-SINH-HIEU) trước khi Khám chuyên khoa Mắt (DV-MAT) nhằm đảm bảo sàng lọc thể trạng ban đầu và đồng bộ thông số nền trước khi vào phòng khám chuyên khoa. Quy tắc cấu hình hỗ trợ điều phối."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-SINH-HIEU",
+      "target_code": "DV-TMH",
+      "condition": "visit_includes(DV-SINH-HIEU) && visit_includes(DV-TMH)",
+      "description": "Hoàn tất Đo sinh hiệu (DV-SINH-HIEU) trước khi Khám Tai Mũi Họng (DV-TMH) để ghi nhận thông số sinh tồn ban đầu phục vụ đánh giá lâm sàng. Quy tắc cấu hình hỗ trợ nhân viên."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-SINH-HIEU",
+      "target_code": "DV-RHM",
+      "condition": "visit_includes(DV-SINH-HIEU) && visit_includes(DV-RHM)",
+      "description": "Hoàn tất Đo sinh hiệu (DV-SINH-HIEU) trước khi Khám Răng Hàm Mặt (DV-RHM) để bác sĩ nắm các chỉ số sinh tồn (đặc biệt huyết áp) trước khi thăm khám. Quy tắc cấu hình hỗ trợ nhân viên."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-SINH-HIEU",
+      "target_code": "DV-DA-LIEU",
+      "condition": "visit_includes(DV-SINH-HIEU) && visit_includes(DV-DA-LIEU)",
+      "description": "Hoàn tất Đo sinh hiệu (DV-SINH-HIEU) trước khi Khám Da liễu (DV-DA-LIEU) để đồng bộ dữ liệu sinh hiệu đầu vào trước các bước khám lâm sàng. Quy tắc cấu hình hỗ trợ điều phối."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-SINH-HIEU",
+      "target_code": "DV-CO-XUONG",
+      "condition": "visit_includes(DV-SINH-HIEU) && visit_includes(DV-CO-XUONG)",
+      "description": "Hoàn tất Đo sinh hiệu (DV-SINH-HIEU) trước khi Khám Cơ Xương Khớp (DV-CO-XUONG) để bác sĩ có dữ liệu cân nặng, BMI và mạch/huyết áp khi đánh giá vận động. Quy tắc cấu hình hỗ trợ nhân viên."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-SINH-HIEU",
+      "target_code": "DV-PHU-KHOA",
+      "condition": "visit_includes(DV-SINH-HIEU) && visit_includes(DV-PHU-KHOA)",
+      "description": "Hoàn tất Đo sinh hiệu (DV-SINH-HIEU) trước khi Khám Phụ khoa (DV-PHU-KHOA) nhằm cung cấp chỉ số huyết áp, mạch, cân nặng ban đầu cho bác sĩ chuyên khoa. Quy tắc cấu hình hỗ trợ nhân viên."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-SINH-HIEU",
+      "target_code": "DV-TIM-MACH",
+      "condition": "visit_includes(DV-SINH-HIEU) && visit_includes(DV-TIM-MACH)",
+      "description": "Bắt buộc hoàn tất Đo sinh hiệu (DV-SINH-HIEU) trước khi Khám chuyên khoa Tim mạch (DV-TIM-MACH) để bác sĩ có chỉ số huyết áp, mạch và BMI. Quy tắc cấu hình hỗ trợ nhân viên, không thay thế quyết định chuyên môn."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-SINH-HIEU",
+      "target_code": "DV-HO-HAP",
+      "condition": "visit_includes(DV-SINH-HIEU) && visit_includes(DV-HO-HAP)",
+      "description": "Hoàn tất Đo sinh hiệu (DV-SINH-HIEU) trước khi Khám chuyên khoa Hô hấp (DV-HO-HAP) để có chỉ số nền trước khi thăm khám chuyên khoa. Quy tắc cấu hình hỗ trợ điều phối."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-LAY-MAU-MAU",
+      "target_code": "DV-XN-MAU",
+      "condition": "visit_includes(DV-LAY-MAU-MAU) && visit_includes(DV-XN-MAU)",
+      "description": "Phải hoàn tất Lấy mẫu máu xét nghiệm (DV-LAY-MAU-MAU) trước khi thực hiện phân tích Tổng phân tích tế bào máu (DV-XN-MAU). Quy tắc cấu hình phản ánh phụ thuộc mẫu vật lý."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-LAY-MAU-MAU",
+      "target_code": "DV-DUONG-HUYET",
+      "condition": "visit_includes(DV-LAY-MAU-MAU) && visit_includes(DV-DUONG-HUYET)",
+      "description": "Phải hoàn tất Lấy mẫu máu xét nghiệm (DV-LAY-MAU-MAU) trước khi phân tích Xét nghiệm đường huyết (DV-DUONG-HUYET) khi hai dịch vụ cùng có trong lượt khám (khuyến cáo nhịn ăn tùy chỉ định). Quy tắc cấu hình hỗ trợ quy trình xét nghiệm."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-LAY-MAU-MAU",
+      "target_code": "DV-MO-MAU",
+      "condition": "visit_includes(DV-LAY-MAU-MAU) && visit_includes(DV-MO-MAU)",
+      "description": "Phải hoàn tất Lấy mẫu máu xét nghiệm (DV-LAY-MAU-MAU) trước khi phân tích Xét nghiệm bộ mỡ máu (DV-MO-MAU) từ mẫu máu thu được. Quy tắc cấu hình hỗ trợ quy trình xét nghiệm."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-LAY-MAU-MAU",
+      "target_code": "DV-CHUC-NANG-GAN",
+      "condition": "visit_includes(DV-LAY-MAU-MAU) && visit_includes(DV-CHUC-NANG-GAN)",
+      "description": "Phải hoàn tất Lấy mẫu máu xét nghiệm (DV-LAY-MAU-MAU) trước khi phân tích Xét nghiệm chức năng gan (DV-CHUC-NANG-GAN). Quy tắc cấu hình hỗ trợ quy trình xét nghiệm."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-LAY-MAU-MAU",
+      "target_code": "DV-CHUC-NANG-THAN",
+      "condition": "visit_includes(DV-LAY-MAU-MAU) && visit_includes(DV-CHUC-NANG-THAN)",
+      "description": "Phải hoàn tất Lấy mẫu máu xét nghiệm (DV-LAY-MAU-MAU) trước khi phân tích Xét nghiệm chức năng thận (DV-CHUC-NANG-THAN). Quy tắc cấu hình hỗ trợ quy trình xét nghiệm."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-DIEN-TIM",
+      "target_code": "DV-TIM-MACH",
+      "condition": "visit_includes(DV-DIEN-TIM) && visit_includes(DV-TIM-MACH)",
+      "description": "Khi bệnh nhân có cả Điện tâm đồ (DV-DIEN-TIM) và Khám chuyên khoa Tim mạch (DV-TIM-MACH), ưu tiên đo ECG trước để bác sĩ tim mạch đọc bản ghi điện tim ngay trong buổi khám. Quy tắc cấu hình hỗ trợ điều phối, bác sĩ có thể điều chỉnh khi cần."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-XQ-NGUC",
+      "target_code": "DV-HO-HAP",
+      "condition": "visit_includes(DV-XQ-NGUC) && visit_includes(DV-HO-HAP)",
+      "description": "Khi bệnh nhân có cả Chụp X-quang ngực thẳng (DV-XQ-NGUC) và Khám chuyên khoa Hô hấp (DV-HO-HAP), thực hiện chụp X-quang trước để bác sĩ hô hấp có hình ảnh đối chiếu. Quy tắc cấu hình hỗ trợ điều phối, không thay thế quyết định chuyên môn."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-SINH-HIEU",
+      "target_code": "DV-KET-LUAN",
+      "condition": "visit_includes(DV-SINH-HIEU) && visit_includes(DV-KET-LUAN)",
+      "description": "Bước Khám tổng hợp & Tư vấn kết luận sức khỏe (DV-KET-LUAN) ở Mức 3 chỉ mở sau khi hoàn tất Đo sinh hiệu (DV-SINH-HIEU) và các kết quả liên quan. Quy tắc cấu hình hỗ trợ điều phối."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-XN-MAU",
+      "target_code": "DV-KET-LUAN",
+      "condition": "visit_includes(DV-XN-MAU) && visit_includes(DV-KET-LUAN)",
+      "description": "Khi lượt khám có Tổng phân tích tế bào máu (DV-XN-MAU), cần có kết quả trước khi Khám tổng hợp & Tư vấn kết luận (DV-KET-LUAN) để bác sĩ đánh giá toàn diện. Quy tắc cấu hình hỗ trợ nhân viên."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-DUONG-HUYET",
+      "target_code": "DV-KET-LUAN",
+      "condition": "visit_includes(DV-DUONG-HUYET) && visit_includes(DV-KET-LUAN)",
+      "description": "Khi lượt khám có Xét nghiệm đường huyết (DV-DUONG-HUYET), cần hoàn tất có kết quả trước bước Khám tổng hợp & Tư vấn kết luận (DV-KET-LUAN). Quy tắc cấu hình hỗ trợ nhân viên."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-MO-MAU",
+      "target_code": "DV-KET-LUAN",
+      "condition": "visit_includes(DV-MO-MAU) && visit_includes(DV-KET-LUAN)",
+      "description": "Khi lượt khám có Xét nghiệm bộ mỡ máu (DV-MO-MAU), cần hoàn tất có kết quả trước bước Khám tổng hợp & Tư vấn kết luận (DV-KET-LUAN). Quy tắc cấu hình hỗ trợ nhân viên."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-CHUC-NANG-GAN",
+      "target_code": "DV-KET-LUAN",
+      "condition": "visit_includes(DV-CHUC-NANG-GAN) && visit_includes(DV-KET-LUAN)",
+      "description": "Khi lượt khám có Xét nghiệm chức năng gan (DV-CHUC-NANG-GAN), cần có kết quả trước bước Khám tổng hợp & Tư vấn kết luận (DV-KET-LUAN). Quy tắc cấu hình hỗ trợ nhân viên."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-CHUC-NANG-THAN",
+      "target_code": "DV-KET-LUAN",
+      "condition": "visit_includes(DV-CHUC-NANG-THAN) && visit_includes(DV-KET-LUAN)",
+      "description": "Khi lượt khám có Xét nghiệm chức năng thận (DV-CHUC-NANG-THAN), cần có kết quả trước bước Khám tổng hợp & Tư vấn kết luận (DV-KET-LUAN). Quy tắc cấu hình hỗ trợ nhân viên."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-NUOC-TIEU",
+      "target_code": "DV-KET-LUAN",
+      "condition": "visit_includes(DV-NUOC-TIEU) && visit_includes(DV-KET-LUAN)",
+      "description": "Khi lượt khám có Tổng phân tích nước tiểu (DV-NUOC-TIEU), cần hoàn tất có kết quả trước bước Khám tổng hợp & Tư vấn kết luận (DV-KET-LUAN). Quy tắc cấu hình hỗ trợ nhân viên."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-SA-BUNG",
+      "target_code": "DV-KET-LUAN",
+      "condition": "visit_includes(DV-SA-BUNG) && visit_includes(DV-KET-LUAN)",
+      "description": "Khi lượt khám có Siêu âm ổ bụng tổng quát (DV-SA-BUNG), cần có kết quả siêu âm trước khi Khám tổng hợp & Tư vấn kết luận (DV-KET-LUAN). Quy tắc cấu hình hỗ trợ nhân viên."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-XQ-NGUC",
+      "target_code": "DV-KET-LUAN",
+      "condition": "visit_includes(DV-XQ-NGUC) && visit_includes(DV-KET-LUAN)",
+      "description": "Khi lượt khám có Chụp X-quang ngực thẳng (DV-XQ-NGUC) và không bị loại trừ, cần có kết quả X-quang trước khi Khám tổng hợp & Tư vấn kết luận (DV-KET-LUAN). Quy tắc cấu hình hỗ trợ nhân viên."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-DIEN-TIM",
+      "target_code": "DV-KET-LUAN",
+      "condition": "visit_includes(DV-DIEN-TIM) && visit_includes(DV-KET-LUAN)",
+      "description": "Khi lượt khám có Điện tâm đồ (DV-DIEN-TIM), cần hoàn tất trước khi Khám tổng hợp & Tư vấn kết luận (DV-KET-LUAN) để bác sĩ tổng hợp nguy cơ tim mạch. Quy tắc cấu hình hỗ trợ nhân viên."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-SA-TUYEN-GIAP",
+      "target_code": "DV-KET-LUAN",
+      "condition": "visit_includes(DV-SA-TUYEN-GIAP) && visit_includes(DV-KET-LUAN)",
+      "description": "Khi lượt khám có Siêu âm tuyến giáp (DV-SA-TUYEN-GIAP), cần có kết quả trước khi Khám tổng hợp & Tư vấn kết luận (DV-KET-LUAN). Quy tắc cấu hình hỗ trợ nhân viên."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-SA-VU",
+      "target_code": "DV-KET-LUAN",
+      "condition": "visit_includes(DV-SA-VU) && visit_includes(DV-KET-LUAN)",
+      "description": "Khi lượt khám có Siêu âm tuyến vú (DV-SA-VU), cần có kết quả trước khi Khám tổng hợp & Tư vấn kết luận (DV-KET-LUAN). Quy tắc cấu hình hỗ trợ nhân viên."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-SA-TIEN-LIET",
+      "target_code": "DV-KET-LUAN",
+      "condition": "visit_includes(DV-SA-TIEN-LIET) && visit_includes(DV-KET-LUAN)",
+      "description": "Khi lượt khám có Siêu âm tuyến tiền liệt (DV-SA-TIEN-LIET), cần có kết quả trước khi Khám tổng hợp & Tư vấn kết luận (DV-KET-LUAN). Quy tắc cấu hình hỗ trợ nhân viên."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-NOI",
+      "target_code": "DV-KET-LUAN",
+      "condition": "visit_includes(DV-NOI) && visit_includes(DV-KET-LUAN)",
+      "description": "Khi lượt khám có Khám Nội tổng quát (DV-NOI) tách riêng với bước kết luận, hoàn tất Khám Nội trước bước Khám tổng hợp & Tư vấn kết luận (DV-KET-LUAN). Quy tắc cấu hình hỗ trợ nhân viên."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-MAT",
+      "target_code": "DV-KET-LUAN",
+      "condition": "visit_includes(DV-MAT) && visit_includes(DV-KET-LUAN)",
+      "description": "Khi lượt khám có Khám chuyên khoa Mắt (DV-MAT), hoàn tất khám mắt trước bước Khám tổng hợp & Tư vấn kết luận (DV-KET-LUAN) để tổng hợp hồ sơ sức khỏe. Quy tắc cấu hình hỗ trợ nhân viên."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-TMH",
+      "target_code": "DV-KET-LUAN",
+      "condition": "visit_includes(DV-TMH) && visit_includes(DV-KET-LUAN)",
+      "description": "Khi lượt khám có Khám Tai Mũi Họng (DV-TMH), hoàn tất trước bước Khám tổng hợp & Tư vấn kết luận (DV-KET-LUAN). Quy tắc cấu hình hỗ trợ nhân viên."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-RHM",
+      "target_code": "DV-KET-LUAN",
+      "condition": "visit_includes(DV-RHM) && visit_includes(DV-KET-LUAN)",
+      "description": "Khi lượt khám có Khám Răng Hàm Mặt (DV-RHM), hoàn tất trước bước Khám tổng hợp & Tư vấn kết luận (DV-KET-LUAN). Quy tắc cấu hình hỗ trợ nhân viên."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-DA-LIEU",
+      "target_code": "DV-KET-LUAN",
+      "condition": "visit_includes(DV-DA-LIEU) && visit_includes(DV-KET-LUAN)",
+      "description": "Khi lượt khám có Khám Da liễu (DV-DA-LIEU), hoàn tất trước bước Khám tổng hợp & Tư vấn kết luận (DV-KET-LUAN). Quy tắc cấu hình hỗ trợ nhân viên."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-CO-XUONG",
+      "target_code": "DV-KET-LUAN",
+      "condition": "visit_includes(DV-CO-XUONG) && visit_includes(DV-KET-LUAN)",
+      "description": "Khi lượt khám có Khám Cơ Xương Khớp (DV-CO-XUONG), hoàn tất trước bước Khám tổng hợp & Tư vấn kết luận (DV-KET-LUAN). Quy tắc cấu hình hỗ trợ nhân viên."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-PHU-KHOA",
+      "target_code": "DV-KET-LUAN",
+      "condition": "visit_includes(DV-PHU-KHOA) && visit_includes(DV-KET-LUAN)",
+      "description": "Khi lượt khám có Khám Phụ khoa (DV-PHU-KHOA), hoàn tất trước bước Khám tổng hợp & Tư vấn kết luận (DV-KET-LUAN). Quy tắc cấu hình hỗ trợ nhân viên."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-TIM-MACH",
+      "target_code": "DV-KET-LUAN",
+      "condition": "visit_includes(DV-TIM-MACH) && visit_includes(DV-KET-LUAN)",
+      "description": "Khi lượt khám có Khám chuyên khoa Tim mạch (DV-TIM-MACH), hoàn tất trước bước Khám tổng hợp & Tư vấn kết luận (DV-KET-LUAN) để bác sĩ tổng hợp khuyến cáo cuối cùng. Quy tắc cấu hình hỗ trợ nhân viên."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-HO-HAP",
+      "target_code": "DV-KET-LUAN",
+      "condition": "visit_includes(DV-HO-HAP) && visit_includes(DV-KET-LUAN)",
+      "description": "Khi lượt khám có Khám chuyên khoa Hô hấp (DV-HO-HAP), hoàn tất trước bước Khám tổng hợp & Tư vấn kết luận (DV-KET-LUAN). Quy tắc cấu hình hỗ trợ nhân viên."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-SINH-HIEU",
+      "target_code": "DV-DINH-DUONG",
+      "condition": "visit_includes(DV-SINH-HIEU) && visit_includes(DV-DINH-DUONG)",
+      "description": "Cần hoàn tất Đo sinh hiệu & Chỉ số cơ thể BMI (DV-SINH-HIEU) trước khi Tư vấn Dinh dưỡng (DV-DINH-DUONG) để làm căn cứ đánh giá thể trạng. Quy tắc cấu hình hỗ trợ nhân viên."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-DUONG-HUYET",
+      "target_code": "DV-DINH-DUONG",
+      "condition": "visit_includes(DV-DUONG-HUYET) && visit_includes(DV-DINH-DUONG)",
+      "description": "Khi lượt khám có Xét nghiệm đường huyết (DV-DUONG-HUYET), cần có kết quả trước khi Tư vấn Dinh dưỡng (DV-DINH-DUONG) để xây dựng chế độ ăn phù hợp. Quy tắc cấu hình hỗ trợ nhân viên."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-MO-MAU",
+      "target_code": "DV-DINH-DUONG",
+      "condition": "visit_includes(DV-MO-MAU) && visit_includes(DV-DINH-DUONG)",
+      "description": "Khi lượt khám có Xét nghiệm bộ mỡ máu (DV-MO-MAU), cần có kết quả trước khi Tư vấn Dinh dưỡng (DV-DINH-DUONG) để điều chỉnh khẩu phần lipid hợp lý. Quy tắc cấu hình hỗ trợ nhân viên."
+    },
+    {
+      "type": "PRECEDENCE",
+      "source_code": "DV-KET-LUAN",
+      "target_code": "DV-DINH-DUONG",
+      "condition": "visit_includes(DV-KET-LUAN) && visit_includes(DV-DINH-DUONG)",
+      "description": "Khi có cả Khám tổng hợp & Tư vấn kết luận (DV-KET-LUAN) và Tư vấn Dinh dưỡng (DV-DINH-DUONG), tư vấn dinh dưỡng thực hiện sau khi có đánh giá tổng thể sức khỏe. Quy tắc cấu hình hỗ trợ điều phối."
+    },
+    {
+      "type": "PARALLEL_GROUP",
+      "source_code": "DV-LAY-MAU-MAU",
+      "target_code": "DV-SA-BUNG",
+      "condition": "parallel_group == 'PG-NHIN-AN-MUC1'",
+      "description": "Lấy mẫu máu xét nghiệm (DV-LAY-MAU-MAU) và Siêu âm ổ bụng tổng quát (DV-SA-BUNG) cùng thuộc nhóm nhịn ăn Mức 1 (PG-NHIN-AN-MUC1), có thể hoán đổi thứ tự thực hiện trước khi bệnh nhân ăn sáng tùy theo độ dài hàng đợi tại phòng xét nghiệm và phòng siêu âm."
+    },
+    {
+      "type": "PARALLEL_GROUP",
+      "source_code": "DV-XN-MAU",
+      "target_code": "DV-DUONG-HUYET",
+      "condition": "parallel_group == 'PG-PHAN-TICH-MAU'",
+      "description": "Tổng phân tích tế bào máu (DV-XN-MAU) và Xét nghiệm đường huyết (DV-DUONG-HUYET) thuộc nhóm phân tích mẫu máu song song (PG-PHAN-TICH-MAU) sau khi đã lấy mẫu, không ràng buộc thứ tự trước–sau giữa hai chỉ số."
+    },
+    {
+      "type": "PARALLEL_GROUP",
+      "source_code": "DV-XN-MAU",
+      "target_code": "DV-MO-MAU",
+      "condition": "parallel_group == 'PG-PHAN-TICH-MAU'",
+      "description": "Tổng phân tích tế bào máu (DV-XN-MAU) và Xét nghiệm bộ mỡ máu (DV-MO-MAU) thuộc nhóm phân tích mẫu máu song song (PG-PHAN-TICH-MAU), thực hiện đồng thời trên mẫu bệnh phẩm đã lấy."
+    },
+    {
+      "type": "PARALLEL_GROUP",
+      "source_code": "DV-XN-MAU",
+      "target_code": "DV-CHUC-NANG-GAN",
+      "condition": "parallel_group == 'PG-PHAN-TICH-MAU'",
+      "description": "Tổng phân tích tế bào máu (DV-XN-MAU) và Xét nghiệm chức năng gan (DV-CHUC-NANG-GAN) thuộc nhóm phân tích mẫu máu song song (PG-PHAN-TICH-MAU), không phụ thuộc thứ tự thực hiện lẫn nhau."
+    },
+    {
+      "type": "PARALLEL_GROUP",
+      "source_code": "DV-XN-MAU",
+      "target_code": "DV-CHUC-NANG-THAN",
+      "condition": "parallel_group == 'PG-PHAN-TICH-MAU'",
+      "description": "Tổng phân tích tế bào máu (DV-XN-MAU) và Xét nghiệm chức năng thận (DV-CHUC-NANG-THAN) thuộc nhóm phân tích mẫu máu song song (PG-PHAN-TICH-MAU), không phụ thuộc thứ tự thực hiện lẫn nhau."
+    },
+    {
+      "type": "PARALLEL_GROUP",
+      "source_code": "DV-DIEN-TIM",
+      "target_code": "DV-XQ-NGUC",
+      "condition": "parallel_group == 'PG-MUC2-DOC-LAP'",
+      "description": "Điện tâm đồ (DV-DIEN-TIM) và Chụp X-quang ngực thẳng (DV-XQ-NGUC) cùng thuộc nhóm cận lâm sàng/chuyên khoa độc lập Mức 2 (PG-MUC2-DOC-LAP), có thể hoán đổi thứ tự linh hoạt theo phòng vắng hơn để giảm thời gian chờ."
+    },
+    {
+      "type": "PARALLEL_GROUP",
+      "source_code": "DV-NOI",
+      "target_code": "DV-DIEN-TIM",
+      "condition": "parallel_group == 'PG-MUC2-DOC-LAP'",
+      "description": "Khám Nội tổng quát (DV-NOI) và Điện tâm đồ (DV-DIEN-TIM) cùng thuộc nhóm Mức 2 độc lập (PG-MUC2-DOC-LAP), điều phối viên và hệ thống gợi ý lộ trình có thể xếp linh hoạt theo tải hàng đợi (lưu ý bác sĩ kết luận tổng hợp ở Mức 3)."
+    },
+    {
+      "type": "PARALLEL_GROUP",
+      "source_code": "DV-NOI",
+      "target_code": "DV-XQ-NGUC",
+      "condition": "parallel_group == 'PG-MUC2-DOC-LAP'",
+      "description": "Khám Nội tổng quát (DV-NOI) và Chụp X-quang ngực thẳng (DV-XQ-NGUC) cùng thuộc nhóm Mức 2 độc lập (PG-MUC2-DOC-LAP), có thể hoán đổi thứ tự tùy hàng đợi thực tế."
+    },
+    {
+      "type": "PARALLEL_GROUP",
+      "source_code": "DV-NOI",
+      "target_code": "DV-SA-TUYEN-GIAP",
+      "condition": "parallel_group == 'PG-MUC2-DOC-LAP'",
+      "description": "Khám Nội tổng quát (DV-NOI) và Siêu âm tuyến giáp (DV-SA-TUYEN-GIAP) cùng thuộc nhóm Mức 2 độc lập (PG-MUC2-DOC-LAP), có thể thực hiện trước hoặc sau nhau tùy độ trống phòng."
+    },
+    {
+      "type": "PARALLEL_GROUP",
+      "source_code": "DV-NOI",
+      "target_code": "DV-SA-VU",
+      "condition": "parallel_group == 'PG-MUC2-DOC-LAP'",
+      "description": "Khám Nội tổng quát (DV-NOI) và Siêu âm tuyến vú (DV-SA-VU) cùng thuộc nhóm Mức 2 độc lập (PG-MUC2-DOC-LAP), có thể hoán đổi thứ tự linh hoạt theo tải phòng khám."
+    },
+    {
+      "type": "PARALLEL_GROUP",
+      "source_code": "DV-NOI",
+      "target_code": "DV-SA-TIEN-LIET",
+      "condition": "parallel_group == 'PG-MUC2-DOC-LAP'",
+      "description": "Khám Nội tổng quát (DV-NOI) và Siêu âm tuyến tiền liệt (DV-SA-TIEN-LIET) cùng thuộc nhóm Mức 2 độc lập (PG-MUC2-DOC-LAP), có thể hoán đổi thứ tự linh hoạt theo tải phòng."
+    },
+    {
+      "type": "PARALLEL_GROUP",
+      "source_code": "DV-NOI",
+      "target_code": "DV-MAT",
+      "condition": "parallel_group == 'PG-MUC2-DOC-LAP'",
+      "description": "Khám Nội tổng quát (DV-NOI) và Khám chuyên khoa Mắt (DV-MAT) cùng thuộc nhóm chuyên khoa độc lập Mức 2 (PG-MUC2-DOC-LAP), không phụ thuộc kết quả của nhau nên có thể hoán đổi thứ tự theo hàng đợi."
+    },
+    {
+      "type": "PARALLEL_GROUP",
+      "source_code": "DV-NOI",
+      "target_code": "DV-TMH",
+      "condition": "parallel_group == 'PG-MUC2-DOC-LAP'",
+      "description": "Khám Nội tổng quát (DV-NOI) và Khám Tai Mũi Họng (DV-TMH) cùng thuộc nhóm chuyên khoa độc lập Mức 2 (PG-MUC2-DOC-LAP), cho phép điều phối linh hoạt theo phòng ít người chờ."
+    },
+    {
+      "type": "PARALLEL_GROUP",
+      "source_code": "DV-NOI",
+      "target_code": "DV-RHM",
+      "condition": "parallel_group == 'PG-MUC2-DOC-LAP'",
+      "description": "Khám Nội tổng quát (DV-NOI) và Khám Răng Hàm Mặt (DV-RHM) cùng thuộc nhóm chuyên khoa độc lập Mức 2 (PG-MUC2-DOC-LAP), có thể hoán đổi thứ tự linh hoạt."
+    },
+    {
+      "type": "PARALLEL_GROUP",
+      "source_code": "DV-NOI",
+      "target_code": "DV-DA-LIEU",
+      "condition": "parallel_group == 'PG-MUC2-DOC-LAP'",
+      "description": "Khám Nội tổng quát (DV-NOI) và Khám Da liễu (DV-DA-LIEU) cùng thuộc nhóm chuyên khoa độc lập Mức 2 (PG-MUC2-DOC-LAP), không phụ thuộc thứ tự thực hiện."
+    },
+    {
+      "type": "PARALLEL_GROUP",
+      "source_code": "DV-NOI",
+      "target_code": "DV-CO-XUONG",
+      "condition": "parallel_group == 'PG-MUC2-DOC-LAP'",
+      "description": "Khám Nội tổng quát (DV-NOI) và Khám Cơ Xương Khớp (DV-CO-XUONG) cùng thuộc nhóm chuyên khoa độc lập Mức 2 (PG-MUC2-DOC-LAP), có thể hoán đổi thứ tự theo tải phòng."
+    },
+    {
+      "type": "PARALLEL_GROUP",
+      "source_code": "DV-NOI",
+      "target_code": "DV-PHU-KHOA",
+      "condition": "parallel_group == 'PG-MUC2-DOC-LAP'",
+      "description": "Khám Nội tổng quát (DV-NOI) và Khám Phụ khoa (DV-PHU-KHOA) cùng thuộc nhóm chuyên khoa độc lập Mức 2 (PG-MUC2-DOC-LAP), có thể hoán đổi thứ tự linh hoạt khi đủ điều kiện đối tượng."
+    },
+    {
+      "type": "PARALLEL_GROUP",
+      "source_code": "DV-DIEN-TIM",
+      "target_code": "DV-MAT",
+      "condition": "parallel_group == 'PG-MUC2-DOC-LAP'",
+      "description": "Điện tâm đồ (DV-DIEN-TIM) và Khám chuyên khoa Mắt (DV-MAT) cùng thuộc nhóm Mức 2 độc lập (PG-MUC2-DOC-LAP), cho phép hoán đổi thứ tự thực hiện để tối ưu thời gian chờ."
+    },
+    {
+      "type": "PARALLEL_GROUP",
+      "source_code": "DV-MAT",
+      "target_code": "DV-TMH",
+      "condition": "parallel_group == 'PG-MUC2-DOC-LAP'",
+      "description": "Khám chuyên khoa Mắt (DV-MAT) và Khám Tai Mũi Họng (DV-TMH) cùng thuộc nhóm chuyên khoa độc lập Mức 2 (PG-MUC2-DOC-LAP), hoàn toàn độc lập kết quả và có thể đảo thứ tự tùy hàng đợi."
+    },
+    {
+      "type": "PARALLEL_GROUP",
+      "source_code": "DV-TMH",
+      "target_code": "DV-RHM",
+      "condition": "parallel_group == 'PG-MUC2-DOC-LAP'",
+      "description": "Khám Tai Mũi Họng (DV-TMH) và Khám Răng Hàm Mặt (DV-RHM) cùng thuộc nhóm chuyên khoa độc lập Mức 2 (PG-MUC2-DOC-LAP), có thể thực hiện theo thứ tự phòng nào vắng trước."
+    },
+    {
+      "type": "EXCLUSION",
+      "source_code": "DV-XQ-NGUC",
+      "target_code": "DV-XQ-NGUC",
+      "condition": "patient.is_pregnant == true || patient.pregnancy_suspected == true",
+      "description": "Cảnh báo loại trừ hoặc tạm hoãn Chụp X-quang ngực thẳng (DV-XQ-NGUC) khi bệnh nhân đang mang thai hoặc nghi ngờ mang thai nhằm tránh phơi nhiễm tia X cho thai nhi. Đây là quy tắc cấu hình hỗ trợ sàng lọc cho điều phối viên và bác sĩ; mọi quyết định thay thế hoặc chỉ định thực tế do bác sĩ chuyên môn quyết định."
+    },
+    {
+      "type": "EXCLUSION",
+      "source_code": "DV-PHU-KHOA",
+      "target_code": "DV-PHU-KHOA",
+      "condition": "patient.gender != 'FEMALE'",
+      "description": "Loại trừ dịch vụ Khám Phụ khoa (DV-PHU-KHOA) khi giới tính hồ sơ của bệnh nhân không phải Nữ. Quy tắc cấu hình hỗ trợ nhân viên đối chiếu điều kiện đối tượng khi chọn gói khám hoặc chỉ định bổ sung, không thay thế quyết định chuyên môn."
+    },
+    {
+      "type": "EXCLUSION",
+      "source_code": "DV-SA-VU",
+      "target_code": "DV-SA-VU",
+      "condition": "patient.gender != 'FEMALE' && visit.visit_type == 'PACKAGE'",
+      "description": "Loại trừ Siêu âm tuyến vú (DV-SA-VU) trong cấu hình gói khám tổng quát định kỳ khi giới tính hồ sơ không phải Nữ. Quy tắc cấu hình hỗ trợ lọc danh mục gói phù hợp đối tượng; trường hợp người bệnh nam có triệu chứng lâm sàng đặc biệt vẫn do bác sĩ khám và chỉ định riêng nếu cần."
+    },
+    {
+      "type": "EXCLUSION",
+      "source_code": "DV-SA-TIEN-LIET",
+      "target_code": "DV-SA-TIEN-LIET",
+      "condition": "patient.gender != 'MALE'",
+      "description": "Loại trừ dịch vụ Siêu âm tuyến tiền liệt (DV-SA-TIEN-LIET) khi giới tính hồ sơ của bệnh nhân không phải Nam. Quy tắc cấu hình hỗ trợ nhân viên kiểm tra đối tượng hợp lệ trước khi tạo chỉ định hoặc gắn vào gói khám."
+    },
+    {
+      "type": "EXCLUSION",
+      "source_code": "DV-SA-TIEN-LIET",
+      "target_code": "DV-PHU-KHOA",
+      "condition": "same_visit == true",
+      "description": "Không đưa đồng thời Siêu âm tuyến tiền liệt (DV-SA-TIEN-LIET) và Khám Phụ khoa (DV-PHU-KHOA) vào cùng một lượt khám do khác đối tượng giới tính áp dụng. Quy tắc cấu hình hỗ trợ rà soát tính nhất quán của gói khám và chỉ định, không thay thế quyết định chuyên môn."
+    }
+  ]
+}

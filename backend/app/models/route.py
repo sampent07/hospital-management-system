@@ -16,7 +16,7 @@ class Route(Base):
     visit_id = Column(String(36), ForeignKey("visits.id"), nullable=False, index=True)
     version = Column(Integer, nullable=False, default=1)
     creation_reason = Column(String(50), nullable=False, default="INITIAL")  # INITIAL, RECALC_REQUEST, OVERDUE_FALLBACK
-    status = Column(String(20), nullable=False, default="ACTIVE")  # ACTIVE, REPLACED, REJECTED
+    status = Column(String(20), nullable=False, default="ACTIVE")  # ACTIVE, PROPOSED, REPLACED, REJECTED
     suggestion_source = Column(String(30), nullable=False, default="AI_RL")  # AI_RL, HEURISTIC_FALLBACK, MANUAL
     confidence = Column(Float, nullable=True)
     latency_ms = Column(Integer, nullable=True)

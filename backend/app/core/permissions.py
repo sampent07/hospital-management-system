@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.exceptions import PermissionDenied
 from app.core.security import decode_access_token
+from app.models.account import Account
 from app.repositories.account_repository import AccountRepository
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login", auto_error=False)
@@ -101,6 +102,7 @@ ROLE_PERMISSIONS = {
     },
     "PATIENT": {
         "visit:self_view",
+        "progress:confirm_arrival",
         "route:self_recalc",
         "route:self_decide",
         "package:self_view",
@@ -135,6 +137,28 @@ def get_current_user_payload(
             role = "COORDINATOR"
         return {"sub": f"acc-01-{role.lower()}", "role": role}
 
+    payload, account = validate_account_token(token, db)
+    if account.role == "COORDINATOR":
+        from app.repositories.delegation_repository import DelegationRepository
+
+        authorization = DelegationRepository(db).active_for_coordinator(account.id)
+        if authorization:
+            payload = {
+                **payload,
+                "acting_doctor_id": authorization.doctor_id,
+                "authorization_id": authorization.id,
+                "delegation_expires_at": authorization.ended_at,
+            }
+            db.info["delegation"] = {
+                "actor_id": account.id,
+                "doctor_id": authorization.doctor_id,
+                "authorization_id": authorization.id,
+            }
+    return payload
+
+
+def validate_account_token(token: str, db: Session) -> tuple[dict, Account]:
+    """Xác thực JWT và trả tài khoản hoạt động, từ chối phiên đã bị thu hồi."""
     payload = decode_access_token(token)
     if not payload:
         raise HTTPException(
@@ -156,23 +180,7 @@ def get_current_user_payload(
             status_code=401,
             detail="Quyền truy cập đã thay đổi. Vui lòng đăng nhập lại.",
         )
-    if account.role == "COORDINATOR":
-        from app.repositories.delegation_repository import DelegationRepository
-
-        authorization = DelegationRepository(db).active_for_coordinator(account.id)
-        if authorization:
-            payload = {
-                **payload,
-                "acting_doctor_id": authorization.doctor_id,
-                "authorization_id": authorization.id,
-                "delegation_expires_at": authorization.ended_at,
-            }
-            db.info["delegation"] = {
-                "actor_id": account.id,
-                "doctor_id": authorization.doctor_id,
-                "authorization_id": authorization.id,
-            }
-    return payload
+    return payload, account
 
 
 def require_permission(permission_name: str) -> Callable:

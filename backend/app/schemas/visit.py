@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import List, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class StatusTransitionRequest(BaseModel):
@@ -8,6 +8,17 @@ class StatusTransitionRequest(BaseModel):
     performed_by_id: Optional[str] = None
     is_proxy_action: bool = False
     expected_version: int = Field(..., description="Phiên bản hiện tại để khóa lạc quan (Optimistic Lock)")
+
+
+class ArrivalConfirmationRequest(BaseModel):
+    room_code: Optional[str] = Field(None, min_length=4, max_length=4)
+    qr_payload: Optional[str] = Field(None, min_length=8, max_length=40)
+
+    @model_validator(mode="after")
+    def require_one_proof(self):
+        if bool(self.room_code) == bool(self.qr_payload):
+            raise ValueError("Cần gửi đúng một trong room_code hoặc qr_payload.")
+        return self
 
 
 class VisitProgressResponse(BaseModel):
@@ -21,6 +32,7 @@ class VisitProgressResponse(BaseModel):
     status: str
     assigned_at: datetime
     queued_at: Optional[datetime] = None
+    patient_arrived_at: Optional[datetime] = None
     started_at: Optional[datetime] = None
     completed_at: Optional[datetime] = None
     version: int

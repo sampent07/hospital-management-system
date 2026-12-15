@@ -1,5 +1,6 @@
 from typing import Optional
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 from app.models.route import Route, RouteStep, RouteDecision
 from app.models.package import Package, PackageTier, Constraint, StepConstraint
@@ -28,6 +29,13 @@ class RouteRepository(BaseRepository[Route]):
             Route.visit_id == visit_id, Route.status == "ACTIVE"
         ).update({"status": "REPLACED"})
         self.db.flush()
+
+    def next_version(self, visit_id: str) -> int:
+        version = self.db.query(func.max(Route.version)).filter(Route.visit_id == visit_id).scalar()
+        return (version or 0) + 1
+
+    def lock_visit(self, visit_id: str):
+        return self.db.query(Visit).filter_by(id=visit_id).with_for_update().first()
 
     def patient_owns_visit(self, account_id: str, visit_id: str) -> bool:
         return self.db.query(Visit.id).join(Patient, Patient.id == Visit.patient_id).filter(

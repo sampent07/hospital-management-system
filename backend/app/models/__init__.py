@@ -44,6 +44,7 @@ from app.models.package import (
     PackageServiceItem,
     PackageTier,
     PackageTierConstraint,
+    ServiceEligibilityConstraint,
     StepConstraint,
 )
 from app.models.route import Route, RouteDecision, RouteStep
@@ -112,6 +113,7 @@ __all__ = [
     "RouteStep",
     "RoomStaffRequirement",
     "ServicePoint",
+    "ServiceEligibilityConstraint",
     "Specialty",
     "SpecialtyDegreeType",
     "SpecialtyRoom",

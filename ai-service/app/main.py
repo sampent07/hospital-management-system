@@ -13,9 +13,9 @@ app = FastAPI(
 @app.get("/health", status_code=status.HTTP_200_OK, summary="Kiểm tra trạng thái nạp mô hình AI")
 def health():
     return {
-        "status": "HEALTHY",
+        "status": "DEGRADED",
         "model_version": settings.MODEL_VERSION,
-        "is_model_loaded": True
+        "is_model_loaded": False
     }
 
 

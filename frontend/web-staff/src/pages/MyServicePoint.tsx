@@ -1,11 +1,17 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Play, CheckCircle2, RotateCcw, Clock, Award, ShieldAlert, HeartPulse, XCircle } from 'lucide-react';
-import { ServicePointQueueSummary, QueuePatient } from '../types';
-import { formatFacilityTimeOnly, formatDurationMinutes } from '../utils/formatTime';
+import { ExamService, ServicePointQueueSummary, QueuePatient } from '../types';
+import { formatFacilityDateTime, formatFacilityTimeOnly, formatDurationMinutes } from '../utils/formatTime';
 import { RouteSupportModal } from '../components/RouteSupportModal';
+import { ArrivalQr } from '../components/ArrivalQr';
+import { apiFetch } from '../session';
+
+interface ArrivalCode { room_code: string; qr_payload: string; valid_until: string }
 
 interface MyServicePointProps {
   queueSummary: ServicePointQueueSummary | null;
+  services: ExamService[];
+  canTreat: boolean;
   onUpdateStatus: (progressId: string, newStatus: string, expectedVersion: number) => Promise<void>;
   onUndoStatus: (progressId: string) => Promise<void>;
   onCancelStatus?: (progressId: string, reason: string) => Promise<void>;
@@ -14,6 +20,8 @@ interface MyServicePointProps {
 
 export const MyServicePoint: React.FC<MyServicePointProps> = ({
   queueSummary,
+  services,
+  canTreat,
   onUpdateStatus,
   onUndoStatus,
   onCancelStatus,
@@ -60,7 +68,7 @@ export const MyServicePoint: React.FC<MyServicePointProps> = ({
   };
 
   const handleCancel = async (p: QueuePatient) => {
-    const reason = window.prompt('Nhập lý do hủy lượt khám để bệnh nhân có thể check-in lại:');
+    const reason = window.prompt('Nhập lý do hủy lượt khám. Suất doanh nghiệp sẽ được trả lại để bệnh nhân đặt lượt mới:');
     if (!reason?.trim() || !onCancelStatus) return;
     setActionError(null);
     try {
@@ -118,6 +126,8 @@ export const MyServicePoint: React.FC<MyServicePointProps> = ({
         </div>
       )}
 
+      <RoomArrivalCode key={queueSummary.servicePointId} pointId={queueSummary.servicePointId} />
+
       {/* 3 KHỐI NGHIỆP VỤ BẮT BUỘC: ĐANG THỰC HIỆN - ĐANG CHỜ - VỪA HOÀN THÀNH */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* KHỐI 1: ĐANG THỰC HIỆN */}
@@ -156,15 +166,14 @@ export const MyServicePoint: React.FC<MyServicePointProps> = ({
                       STT: #{p.queueNumber}
                     </span>
                   </div>
-
                   <div className="flex gap-2">
-                    <button
+                    {canTreat && <button
                       onClick={() => handleComplete(p)}
                       className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg text-sm transition-all shadow-sm flex items-center justify-center gap-2"
                     >
                       <CheckCircle2 className="w-4 h-4" />
                       <span>Hoàn Thành Khám (1-Chạm)</span>
-                    </button>
+                    </button>}
                     {onCancelStatus && <button
                       onClick={() => handleCancel(p)}
                       className="px-3 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold rounded-lg text-xs transition-all flex items-center justify-center gap-1"
@@ -236,14 +245,18 @@ export const MyServicePoint: React.FC<MyServicePointProps> = ({
                     </span>
                   </div>
 
+                  <div className={`rounded-lg px-3 py-2 text-xs font-semibold ${p.patientArrivedAt ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-600'}`}>
+                    {p.patientArrivedAt ? 'Bệnh nhân đã xác nhận có mặt tại cửa' : 'Chưa xác nhận có mặt tại cửa'}
+                  </div>
+
                   <div className="flex gap-2">
-                    <button
+                    {canTreat && <button
                       onClick={() => handleStart(p)}
                       className="flex-1 py-2 bg-primary-600 hover:bg-primary-700 text-white font-semibold rounded-lg text-xs transition-all shadow-sm flex items-center justify-center gap-1.5"
                     >
                       <Play className="w-3.5 h-3.5 fill-current" />
                       <span>Bắt Đầu Khám (1-Chạm)</span>
-                    </button>
+                    </button>}
                     <button
                       onClick={() => setSupportVisit({ id: p.visitId, name: p.patientName })}
                       className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-xs font-medium flex items-center gap-1"
@@ -283,14 +296,14 @@ export const MyServicePoint: React.FC<MyServicePointProps> = ({
                     <div className="font-mono">STT: #{p.queueNumber}</div>
                     <div className="text-[11px] text-slate-500 font-mono">Mã: {p.visitCode}</div>
                   </div>
-                  <button
+                  {canTreat && <button
                     onClick={() => handleUndo(p.progressId)}
                     className="px-2.5 py-1.5 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg text-xs font-semibold text-slate-700 transition-all flex items-center gap-1 shadow-2xs"
                     title="Hoàn tác thao tác trong vòng 60 giây"
                   >
                     <RotateCcw className="w-3 h-3 text-amber-600" />
                     <span>Hoàn tác (60s)</span>
-                  </button>
+                  </button>}
                 </div>
               ))
             )}
@@ -305,8 +318,55 @@ export const MyServicePoint: React.FC<MyServicePointProps> = ({
           onClose={() => setSupportVisit(null)}
           visitId={supportVisit.id}
           patientName={supportVisit.name}
+          services={services}
         />
       )}
     </div>
   );
 };
+
+function RoomArrivalCode({ pointId }: { pointId: string }) {
+  const [code, setCode] = useState<ArrivalCode | null>(null);
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    let refreshTimer = 0;
+    async function loadCode() {
+      setCode(null);
+      setError('');
+      try {
+        const response = await apiFetch(`/api/v1/queues/service-points/${pointId}/arrival-code`);
+        if (!response.ok) throw new Error('Không thể tải mã QR và PIN của điểm dịch vụ.');
+        const data: ArrivalCode = await response.json();
+        if (cancelled) return;
+        setCode(data);
+        const remaining = Date.parse(data.valid_until) - Date.now();
+        refreshTimer = window.setTimeout(() => { void loadCode(); }, Math.max(remaining, 1000));
+      } catch (reason) {
+        if (!cancelled) setError(reason instanceof Error ? reason.message : 'Không thể tải mã check-in.');
+      }
+    }
+    void loadCode();
+    return () => { cancelled = true; window.clearTimeout(refreshTimer); };
+  }, [pointId, attempt]);
+
+  return (
+    <section className="flex flex-wrap items-center gap-5 rounded-2xl border border-slate-200 bg-white p-5"
+      aria-label="Mã check-in tại điểm dịch vụ">
+      {code ? <>
+        <ArrivalQr value={code.qr_payload} />
+        <div>
+          <h3 className="font-bold text-slate-900">QR &amp; PIN xác nhận có mặt</h3>
+          <p className="mt-1 text-xs text-slate-600">Bệnh nhân quét QR hoặc nhập PIN tại đúng phòng.</p>
+          <p className="mt-2 font-mono text-3xl font-black tracking-[0.35em] text-primary-700">{code.room_code}</p>
+          <p className="mt-1 text-xs text-slate-500">Có hiệu lực đến {formatFacilityDateTime(code.valid_until)}</p>
+        </div>
+      </> : error ? <>
+        <p role="alert" className="text-sm text-slate-600">{error}</p>
+        <button type="button" className="secondary-button" onClick={() => setAttempt(value => value + 1)}>Thử lại</button>
+      </> : <p role="status" className="text-sm text-slate-600">Đang tải mã check-in…</p>}
+    </section>
+  );
+}

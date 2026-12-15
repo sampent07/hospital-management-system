@@ -1,3 +1,5 @@
+from graphlib import CycleError, TopologicalSorter
+from heapq import heappop, heappush
 from typing import Optional, List, Dict, Any
 from sqlalchemy.orm import Session
 from app.models.visit import Visit, VisitProgress
@@ -5,10 +7,11 @@ from app.models.route import Route, RouteStep, RouteDecision
 from app.models.service import ServicePoint, ExamService
 from app.models.account import SystemLog
 from app.repositories.route_repository import RouteRepository
+from app.repositories.order_repository import OrderRepository
 from app.repositories.visit_repository import ProgressRepository
 from app.services.queue_service import QueueService
 from app.integrations.ai_client import ai_client
-from app.core.exceptions import ResourceNotFound, AppException
+from app.core.exceptions import ResourceNotFound, AppException, ConstraintViolation
 from app.core.config import settings
 from app.core.database import get_utc_now
 from app.core.websocket import ws_manager
@@ -22,6 +25,7 @@ class RouteService:
         self.route_repo = RouteRepository(db)
         self.progress_repo = ProgressRepository(db)
         self.queue_service = QueueService(db)
+        self.order_repo = OrderRepository(db)
 
     def assert_actor_can_access_visit(self, visit_id: str, actor_id: str) -> None:
         """Kiểm tra bệnh nhân chỉ thao tác lộ trình thuộc tài khoản của mình."""
@@ -31,6 +35,12 @@ class RouteService:
         if role in {"COORDINATOR", "DOCTOR"}:
             return
         raise PermissionDenied("Bạn không có quyền truy cập lượt khám này.")
+
+    def get_current_route(self, visit_id: str, actor_id: str) -> RouteResponse | None:
+        """Đọc lộ trình đang áp dụng của lượt khám mà người gọi được phép xem."""
+        self.assert_actor_can_access_visit(visit_id, actor_id)
+        route = self.route_repo.get_active_route_for_visit(visit_id)
+        return self._build_route_response(route) if route else None
 
     async def calculate_or_recalculate_route(
         self,
@@ -46,9 +56,13 @@ class RouteService:
         - Nếu không tốt hơn, trả thông báo 'Lộ trình hiện tại đã tối ưu'.
         - Tự động dùng fallback khi AI quá hạn / lỗi.
         """
-        visit = self.db.query(Visit).filter(Visit.id == visit_id).first()
+        visit = self.route_repo.lock_visit(visit_id)
         if not visit:
             raise ResourceNotFound("Visit", visit_id)
+
+        active_route = self.route_repo.get_active_route_for_visit(visit_id)
+        if is_initial and active_route:
+            return self._build_route_response(active_route)
 
         # Lấy các dịch vụ chưa hoàn thành
         uncompleted_items = (
@@ -80,6 +94,8 @@ class RouteService:
             }
             for vp in uncompleted_items
         ]
+        progress_by_service = {item.exam_service_id: item for item in uncompleted_items}
+        dependencies = self._get_route_dependencies(set(progress_by_service))
 
         # Gọi AI Service (hoặc tự động dùng heuristic fallback nếu lỗi/timeout)
         ai_result = await ai_client.infer_next_step_or_route(
@@ -87,8 +103,8 @@ class RouteService:
             valid_activities=valid_activities,
             queue_metrics=queue_metrics
         )
+        ordered_steps = self._rank_route_steps(ai_result.get("steps", []), dependencies)
 
-        active_route = self.route_repo.get_active_route_for_visit(visit_id)
         current_est_seconds = active_route.estimated_total_duration_seconds if active_route else 999999
         new_est_seconds = ai_result.get("estimated_total_duration_seconds", 0)
 
@@ -96,7 +112,7 @@ class RouteService:
         savings_seconds = current_est_seconds - new_est_seconds
         min_improvement_seconds = settings.ROUTE_MIN_IMPROVEMENT_MINUTES * 60
 
-        if not is_initial and savings_seconds < min_improvement_seconds:
+        if not is_initial and active_route and savings_seconds < min_improvement_seconds:
             # Không có lộ trình tốt hơn!
             return self._build_route_response(
                 active_route,
@@ -105,12 +121,11 @@ class RouteService:
             )
 
         # Tạo bản ghi Route mới
-        new_version = (active_route.version + 1) if active_route else 1
         new_route = Route(
             visit_id=visit_id,
-            version=new_version,
+            version=self.route_repo.next_version(visit_id),
             creation_reason="INITIAL" if is_initial else "RECALC_REQUEST",
-            status="ACTIVE" if is_initial else "ACTIVE",  # Đề xuất mới
+            status="ACTIVE" if is_initial else "PROPOSED",
             suggestion_source=ai_result.get("suggestion_source", "HEURISTIC_FALLBACK"),
             confidence=ai_result.get("confidence", 0.8),
             latency_ms=ai_result.get("latency_ms", 10),
@@ -120,17 +135,12 @@ class RouteService:
         self.db.flush()
 
         # Tạo RouteSteps
-        step_responses = []
-        for step_data in ai_result.get("steps", []):
-            service_id = step_data["service_id"]
-            vp = next((item for item in uncompleted_items if item.exam_service_id == service_id), None)
-            if not vp:
-                continue
-
+        for step_order, step_data in enumerate(ordered_steps, start=1):
+            vp = progress_by_service[step_data["service_id"]]
             r_step = RouteStep(
                 route_id=new_route.id,
                 visit_progress_id=vp.id,
-                step_order=step_data["step_order"],
+                step_order=step_order,
                 estimated_wait_seconds=step_data["estimated_wait_seconds"],
                 estimated_service_seconds=step_data["estimated_service_seconds"]
             )
@@ -146,12 +156,56 @@ class RouteService:
 
         return self.get_route_by_id(new_route.id)
 
+    def _get_route_dependencies(self, service_ids: set[str]) -> dict[str, set[str]]:
+        dependencies: dict[str, set[str]] = {service_id: set() for service_id in service_ids}
+        for rule, constraint in self.order_repo.step_constraints():
+            prior = rule.prior_service_id
+            later = rule.later_service_id
+            if prior not in service_ids or later not in service_ids:
+                continue
+            if rule.relation_type in {"MUTEX", "EXCLUSION"}:
+                raise ConstraintViolation(constraint.description or constraint.name)
+            if rule.relation_type in {"PRECEDES", "PRECEDENCE"}:
+                dependencies[later].add(prior)
+        return dependencies
+
+    @staticmethod
+    def _rank_route_steps(steps: list[dict], dependencies: dict[str, set[str]]) -> list[dict]:
+        ranked = {}
+        for step in sorted(steps, key=lambda item: item["step_order"]):
+            if step["service_id"] in dependencies:
+                ranked.setdefault(step["service_id"], step)
+        if ranked.keys() != dependencies.keys():
+            raise AppException("INCOMPLETE_ROUTE", "Dịch vụ lộ trình chưa trả đủ các bước của lượt khám.")
+
+        sorter = TopologicalSorter(dependencies)
+        try:
+            sorter.prepare()
+        except CycleError as exc:
+            raise ConstraintViolation("Bảng ràng buộc thứ tự dịch vụ đang có chu trình.") from exc
+
+        rank_index = {service_id: index for index, service_id in enumerate(ranked)}
+        ready: list[tuple[int, str]] = []
+        ordered = []
+        # Giữ ưu tiên từ dịch vụ lộ trình trong số các bước đã đủ điều kiện thứ tự.
+        while sorter.is_active():
+            for service_id in sorter.get_ready():
+                heappush(ready, (rank_index[service_id], service_id))
+            _, service_id = heappop(ready)
+            ordered.append(ranked[service_id])
+            sorter.done(service_id)
+        return ordered
+
     def record_decision(self, route_id: str, req: RouteDecisionRequest, actor_id: str) -> None:
         """Ghi nhận quyết định bất biến của bệnh nhân (hoặc nhân viên thao tác hộ)."""
         route = self.route_repo.get_by_id(route_id)
         if not route:
             raise ResourceNotFound("Route", route_id)
         self.assert_actor_can_access_visit(route.visit_id, actor_id)
+        self.route_repo.lock_visit(route.visit_id)
+        self.db.refresh(route)
+        if route.status != "PROPOSED" or req.decision_type not in {"ACCEPTED_NEW", "KEPT_EXISTING"}:
+            raise AppException("INVALID_ROUTE_DECISION", "Chỉ xác nhận được lộ trình đang đề xuất.", 409)
 
         decision = RouteDecision(
             route_id=route_id,
@@ -165,7 +219,7 @@ class RouteService:
 
         if req.decision_type == "ACCEPTED_NEW":
             # Đánh dấu các lộ trình cũ là REPLACED
-            self.db.query(Route).filter(Route.visit_id == route.visit_id, Route.id != route_id).update({"status": "REPLACED"})
+            self.route_repo.deactivate_previous_routes(route.visit_id)
             route.status = "ACTIVE"
         elif req.decision_type == "KEPT_EXISTING":
             route.status = "REJECTED"
@@ -191,6 +245,7 @@ class RouteService:
                     step_order=st.step_order,
                     service_id=vp.exam_service_id if vp else "",
                     service_name=exam_serv.name if exam_serv else "",
+                    parallel_group=exam_serv.parallel_group if exam_serv else None,
                     service_point_id=vp.service_point_id if vp else "",
                     service_point_name=sp.name if sp else "",
                     room_number=sp.room_number if sp else "",

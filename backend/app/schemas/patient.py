@@ -228,6 +228,19 @@ class CheckInRequest(BaseModel):
     appointment_code: str = Field(min_length=8, max_length=40)
 
 
+class CompanyAppointmentReceptionItem(BaseModel):
+    appointment_id: str
+    appointment_code: str
+    appointment_time: datetime
+    patient_id: str
+    patient_name: str
+    employee_code: Optional[str] = None
+    department: Optional[str] = None
+    company_name: str
+    package_name: str
+    status: str
+
+
 # ==========================================
 # CÁC SCHEMA CHO HỒ SƠ SỨC KHỎE (HEALTH RECORDS)
 # ==========================================

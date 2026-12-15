@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Building2, CalendarDays, CheckCircle2, Clock3, RotateCw, XCircle } from 'lucide-react';
+import { Building2, CalendarDays, CheckCircle2, RotateCw, XCircle } from 'lucide-react';
 import { patientApi } from '../services/api';
 import { AppointmentQr } from './AppointmentQr';
 import { vi } from '../i18n/vi';

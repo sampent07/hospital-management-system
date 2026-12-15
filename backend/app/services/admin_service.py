@@ -504,6 +504,7 @@ class AdminService:
                 "relation_type",
                 "source_id",
                 "target_id",
+                "condition_json",
                 "change_reason",
                 "tax_correction_confirmed",
                 "expected_tax_code",
@@ -729,6 +730,9 @@ class AdminService:
                 )
 
     def _validate_rule(self, data: dict):
+        if data["scope"] == "SERVICE_ELIGIBILITY":
+            self.repo.get(ExamService, data["source_id"])
+            return
         source_model, target_model, relations = RULE_REFERENCES[data["scope"]]
         if data["relation_type"] not in relations:
             raise ConstraintViolation("Quan hệ không phù hợp loại ràng buộc.")

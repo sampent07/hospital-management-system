@@ -160,6 +160,8 @@
   "exam_services": [
     {
       "code": "DV-CO-XUONG",
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP",
       "name": "Khám Cơ Xương Khớp",
       "category": "Lâm sàng",
       "point_code": "SP-MSK",
@@ -184,6 +186,7 @@
     },
     {
       "code": "DV-DINH-DUONG",
+      "stage_level": 3,
       "name": "Tư vấn Dinh dưỡng",
       "category": "Tư vấn",
       "point_code": "SP-NUTR",
@@ -192,6 +195,8 @@
     },
     {
       "code": "DV-CHUC-NANG-GAN",
+      "stage_level": 1,
+      "parallel_group": "PG-PHAN-TICH-MAU",
       "name": "Xét nghiệm chức năng gan",
       "category": "Xét nghiệm",
       "point_code": "SP-LAB",
@@ -200,6 +205,8 @@
     },
     {
       "code": "DV-CHUC-NANG-THAN",
+      "stage_level": 1,
+      "parallel_group": "PG-PHAN-TICH-MAU",
       "name": "Xét nghiệm chức năng thận",
       "category": "Xét nghiệm",
       "point_code": "SP-LAB",
@@ -208,6 +215,8 @@
     },
     {
       "code": "DV-NOI",
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP",
       "name": "Khám Nội tổng quát",
       "category": "Lâm sàng",
       "point_code": "SP-INT",
@@ -216,6 +225,8 @@
     },
     {
       "code": "DV-MAT",
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP",
       "name": "Khám chuyên khoa Mắt",
       "category": "Lâm sàng",
       "point_code": "SP-EYE",
@@ -224,6 +235,8 @@
     },
     {
       "code": "DV-TMH",
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP",
       "name": "Khám Tai Mũi Họng",
       "category": "Lâm sàng",
       "point_code": "SP-ENT",
@@ -232,6 +245,8 @@
     },
     {
       "code": "DV-XQ-NGUC",
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP",
       "name": "Chụp X-quang ngực thẳng",
       "category": "Chẩn đoán hình ảnh",
       "point_code": "SP-XRAY",
@@ -240,6 +255,8 @@
     },
     {
       "code": "DV-XN-MAU",
+      "stage_level": 1,
+      "parallel_group": "PG-PHAN-TICH-MAU",
       "name": "Tổng phân tích tế bào máu",
       "category": "Xét nghiệm",
       "point_code": "SP-LAB",
@@ -248,6 +265,8 @@
     },
     {
       "code": "DV-SA-BUNG",
+      "stage_level": 1,
+      "parallel_group": "PG-NHIN-AN-MUC1",
       "name": "Siêu âm ổ bụng tổng quát",
       "category": "Chẩn đoán hình ảnh",
       "point_code": "SP-US",
@@ -256,6 +275,8 @@
     },
     {
       "code": "DV-DIEN-TIM",
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP",
       "name": "Điện tâm đồ",
       "category": "Thăm dò chức năng",
       "point_code": "SP-ECG",
@@ -264,6 +285,8 @@
     },
     {
       "code": "DV-RHM",
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP",
       "name": "Khám Răng Hàm Mặt",
       "category": "Lâm sàng",
       "point_code": "SP-DENT",
@@ -272,6 +295,8 @@
     },
     {
       "code": "DV-DA-LIEU",
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP",
       "name": "Khám Da liễu",
       "category": "Lâm sàng",
       "point_code": "SP-DERM",
@@ -280,6 +305,8 @@
     },
     {
       "code": "DV-DUONG-HUYET",
+      "stage_level": 1,
+      "parallel_group": "PG-PHAN-TICH-MAU",
       "name": "Xét nghiệm đường huyết",
       "category": "Xét nghiệm",
       "point_code": "SP-LAB",
@@ -288,6 +315,7 @@
     },
     {
       "code": "DV-NUOC-TIEU",
+      "stage_level": 1,
       "name": "Tổng phân tích nước tiểu",
       "category": "Xét nghiệm",
       "point_code": "SP-LAB",
@@ -296,6 +324,8 @@
     },
     {
       "code": "DV-MO-MAU",
+      "stage_level": 1,
+      "parallel_group": "PG-PHAN-TICH-MAU",
       "name": "Xét nghiệm bộ mỡ máu",
       "category": "Xét nghiệm",
       "point_code": "SP-LAB",
