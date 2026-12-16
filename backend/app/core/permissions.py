@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.exceptions import PermissionDenied
 from app.core.security import decode_access_token
+from app.models.account import Account
 from app.repositories.account_repository import AccountRepository
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login", auto_error=False)
@@ -25,24 +26,19 @@ ROLE_PERMISSIONS = {
         "service:manage",
         "service:view",
         "constraint:manage",
-        "company:manage",
-        "system:config",
+        "constraint:system_manage",
+        "constraint:business_manage",
         "dashboard:view",
         "logs:view",
-        "queue:view_all",
-        "queue:view",
-        "visit:view",
-        "clinical:view",
-        "authorization:view",
-        "notification:view",
     },
     "SYSTEM_ADMIN": {
+        "dashboard:view",
         "account:manage",
         "account:view",
-        "service:reference",
-        "constraint:manage",
+        "constraint:system_manage",
         "system:config",
-        "dashboard:view",
+        "company:system_manage",
+        "service:reference",
         "logs:view",
     },
     "HOSPITAL_MANAGER": {
@@ -51,7 +47,9 @@ ROLE_PERMISSIONS = {
         "service:manage",
         "service:view",
         "company:manage",
+        "constraint:business_manage",
         "dashboard:view",
+        "dashboard:business_view",
         "visit:view",
         "queue:view",
     },
@@ -101,6 +99,7 @@ ROLE_PERMISSIONS = {
     },
     "PATIENT": {
         "visit:self_view",
+        "progress:confirm_arrival",
         "route:self_recalc",
         "route:self_decide",
         "package:self_view",
@@ -173,6 +172,32 @@ def get_current_user_payload(
                 "authorization_id": authorization.id,
             }
     return payload
+
+
+def validate_account_token(token: str, db: Session) -> tuple[dict, Account]:
+    """Xác thực JWT và trả tài khoản hoạt động, từ chối phiên đã bị thu hồi."""
+    payload = decode_access_token(token)
+    if not payload:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token không hợp lệ hoặc đã hết hạn.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    account = AccountRepository(db).get_by_id(payload.get("sub"))
+    if (
+        not account
+        or account.status != "ACTIVE"
+        or payload.get("session_version", 0) != account.session_version
+    ):
+        raise HTTPException(
+            status_code=401, detail="Phiên đã kết thúc. Vui lòng đăng nhập lại."
+        )
+    if payload.get("role") != account.role:
+        raise HTTPException(
+            status_code=401,
+            detail="Quyền truy cập đã thay đổi. Vui lòng đăng nhập lại.",
+        )
+    return payload, account
 
 
 def require_permission(permission_name: str) -> Callable:

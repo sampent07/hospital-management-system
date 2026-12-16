@@ -39,7 +39,12 @@ function errorMessage(body: ApiErrorBody, status: number): string {
 }
 
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code?: string,
+    readonly details?: Record<string, unknown>,
+  ) {
     super(message);
   }
 }
@@ -111,7 +116,7 @@ async function request<T>(path: string, options: RequestInit = {}, token?: strin
       window.dispatchEvent(new CustomEvent('auth:unauthorized', { detail: { message: msg } }));
     }
 
-    throw new ApiError(msg, response.status);
+    throw new ApiError(msg, response.status, body.code, body.details);
   }
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
@@ -189,6 +194,12 @@ export const patientApi = {
       method: 'POST', body: JSON.stringify({ appointment_code: code }),
     }, token),
   visits: (token: string) => request<PatientVisit[]>('/patients/me/visits', {}, token),
+  confirmArrival: (
+    token: string, visitId: string, progressId: string,
+    proof: { room_code: string } | { qr_payload: string },
+  ) => request(`/patients/me/visits/${visitId}/progress/${progressId}/confirm-arrival`, {
+    method: 'POST', body: JSON.stringify(proof),
+  }, token),
   route: (token: string, visitId: string) =>
     request<PatientRoute>(`/patients/me/visits/${visitId}/active-route`, {}, token),
   startRoute: (token: string, visitId: string) =>
@@ -201,10 +212,10 @@ export const patientApi = {
     request<{ success: boolean; message: string }>(`/routes/${routeId}/decision`, {
       method: 'POST', body: JSON.stringify({ decision_type: decision, is_proxy_action: false }),
     }, token),
-  confirmProgressArrival: (token: string, visitId: string, progressId: string, roomCode: string) =>
+  confirmProgressArrival: (token: string, visitId: string, progressId: string, qrPayload: string) =>
     request<{ progress_id: string; status: string; patient_arrived_at: string }>(
       `/patients/me/visits/${visitId}/progress/${progressId}/confirm-arrival`,
-      { method: 'POST', body: JSON.stringify({ room_verify_code: roomCode }) }, token,
+      { method: 'POST', body: JSON.stringify({ qr_payload: qrPayload }) }, token,
     ),
   queues: (token: string) => request<PatientQueueSummary[]>('/patients/me/queues', {}, token),
   publicConfig: () => request<PublicConfiguration>('/config/public'),

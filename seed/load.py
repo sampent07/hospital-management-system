@@ -4,6 +4,7 @@ import json
 import sys
 import uuid
 from datetime import date, datetime, timedelta, time as clock_time, timezone
+from sqlalchemy import func
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
@@ -219,7 +220,9 @@ def _ensure_reference_company(db, company_data, demo_password):
     return company
 
 
-def _ensure_reference_registration(db, registration_data, company):
+def _ensure_reference_registration(
+    db, registration_data, company, valid_from, valid_to
+):
     registration = db.query(CompanyPackageRegistration).filter_by(
         id=registration_data["id"]
     ).first()
@@ -228,12 +231,8 @@ def _ensure_reference_registration(db, registration_data, company):
         "package_id": registration_data["package_id"],
         "target_group": registration_data["target_group"],
         "quantity_registered": registration_data["quantity_registered"],
-        "valid_from": datetime.fromisoformat(
-            registration_data["valid_from"].replace("Z", "+00:00")
-        ),
-        "valid_to": datetime.fromisoformat(
-            registration_data["valid_to"].replace("Z", "+00:00")
-        ),
+        "valid_from": valid_from,
+        "valid_to": valid_to,
         "status": "ACTIVE",
     }
     if registration is None:
@@ -256,6 +255,7 @@ def _seed_reference_roster(db, fixture, company, now, demo_password):
     if len(roster) != fixture["roster_count"]:
         raise ValueError("The employee fixture row count does not match the company rounds.")
 
+    patients = {}
     for index, employee in enumerate(roster, start=1):
         employee_code = employee["employee_code"].strip()
         if not employee_code or not employee["full_name"].strip():
@@ -289,40 +289,75 @@ def _seed_reference_roster(db, fixture, company, now, demo_password):
                 if field != "account_id":
                     setattr(patient, field, value)
         _ensure_employee_account(db, patient, demo_password)
+        patients[employee_code] = patient
+    return patients
 
 
-def _upsert_reference_batches(db, fixture, company, registration):
+def _upsert_reference_batches(
+    db, fixture, company, registration, patients, registration_start, now
+):
     for batch_data in fixture["batches"]:
         batch = db.query(CompanyExamBatch).filter_by(id=batch_data["id"]).first()
-        event_start = datetime.fromisoformat(
-            batch_data["valid_from"].replace("Z", "+00:00")
+        start_date = registration_start + timedelta(
+            days=batch_data["demo_day_offset"]
         )
+        end_date = start_date
         values = {
             "company_id": company.id,
             "company_package_registration_id": registration.id,
             "batch_code": batch_data["batch_code"],
             "name": batch_data["name"],
-            "start_date": date.fromisoformat(batch_data["start_date"]),
-            "end_date": date.fromisoformat(batch_data["end_date"]),
+            "start_date": start_date,
+            "end_date": end_date,
+            "max_quantity": batch_data["demo_capacity"],
+            "overlap_reason": None,
             "general_notes": (
-                f"{batch_data['description']}\nLocation: {batch_data['location']}.\n"
-                f"Reference quota: {batch_data['max_quantity']} employees.\n"
-                "Synthetic workflow state; no attendance or examination result was provided."
+                f"{batch_data['description']}\n"
+                f"Reference location: {batch_data['location']}.\n"
+                f"Source period: {batch_data['source_start_date']} to "
+                f"{batch_data['source_end_date']}; not used as the demo event date.\n"
+                "Demo dates and roster split are synthetic. No attendance or "
+                "examination results are represented."
             ),
-            "status": batch_data["status"],
-            "is_locked": True,
-            "approval_status": "APPROVED",
-            "approved_at": event_start - timedelta(days=7),
-            "approved_by_id": "acc-06-manager",
-            "locked_at": event_start - timedelta(days=8),
-            "created_at": event_start - timedelta(days=10),
-            "confirmed_at": event_start - timedelta(days=7),
+            "status": "CONFIRMED",
+            "is_locked": False,
+            "approval_status": "NOT_SUBMITTED",
+            "approved_at": None,
+            "approved_by_id": None,
+            "locked_at": None,
+            "created_at": now,
+            "confirmed_at": now,
         }
         if batch is None:
             db.add(CompanyExamBatch(id=batch_data["id"], **values))
         else:
             for field, value in values.items():
                 setattr(batch, field, value)
+
+        first = batch_data["employee_range_start"]
+        last = batch_data["employee_range_end"]
+        employee_codes = list(patients)[first - 1 : last]
+        if len(employee_codes) != batch_data["demo_capacity"]:
+            raise ValueError(
+                f"Employee split for {batch_data['id']} does not match its capacity."
+            )
+        for sequence, employee_code in enumerate(employee_codes, start=first):
+            patient = patients[employee_code]
+            assignment = (
+                db.query(CompanyBatchPatient)
+                .filter_by(batch_id=batch_data["id"], patient_id=patient.id)
+                .first()
+            )
+            if assignment is None:
+                db.add(
+                    CompanyBatchPatient(
+                        id=f"round-assignment-{sequence:03d}",
+                        batch_id=batch_data["id"],
+                        patient_id=patient.id,
+                        status="AVAILABLE",
+                        assigned_at=now,
+                    )
+                )
 
     db.flush()
 
@@ -334,21 +369,124 @@ def _seed_company_rounds_reference(db, demo_password, now):
     with open(fixture_path, encoding="utf-8") as file:
         fixture = json.load(file)
 
+    registration_data = fixture["registration"]
+    batch_capacity = sum(batch["demo_capacity"] for batch in fixture["batches"])
+    assigned_roster_count = sum(
+        batch["employee_range_end"] - batch["employee_range_start"] + 1
+        for batch in fixture["batches"]
+    )
+    assigned_employee_indexes = [
+        employee_index
+        for batch in fixture["batches"]
+        for employee_index in range(
+            batch["employee_range_start"], batch["employee_range_end"] + 1
+        )
+    ]
+    schedule = fixture["runtime_demo_schedule"]
+    if (
+        batch_capacity != registration_data["quantity_registered"]
+        or assigned_roster_count != fixture["roster_count"]
+        or sorted(assigned_employee_indexes)
+        != list(range(1, fixture["roster_count"] + 1))
+        or len(fixture["batches"]) != len(schedule["round_day_offsets"])
+        or len(set(schedule["round_day_offsets"])) != len(schedule["round_day_offsets"])
+        or schedule["registration_duration_days"]
+        <= max(schedule["round_day_offsets"])
+        or any(
+            batch["demo_capacity"]
+            != batch["employee_range_end"] - batch["employee_range_start"] + 1
+            or batch["demo_capacity"]
+            != schedule["employees_per_round"]
+            or batch["demo_day_offset"]
+            not in schedule["round_day_offsets"]
+            for batch in fixture["batches"]
+        )
+    ):
+        raise ValueError("Reference demo rounds do not reconcile with package seats and roster.")
+
     company = _ensure_reference_company(db, fixture["company"], demo_password)
+    zone = get_facility_tz()
+    existing_registration = db.query(CompanyPackageRegistration).filter_by(
+        id=registration_data["id"]
+    ).first()
+    if existing_registration is not None and existing_registration.valid_to is not None:
+        existing_valid_to = existing_registration.valid_to
+        if existing_valid_to.tzinfo is None:
+            existing_valid_to = existing_valid_to.replace(tzinfo=timezone.utc)
+    else:
+        existing_valid_to = None
+    if existing_registration is not None and existing_valid_to and existing_valid_to > now:
+        registration_start = existing_registration.valid_from
+        if registration_start.tzinfo is None:
+            registration_start = registration_start.replace(tzinfo=timezone.utc)
+        registration_start = registration_start.astimezone(zone).date()
+    else:
+        registration_start = now.astimezone(zone).date() + timedelta(
+            days=fixture["runtime_demo_schedule"]["registration_start_offset_days"]
+        )
+    registration_end = registration_start + timedelta(
+        days=fixture["runtime_demo_schedule"]["registration_duration_days"]
+    )
+    valid_from = datetime.combine(registration_start, clock_time.min, zone).astimezone(
+        timezone.utc
+    )
+    valid_to = datetime.combine(registration_end, clock_time.max, zone).astimezone(
+        timezone.utc
+    )
     registration = _ensure_reference_registration(
-        db, fixture["registration"], company
+        db, registration_data, company, valid_from, valid_to
     )
     package = db.query(Package).filter_by(id=registration.package_id).one()
     _ensure_company_package_invoice(
         db, registration, company, package, price_is_estimated=True
     )
-    _seed_reference_roster(db, fixture, company, now, demo_password)
-    _upsert_reference_batches(db, fixture, company, registration)
+    invoice = db.query(CompanyPackageInvoice).filter_by(
+        company_package_registration_id=registration.id
+    ).one()
+    if invoice.price_is_estimated:
+        invoice.valid_from = registration.valid_from
+        invoice.valid_to = registration.valid_to
+        invoice.quantity = registration.quantity_registered
+        invoice.total_amount = invoice.unit_price * invoice.quantity
+    patients = _seed_reference_roster(db, fixture, company, now, demo_password)
+    _upsert_reference_batches(
+        db, fixture, company, registration, patients, registration_start, now
+    )
 
 
 def _validate_seed_integrity(db):
-    """Fail the seed transaction when any fixture workflow contains orphan data."""
+    """Validate seed-owned workflows without rejecting unrelated live/test records."""
     errors = []
+    seed_dir = os.path.dirname(__file__)
+    with open(os.path.join(seed_dir, "company_batches.json"), encoding="utf-8") as file:
+        reference_fixture = json.load(file)
+    seed_batch_ids = {
+        "batch-01-fpt",
+        "batch-02-fpt-q3",
+        "batch-03-fpt-lead",
+        "batch-04-demo-pending",
+        *(batch["id"] for batch in reference_fixture["batches"]),
+    }
+    seed_assignment_ids = {
+        "bp-01-hung",
+        "bp-02-tuan",
+        "bp-03-ha",
+        "bp-04-bao",
+        "bp-05-maianh",
+        "bp-06-hung-q3",
+        "bp-demo-available",
+        "bp-demo-booked",
+        "bp-pending-fpt-employee",
+        *(
+            f"round-assignment-{index:03d}"
+            for index in range(1, reference_fixture["roster_count"] + 1)
+        ),
+    }
+    seed_registration_ids = {
+        "cpr-01-fpt",
+        "cpr-02-fpt",
+        reference_fixture["registration"]["id"],
+    }
     expected_roles = {"SYSTEM_ADMIN", "HOSPITAL_MANAGER", "DOCTOR", "COORDINATOR", "PATIENT", "COMPANY", "ADMIN"}
     actual_roles = {role for (role,) in db.query(Account.role).distinct().all()}
     if not expected_roles.issubset(actual_roles):
@@ -359,15 +497,39 @@ def _validate_seed_integrity(db):
             errors.append(f"company patient {patient.id} has no PATIENT account")
 
     for assignment in db.query(CompanyBatchPatient).all():
+        if assignment.id not in seed_assignment_ids:
+            continue
         batch = db.query(CompanyExamBatch).filter_by(id=assignment.batch_id).one()
         patient = db.query(Patient).filter_by(id=assignment.patient_id).one()
         if patient.company_id != batch.company_id or patient.account_id is None:
             errors.append(f"batch assignment {assignment.id} is not a real company employee")
+        if assignment.status not in {
+            "AVAILABLE",
+            "ASSIGNED",
+            "BOOKED",
+            "CHECKED_IN",
+            "COMPLETED",
+            "USED",
+            "ABSENT",
+            "EXPIRED",
+        }:
+            errors.append(f"batch assignment {assignment.id} has invalid status {assignment.status}")
         if assignment.status in {"USED", "BOOKED"}:
             appointment = db.query(Appointment).filter_by(id=assignment.appointment_id).first()
             if appointment is None or appointment.patient_id != patient.id:
                 errors.append(f"batch assignment {assignment.id} has no matching appointment")
                 continue
+            registration = db.query(CompanyPackageRegistration).filter_by(
+                id=batch.company_package_registration_id
+            ).one()
+            if appointment.package_id != registration.package_id:
+                errors.append(f"batch assignment {assignment.id} appointment uses the wrong package")
+            appointment_at = appointment.appointment_time
+            if appointment_at.tzinfo is None:
+                appointment_at = appointment_at.replace(tzinfo=timezone.utc)
+            appointment_date = appointment_at.astimezone(get_facility_tz()).date()
+            if not batch.start_date <= appointment_date <= batch.end_date:
+                errors.append(f"batch assignment {assignment.id} appointment is outside its batch dates")
             if assignment.status == "USED":
                 visit = db.query(Visit).filter_by(appointment_id=appointment.id).first()
                 if (visit is None or visit.status != "COMPLETED" or visit.patient_id != patient.id
@@ -376,7 +538,67 @@ def _validate_seed_integrity(db):
             elif appointment.status != "CONFIRMED":
                 errors.append(f"booked assignment {assignment.id} is not confirmed")
 
+    batches_by_registration = {}
+    for batch in db.query(CompanyExamBatch).all():
+        if batch.id not in seed_batch_ids:
+            continue
+        registration = db.query(CompanyPackageRegistration).filter_by(
+            id=batch.company_package_registration_id
+        ).first()
+        if registration is None or registration.company_id != batch.company_id:
+            errors.append(f"batch {batch.id} is not linked to its company's package registration")
+            continue
+        if batch.max_quantity < 1 or batch.end_date < batch.start_date:
+            errors.append(f"batch {batch.id} has invalid capacity or date range")
+        if batch.start_date < registration.valid_from.date() or batch.end_date > registration.valid_to.date():
+            errors.append(f"batch {batch.id} is outside package registration validity")
+        assignments = db.query(CompanyBatchPatient).filter_by(batch_id=batch.id).all()
+        if len(assignments) > batch.max_quantity:
+            errors.append(f"batch {batch.id} has more assigned employees than its capacity")
+        if batch.approval_status in {"PENDING_APPROVAL", "APPROVED"} and not assignments:
+            errors.append(f"submitted batch {batch.id} has no assigned employees")
+        batches_by_registration.setdefault(registration.id, []).append((batch, assignments))
+
+    for registration_id, entries in batches_by_registration.items():
+        registration = db.query(CompanyPackageRegistration).filter_by(
+            id=registration_id
+        ).one()
+        reserved_capacity = sum(
+            batch.max_quantity
+            for batch, _ in entries
+            if batch.status not in {"CANCELLED", "COMPLETED"}
+        )
+        completed_patients = {
+            assignment.patient_id
+            for batch, assignments in entries
+            if batch.status == "COMPLETED"
+            for assignment in assignments
+            if assignment.status == "USED"
+        }
+        if reserved_capacity + len(completed_patients) > registration.quantity_registered:
+            errors.append(f"company registration {registration_id} exceeds its package seat limit")
+        for index, (left, left_assignments) in enumerate(entries):
+            for right, right_assignments in entries[index + 1 :]:
+                left_active_patients = {
+                    assignment.patient_id for assignment in left_assignments
+                    if assignment.status != "EXPIRED"
+                }
+                right_active_patients = {
+                    assignment.patient_id for assignment in right_assignments
+                    if assignment.status != "EXPIRED"
+                }
+                if left.status != "CANCELLED" and right.status != "CANCELLED":
+                    if left_active_patients.intersection(right_active_patients):
+                        errors.append(f"registration {registration_id} assigns an employee to multiple batches")
+                overlaps = left.start_date <= right.end_date and right.start_date <= left.end_date
+                if not overlaps or left.status == "CANCELLED" or right.status == "CANCELLED":
+                    continue
+                if len((left.overlap_reason or "").strip()) < 5 and len((right.overlap_reason or "").strip()) < 5:
+                    errors.append(f"overlapping batches {left.id} and {right.id} lack a confirmation reason")
+
     for registration in db.query(CompanyPackageRegistration).all():
+        if registration.id not in seed_registration_ids:
+            continue
         package = db.query(Package).filter_by(id=registration.package_id).one()
         invoice = db.query(CompanyPackageInvoice).filter_by(
             company_package_registration_id=registration.id
@@ -761,6 +983,12 @@ def load_seed_data():
         if not es:
             es = ExamService(**es_data)
             db.add(es)
+        else:
+            # Keep stage/parallel settings in sync when reseeding an existing DB.
+            if "stage_level" in es_data:
+                es.stage_level = es_data["stage_level"]
+            if "parallel_group" in es_data:
+                es.parallel_group = es_data["parallel_group"]
     db.commit()
 
     # 3. Cấp độ gói
@@ -1579,6 +1807,20 @@ def load_seed_data():
         db.flush()
     elif comp_reg1.package_id != "pkg-04-enterprise":
         comp_reg1.package_id = "pkg-04-enterprise"
+    comp_reg1.company_id = comp.id
+    comp_reg1.quantity_registered = 50
+    seed_valid_from = now - timedelta(days=60)
+    seed_valid_to = now + timedelta(days=90)
+    existing_valid_from = comp_reg1.valid_from
+    existing_valid_to = comp_reg1.valid_to
+    if existing_valid_from.tzinfo is None:
+        existing_valid_from = existing_valid_from.replace(tzinfo=timezone.utc)
+    if existing_valid_to.tzinfo is None:
+        existing_valid_to = existing_valid_to.replace(tzinfo=timezone.utc)
+    if existing_valid_from > seed_valid_from:
+        comp_reg1.valid_from = seed_valid_from
+    if existing_valid_to < seed_valid_to:
+        comp_reg1.valid_to = seed_valid_to
 
     # Hợp đồng gói 2: Gói Nâng cao (20 suất)
     comp_reg2 = db.query(CompanyPackageRegistration).filter(CompanyPackageRegistration.id == "cpr-02-fpt").first()
@@ -1595,6 +1837,20 @@ def load_seed_data():
         )
         db.add(comp_reg2)
         db.flush()
+    comp_reg2.company_id = comp.id
+    comp_reg2.quantity_registered = 20
+    comp_reg2_floor = now - timedelta(days=10)
+    comp_reg2_ceiling = now + timedelta(days=120)
+    existing_comp_reg2_from = comp_reg2.valid_from
+    existing_comp_reg2_to = comp_reg2.valid_to
+    if existing_comp_reg2_from.tzinfo is None:
+        existing_comp_reg2_from = existing_comp_reg2_from.replace(tzinfo=timezone.utc)
+    if existing_comp_reg2_to.tzinfo is None:
+        existing_comp_reg2_to = existing_comp_reg2_to.replace(tzinfo=timezone.utc)
+    if existing_comp_reg2_from > comp_reg2_floor:
+        comp_reg2.valid_from = comp_reg2_floor
+    if existing_comp_reg2_to < comp_reg2_ceiling:
+        comp_reg2.valid_to = comp_reg2_ceiling
 
     _ensure_company_package_invoice(
         db,
@@ -1848,6 +2104,7 @@ def load_seed_data():
         "name": "FPT Q4/2026 employee health screening",
         "start_date": q4_start,
         "end_date": q4_end,
+        "max_quantity": comp_reg1.quantity_registered,
         "general_notes": "Approved employee screening batch; used appointments are linked to completed visits.",
         "status": "IN_PROGRESS",
         "is_locked": True,
@@ -1865,6 +2122,7 @@ def load_seed_data():
         "name": "FPT completed Q3/2026 employee screening",
         "start_date": q3_start,
         "end_date": q3_end,
+        "max_quantity": comp_reg1.quantity_registered,
         "general_notes": "Completed historical batch; unused employee allocation expired at batch end.",
         "status": "COMPLETED",
         "is_locked": True,
@@ -1882,6 +2140,7 @@ def load_seed_data():
         "name": "FPT leadership screening, approved and upcoming",
         "start_date": lead_start,
         "end_date": lead_end,
+        "max_quantity": comp_reg2.quantity_registered,
         "general_notes": "Upcoming approved batch with one available and one booked employee allocation.",
         "status": "CONFIRMED",
         "is_locked": True,
@@ -1931,7 +2190,7 @@ def load_seed_data():
     )
     lead_booked_appointment = _ensure_seed_appointment(
         db, "appointment-demo-enterprise-booked", "APT-DEMO-ENT-BOOKED",
-        employee_ha.id, "pkg-04-enterprise", lead_booking_day, "09:30", "CONFIRMED",
+        employee_ha.id, comp_reg2.package_id, lead_booking_day, "09:30", "CONFIRMED",
     )
 
     q4_used_visit = _ensure_completed_package_visit(
@@ -1949,6 +2208,7 @@ def load_seed_data():
     upsert_assignment("bp-03-ha", q3_batch, employee_ha, "USED", q3_ha_appointment.id, now - timedelta(days=55))
     upsert_assignment("bp-04-bao", q3_batch, employee_bao, "USED", q3_bao_appointment.id, now - timedelta(days=55))
     upsert_assignment("bp-05-maianh", q3_batch, employee_maianh, "EXPIRED", assigned_at=now - timedelta(days=55))
+    upsert_assignment("bp-06-hung-q3", q3_batch, main_employee, "EXPIRED", assigned_at=now - timedelta(days=55))
     upsert_assignment("bp-demo-available", lead_batch, proxy_employee, "AVAILABLE", assigned_at=now - timedelta(days=2))
     upsert_assignment("bp-demo-booked", lead_batch, employee_ha, "BOOKED", lead_booked_appointment.id, now - timedelta(days=2))
 
@@ -1963,15 +2223,16 @@ def load_seed_data():
         "name": "FPT company screening awaiting hospital approval",
         "start_date": today + timedelta(days=20),
         "end_date": today + timedelta(days=27),
+        "overlap_reason": "Tách nhóm quản lý khỏi đợt khám chung; danh sách nhân viên không trùng.",
         "general_notes": "Locked and submitted for the hospital manager approval workflow.",
-        "status": "DRAFT",
+        "status": "CONFIRMED",
         "is_locked": True,
         "approval_status": "PENDING_APPROVAL",
         "approved_at": None,
         "approved_by_id": None,
         "locked_at": now - timedelta(hours=1),
         "created_at": now - timedelta(hours=2),
-        "confirmed_at": None,
+        "confirmed_at": now - timedelta(hours=2),
     })
     upsert_assignment(
         "bp-pending-fpt-employee",
@@ -1980,6 +2241,22 @@ def load_seed_data():
         "AVAILABLE",
         assigned_at=now - timedelta(hours=2),
     )
+
+    completed_package_usage = (
+        db.query(func.count(func.distinct(CompanyBatchPatient.patient_id)))
+        .filter(
+            CompanyBatchPatient.batch_id == q3_batch.id,
+            CompanyBatchPatient.status.in_(("USED", "COMPLETED", "CHECKED_IN")),
+        )
+        .scalar()
+        or 0
+    )
+    q4_seed_assignments = db.query(CompanyBatchPatient).filter_by(batch_id=q4_batch.id).count()
+    q4_batch.max_quantity = max(2, q4_seed_assignments)
+    pending_seed_capacity = max(
+        1, comp_reg1.quantity_registered - completed_package_usage - q4_batch.max_quantity
+    )
+    pending_batch.max_quantity = pending_seed_capacity
 
     _seed_company_rounds_reference(db, demo_password, now)
 

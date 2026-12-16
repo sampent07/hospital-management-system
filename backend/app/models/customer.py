@@ -280,8 +280,10 @@ class CompanyExamBatch(Base):
     name = Column(String(200), nullable=False)  # TenDot
     start_date = Column(Date, nullable=False)  # TuNgay
     end_date = Column(Date, nullable=False)  # DenNgay
+    max_quantity = Column(Integer, nullable=False, default=1)
+    overlap_reason = Column(Text, nullable=True)
     general_notes = Column(Text, nullable=True)  # GhiChuChung
-    status = Column(String(20), nullable=False, default="DRAFT")  # DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, CANCELLED
+    status = Column(String(20), nullable=False, default="CONFIRMED")  # CONFIRMED, IN_PROGRESS, COMPLETED, CANCELLED
     is_locked = Column(Boolean, nullable=False, default=False)  # Đã khóa chốt danh sách khám
     approval_status = Column(String(30), nullable=False, default="NOT_SUBMITTED")
     approved_at = Column(DateTime(timezone=True), nullable=True)
@@ -305,7 +307,7 @@ class CompanyBatchPatient(Base):
     id = Column(String(36), primary_key=True, default=generate_uuid)
     batch_id = Column(String(36), ForeignKey("company_exam_batches.id", ondelete="CASCADE"), nullable=False, index=True)
     patient_id = Column(String(36), ForeignKey("patients.id"), nullable=False, index=True)
-    status = Column(String(20), nullable=False, default="AVAILABLE")  # AVAILABLE, BOOKED, USED, EXPIRED
+    status = Column(String(20), nullable=False, default="AVAILABLE")  # AVAILABLE, ASSIGNED, BOOKED, CHECKED_IN, COMPLETED, USED, ABSENT, EXPIRED
     appointment_id = Column(String(36), ForeignKey("appointments.id"), nullable=True)
     assigned_at = Column(DateTime(timezone=True), default=get_utc_now, nullable=False)
 

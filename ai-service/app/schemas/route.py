@@ -23,9 +23,9 @@ class RouteStepItem(BaseModel):
 
 class RecalculateRouteResponse(BaseModel):
     model_version: str
-    suggestion_source: str = "AI_RL"
-    method_label: str = "Học tăng cường (RL Inference)"
+    suggestion_source: str = "HEURISTIC_FALLBACK"
+    method_label: str = "Dự phòng (Greedy)"
     confidence: float
     estimated_total_duration_seconds: int
     steps: List[RouteStepItem]
-    is_fallback: bool = False
+    is_fallback: bool = True

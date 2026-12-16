@@ -1,0 +1,2800 @@
+{
+  "schema_version": 1,
+  "dataset_kind": "EXTERNAL_HOSPITAL_PACKAGE_REFERENCE",
+  "runtime_seed": false,
+  "source_workbook": "../../docs/tong_hop_goi_kham_benh_vien_nguon_goc.xlsx",
+  "reference_checked_date": "2026-12-15",
+  "handling_rules": [
+    "Preserve source wording and prices; do not treat promotion or historical prices as current prices.",
+    "Source list numbering is not a clinical execution order.",
+    "Do not infer services, package tier/type, clinic room or clinical constraints.",
+    "Load operationally only after the target hospital confirms and maps each item to its own service catalog."
+  ],
+  "source_item_count": 288,
+  "packages": [
+    {
+      "reference_id": "REF-001",
+      "institution": "BV Đa khoa Tâm Anh",
+      "source_package_name": "Gói khám sức khỏe tiêu chuẩn Bạc cho Nam",
+      "audience_as_published": "Nam từ 12 tuổi",
+      "published_price_as_published": "Không công bố",
+      "source_document_date_as_published": "12/10/2022 (ngày trên trang)",
+      "published_item_count_as_published": "18 hạng mục",
+      "package_list_as_published": [
+        "Khám Nội tổng quát",
+        "Tổng phân tích tế bào máu",
+        "Định lượng Glucose",
+        "Định lượng Urê",
+        "Định lượng Creatinin",
+        "Đo hoạt độ AST (GOT)",
+        "Đo hoạt độ ALT (GPT)",
+        "Điện giải đồ (Na+, K+, Cl-)",
+        "Tổng phân tích nước tiểu",
+        "Xét nghiệm tế bào cặn nước tiểu",
+        "Định lượng Cholesterol toàn phần",
+        "Định lượng HDL-C",
+        "Định lượng LDL-C",
+        "Định lượng Non-HDL-C",
+        "Định lượng Triglycerid",
+        "Điện tim thường",
+        "Chụp X-quang ngực thẳng",
+        "Siêu âm ổ bụng"
+      ],
+      "source_notes": "Trang ghi nội dung gói có thể thay đổi theo thời điểm, nhu cầu và tình trạng người khám.",
+      "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+      "source_checked_date": "15/12/2026",
+      "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói",
+      "source_completeness": "Danh mục STT đầy đủ theo trang",
+      "verified_items": [
+        {
+          "source_item_number": "1",
+          "source_item_name": "Khám Nội tổng quát",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "2",
+          "source_item_name": "Tổng phân tích tế bào máu",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "3",
+          "source_item_name": "Định lượng Glucose",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "4",
+          "source_item_name": "Định lượng Urê",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "5",
+          "source_item_name": "Định lượng Creatinin",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "6",
+          "source_item_name": "Đo hoạt độ AST (GOT)",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "7",
+          "source_item_name": "Đo hoạt độ ALT (GPT)",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "8",
+          "source_item_name": "Điện giải đồ (Na+, K+, Cl-)",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "9",
+          "source_item_name": "Tổng phân tích nước tiểu",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "10",
+          "source_item_name": "Xét nghiệm tế bào cặn nước tiểu",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "11",
+          "source_item_name": "Định lượng Cholesterol toàn phần",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "12",
+          "source_item_name": "Định lượng HDL-C",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "13",
+          "source_item_name": "Định lượng LDL-C",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "14",
+          "source_item_name": "Định lượng Non-HDL-C",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "15",
+          "source_item_name": "Định lượng Triglycerid",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "16",
+          "source_item_name": "Điện tim thường",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "17",
+          "source_item_name": "Chụp X-quang ngực thẳng",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "18",
+          "source_item_name": "Siêu âm ổ bụng",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        }
+      ],
+      "runtime_seed_eligible": false,
+      "runtime_seed_blocker": "External hospital reference: target hospital must confirm package content, price, local services and classification before operational loading."
+    },
+    {
+      "reference_id": "REF-002",
+      "institution": "BV Đa khoa Tâm Anh",
+      "source_package_name": "Gói khám sức khỏe tiêu chuẩn Bạc cho Nữ",
+      "audience_as_published": "Nữ từ 12 tuổi",
+      "published_price_as_published": "Không công bố",
+      "source_document_date_as_published": "12/10/2022 (ngày trên trang)",
+      "published_item_count_as_published": "18 hạng mục",
+      "package_list_as_published": [
+        "Khám Nội tổng quát",
+        "Tổng phân tích tế bào máu",
+        "Định lượng Glucose",
+        "Định lượng Urê",
+        "Định lượng Creatinin",
+        "Đo hoạt độ AST (GOT)",
+        "Đo hoạt độ ALT (GPT)",
+        "Điện giải đồ (Na+, K+, Cl-)",
+        "Tổng phân tích nước tiểu",
+        "Xét nghiệm tế bào cặn nước tiểu",
+        "Định lượng Cholesterol toàn phần",
+        "Định lượng HDL-C",
+        "Định lượng LDL-C",
+        "Định lượng Non-HDL-C",
+        "Định lượng Triglycerid",
+        "Điện tim thường",
+        "Chụp X-quang ngực thẳng",
+        "Siêu âm ổ bụng"
+      ],
+      "source_notes": "Trang ghi nội dung gói có thể thay đổi theo thời điểm, nhu cầu và tình trạng người khám.",
+      "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+      "source_checked_date": "15/12/2026",
+      "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói",
+      "source_completeness": "Danh mục STT đầy đủ theo trang",
+      "verified_items": [
+        {
+          "source_item_number": "1",
+          "source_item_name": "Khám Nội tổng quát",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "2",
+          "source_item_name": "Tổng phân tích tế bào máu",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "3",
+          "source_item_name": "Định lượng Glucose",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "4",
+          "source_item_name": "Định lượng Urê",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "5",
+          "source_item_name": "Định lượng Creatinin",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "6",
+          "source_item_name": "Đo hoạt độ AST (GOT)",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "7",
+          "source_item_name": "Đo hoạt độ ALT (GPT)",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "8",
+          "source_item_name": "Điện giải đồ (Na+, K+, Cl-)",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "9",
+          "source_item_name": "Tổng phân tích nước tiểu",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "10",
+          "source_item_name": "Xét nghiệm tế bào cặn nước tiểu",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "11",
+          "source_item_name": "Định lượng Cholesterol toàn phần",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "12",
+          "source_item_name": "Định lượng HDL-C",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "13",
+          "source_item_name": "Định lượng LDL-C",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "14",
+          "source_item_name": "Định lượng Non-HDL-C",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "15",
+          "source_item_name": "Định lượng Triglycerid",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "16",
+          "source_item_name": "Điện tim thường",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "17",
+          "source_item_name": "Chụp X-quang ngực thẳng",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "18",
+          "source_item_name": "Siêu âm ổ bụng",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        }
+      ],
+      "runtime_seed_eligible": false,
+      "runtime_seed_blocker": "External hospital reference: target hospital must confirm package content, price, local services and classification before operational loading."
+    },
+    {
+      "reference_id": "REF-003",
+      "institution": "BV Đa khoa Tâm Anh",
+      "source_package_name": "Gói khám sức khỏe tiêu chuẩn Vàng dành cho Nam",
+      "audience_as_published": "Nam trưởng thành, đặc biệt từ 30 tuổi",
+      "published_price_as_published": "Không công bố",
+      "source_document_date_as_published": "12/10/2022 (ngày trên trang)",
+      "published_item_count_as_published": "34 hạng mục",
+      "package_list_as_published": [
+        "Khám Nội tổng quát",
+        "Khám Tai mũi họng",
+        "Nội soi tai hoặc mũi hoặc họng",
+        "Khám Mắt",
+        "Tổng phân tích tế bào máu",
+        "Định lượng Glucose",
+        "Định lượng HbA1c",
+        "Định lượng Urê",
+        "Định lượng Creatinin",
+        "Đo hoạt độ AST (GOT)",
+        "Đo hoạt độ ALT (GPT)",
+        "Đo hoạt độ GGT",
+        "Định lượng Bilirubin trực tiếp",
+        "Định lượng Bilirubin gián tiếp",
+        "Định lượng Bilirubin toàn phần",
+        "Điện giải đồ (Na+, K+, Cl-)",
+        "Định lượng Acid Uric",
+        "Tổng phân tích nước tiểu",
+        "Xét nghiệm tế bào cặn nước tiểu",
+        "Định lượng Cholesterol toàn phần",
+        "Định lượng HDL-C",
+        "Định lượng LDL-C",
+        "Định lượng Non-HDL-C",
+        "Định lượng Triglycerid",
+        "HBsAb định lượng",
+        "HBsAg miễn dịch tự động",
+        "HCV Ab miễn dịch tự động",
+        "Định lượng TSH",
+        "Định lượng FT4",
+        "Điện tim thường",
+        "Chụp X-quang ngực thẳng",
+        "Siêu âm ổ bụng",
+        "Siêu âm tuyến giáp",
+        "Đo mật độ xương DEXA"
+      ],
+      "source_notes": "Danh mục được trang liệt kê theo STT; STT là thứ tự trình bày, không phải thứ tự khám.",
+      "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+      "source_checked_date": "15/12/2026",
+      "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói",
+      "source_completeness": "Danh mục STT đầy đủ theo trang",
+      "verified_items": [
+        {
+          "source_item_number": "1",
+          "source_item_name": "Khám Nội tổng quát",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "2",
+          "source_item_name": "Khám Tai mũi họng",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "3",
+          "source_item_name": "Nội soi tai hoặc mũi hoặc họng",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "4",
+          "source_item_name": "Khám Mắt",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "5",
+          "source_item_name": "Tổng phân tích tế bào máu",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "6",
+          "source_item_name": "Định lượng Glucose",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "7",
+          "source_item_name": "Định lượng HbA1c",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "8",
+          "source_item_name": "Định lượng Urê",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "9",
+          "source_item_name": "Định lượng Creatinin",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "10",
+          "source_item_name": "Đo hoạt độ AST (GOT)",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "11",
+          "source_item_name": "Đo hoạt độ ALT (GPT)",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "12",
+          "source_item_name": "Đo hoạt độ GGT",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "13",
+          "source_item_name": "Định lượng Bilirubin trực tiếp",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "14",
+          "source_item_name": "Định lượng Bilirubin gián tiếp",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "15",
+          "source_item_name": "Định lượng Bilirubin toàn phần",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "16",
+          "source_item_name": "Điện giải đồ (Na+, K+, Cl-)",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "17",
+          "source_item_name": "Định lượng Acid Uric",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "18",
+          "source_item_name": "Tổng phân tích nước tiểu",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "19",
+          "source_item_name": "Xét nghiệm tế bào cặn nước tiểu",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "20",
+          "source_item_name": "Định lượng Cholesterol toàn phần",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "21",
+          "source_item_name": "Định lượng HDL-C",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "22",
+          "source_item_name": "Định lượng LDL-C",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "23",
+          "source_item_name": "Định lượng Non-HDL-C",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "24",
+          "source_item_name": "Định lượng Triglycerid",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "25",
+          "source_item_name": "HBsAb định lượng",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "26",
+          "source_item_name": "HBsAg miễn dịch tự động",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "27",
+          "source_item_name": "HCV Ab miễn dịch tự động",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "28",
+          "source_item_name": "Định lượng TSH",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "29",
+          "source_item_name": "Định lượng FT4",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "30",
+          "source_item_name": "Điện tim thường",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "31",
+          "source_item_name": "Chụp X-quang ngực thẳng",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "32",
+          "source_item_name": "Siêu âm ổ bụng",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "33",
+          "source_item_name": "Siêu âm tuyến giáp",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        },
+        {
+          "source_item_number": "34",
+          "source_item_name": "Đo mật độ xương DEXA",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tamanhhospital.vn/goi-kham-suc-khoe-tong-quat/",
+          "source_location": "Mục 1, 2 hoặc 3; bảng STT của từng gói"
+        }
+      ],
+      "runtime_seed_eligible": false,
+      "runtime_seed_blocker": "External hospital reference: target hospital must confirm package content, price, local services and classification before operational loading."
+    },
+    {
+      "reference_id": "REF-004",
+      "institution": "Vinmec",
+      "source_package_name": "Gói khám sức khỏe tổng quát nâng cao cho nữ",
+      "audience_as_published": "Nữ giới trưởng thành; đặc biệt phụ nữ trên 40 tuổi hoặc có tiền sử gia đình bệnh mạn tính",
+      "published_price_as_published": "Không công bố",
+      "source_document_date_as_published": "Không công bố",
+      "published_item_count_as_published": "44 hạng mục",
+      "package_list_as_published": [
+        "Kiểm tra huyết áp, cân nặng",
+        "Khám răng miệng",
+        "Kiểm tra thị lực",
+        "Khám Nội đa khoa tổng quát",
+        "Khám phụ khoa, khám vú",
+        "Khám da liễu",
+        "Khám ngoại khoa",
+        "Khám thị lực",
+        "Khám tai mũi họng với nội soi",
+        "Tổng phân tích tế bào máu ngoại vi",
+        "Định lượng LDL-C",
+        "Định lượng Triglycerid",
+        "Định lượng TSH",
+        "Định lượng Ure",
+        "Định lượng Axit uric",
+        "Định lượng AFP",
+        "Đo hoạt độ ALT",
+        "Đo hoạt độ AST",
+        "Tổng phân tích nước tiểu",
+        "Định lượng Cholesterol",
+        "Định lượng Creatinin",
+        "Định lượng FT4",
+        "Định lượng Glucose",
+        "Đo hoạt độ GGT",
+        "Định lượng HbA1c",
+        "Định lượng HDL-C",
+        "HBsAg",
+        "HBsAb",
+        "HBc total",
+        "HCV Ab",
+        "EBV Real-time PCR",
+        "Hồng cầu trong phân test nhanh",
+        "HPV genotype real-time PCR",
+        "Xét nghiệm tế bào học Liqui Prep",
+        "CT phổi liều thấp tầm soát u",
+        "CT lồng ngực không tiêm thuốc cản quang",
+        "X-quang ngực thẳng",
+        "Siêu âm tuyến giáp",
+        "Siêu âm ổ bụng",
+        "Siêu âm tuyến vú hai bên",
+        "Siêu âm tử cung buồng trứng qua đường bụng",
+        "X-quang tuyến vú hai bên",
+        "Chụp đáy mắt không huỳnh quang hai bên",
+        "Điện tim thường"
+      ],
+      "source_notes": "Trang hướng dẫn nhịn ăn 6–8 giờ; khám phụ khoa sau sạch kinh 3–5 ngày. Danh mục ghi theo tên rút gọn từ mục 'Danh mục khám 44 hạng mục'.",
+      "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+      "source_checked_date": "15/12/2026",
+      "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'",
+      "source_completeness": "Danh mục 44 mục đầy đủ theo trang; tên rút gọn",
+      "verified_items": [
+        {
+          "source_item_number": "1",
+          "source_item_name": "Kiểm tra huyết áp, cân nặng",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "2",
+          "source_item_name": "Khám răng miệng",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "3",
+          "source_item_name": "Kiểm tra thị lực",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "4",
+          "source_item_name": "Khám Nội đa khoa tổng quát",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "5",
+          "source_item_name": "Khám phụ khoa, khám vú",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "6",
+          "source_item_name": "Khám da liễu",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "7",
+          "source_item_name": "Khám ngoại khoa",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "8",
+          "source_item_name": "Khám thị lực",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "9",
+          "source_item_name": "Khám tai mũi họng với nội soi",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "10",
+          "source_item_name": "Tổng phân tích tế bào máu ngoại vi",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "11",
+          "source_item_name": "Định lượng LDL-C",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "12",
+          "source_item_name": "Định lượng Triglycerid",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "13",
+          "source_item_name": "Định lượng TSH",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "14",
+          "source_item_name": "Định lượng Ure",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "15",
+          "source_item_name": "Định lượng Axit uric",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "16",
+          "source_item_name": "Định lượng AFP",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "17",
+          "source_item_name": "Đo hoạt độ ALT",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "18",
+          "source_item_name": "Đo hoạt độ AST",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "19",
+          "source_item_name": "Tổng phân tích nước tiểu",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "20",
+          "source_item_name": "Định lượng Cholesterol",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "21",
+          "source_item_name": "Định lượng Creatinin",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "22",
+          "source_item_name": "Định lượng FT4",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "23",
+          "source_item_name": "Định lượng Glucose",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "24",
+          "source_item_name": "Đo hoạt độ GGT",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "25",
+          "source_item_name": "Định lượng HbA1c",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "26",
+          "source_item_name": "Định lượng HDL-C",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "27",
+          "source_item_name": "HBsAg",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "28",
+          "source_item_name": "HBsAb",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "29",
+          "source_item_name": "HBc total",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "30",
+          "source_item_name": "HCV Ab",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "31",
+          "source_item_name": "EBV Real-time PCR",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "32",
+          "source_item_name": "Hồng cầu trong phân test nhanh",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "33",
+          "source_item_name": "HPV genotype real-time PCR",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "34",
+          "source_item_name": "Xét nghiệm tế bào học Liqui Prep",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "35",
+          "source_item_name": "CT phổi liều thấp tầm soát u",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "36",
+          "source_item_name": "CT lồng ngực không tiêm thuốc cản quang",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "37",
+          "source_item_name": "X-quang ngực thẳng",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "38",
+          "source_item_name": "Siêu âm tuyến giáp",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "39",
+          "source_item_name": "Siêu âm ổ bụng",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "40",
+          "source_item_name": "Siêu âm tuyến vú hai bên",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "41",
+          "source_item_name": "Siêu âm tử cung buồng trứng qua đường bụng",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "42",
+          "source_item_name": "X-quang tuyến vú hai bên",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "43",
+          "source_item_name": "Chụp đáy mắt không huỳnh quang hai bên",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        },
+        {
+          "source_item_number": "44",
+          "source_item_name": "Điện tim thường",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://online.vinmec.com/vn/chuyen-khoa/suc-khoe-tong-quat/goi-kham-suc-khoe-tong-quat-nang-cao-cho-nu",
+          "source_location": "Mục 'Hạng mục khám' > 'Danh mục khám 44 hạng mục'"
+        }
+      ],
+      "runtime_seed_eligible": false,
+      "runtime_seed_blocker": "External hospital reference: target hospital must confirm package content, price, local services and classification before operational loading."
+    },
+    {
+      "reference_id": "REF-005",
+      "institution": "BV Hoàn Mỹ Đà Lạt",
+      "source_package_name": "Gói khám tổng quát 2026 – Cơ bản",
+      "audience_as_published": "Không công bố",
+      "published_price_as_published": "Giá trị thực 2.443.000 VNĐ; giá sau giảm 20% 1.954.000 VNĐ",
+      "source_document_date_as_published": "Tài liệu ghi năm 2026; thời hạn ưu đãi: không công bố",
+      "published_item_count_as_published": "18 hạng mục (PDF)",
+      "package_list_as_published": [
+        "Khám Nội tổng quát",
+        "X-quang tim phổi (PA)",
+        "Siêu âm màu bụng tổng quát",
+        "Định lượng Creatinine",
+        "Định lượng Urea",
+        "AST",
+        "ALT",
+        "GGT",
+        "Cholesterol",
+        "Triglyceride",
+        "HDL-C",
+        "LDL-C",
+        "HBsAg",
+        "HBsAb",
+        "Điện tim"
+      ],
+      "source_notes": "Danh sách ở đây CHỈ là các mục chung xác định được từ bảng PDF; KHÔNG phải toàn bộ danh mục của riêng gói. Cần xem dấu X tại PDF gốc để xác nhận từng mục. Không suy ra thứ tự khám.",
+      "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+      "source_checked_date": "15/12/2026",
+      "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X",
+      "source_completeness": "Chỉ trích mục chung; xem PDF để xác nhận toàn bộ từng cột",
+      "verified_items": [
+        {
+          "source_item_number": "1",
+          "source_item_name": "Khám Nội tổng quát",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "2",
+          "source_item_name": "X-quang tim phổi (PA)",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "3",
+          "source_item_name": "Siêu âm màu bụng tổng quát",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "4",
+          "source_item_name": "Định lượng Creatinine",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "5",
+          "source_item_name": "Định lượng Urea",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "6",
+          "source_item_name": "AST",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "7",
+          "source_item_name": "ALT",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "8",
+          "source_item_name": "GGT",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "9",
+          "source_item_name": "Cholesterol",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "10",
+          "source_item_name": "Triglyceride",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "11",
+          "source_item_name": "HDL-C",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "12",
+          "source_item_name": "LDL-C",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "13",
+          "source_item_name": "HBsAg",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "14",
+          "source_item_name": "HBsAb",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "15",
+          "source_item_name": "Điện tim",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        }
+      ],
+      "runtime_seed_eligible": false,
+      "runtime_seed_blocker": "External hospital reference: target hospital must confirm package content, price, local services and classification before operational loading."
+    },
+    {
+      "reference_id": "REF-006",
+      "institution": "BV Hoàn Mỹ Đà Lạt",
+      "source_package_name": "Gói khám tổng quát 2026 – Cơ bản Nữ (đã có gia đình)",
+      "audience_as_published": "Nữ đã có gia đình",
+      "published_price_as_published": "Giá trị thực 2.940.000 VNĐ; giá sau giảm 20% 2.352.000 VNĐ",
+      "source_document_date_as_published": "Tài liệu ghi năm 2026; thời hạn ưu đãi: không công bố",
+      "published_item_count_as_published": "21 hạng mục (PDF)",
+      "package_list_as_published": [
+        "Khám Nội tổng quát",
+        "X-quang tim phổi (PA)",
+        "Siêu âm màu bụng tổng quát",
+        "Định lượng Creatinine",
+        "Định lượng Urea",
+        "AST",
+        "ALT",
+        "GGT",
+        "Cholesterol",
+        "Triglyceride",
+        "HDL-C",
+        "LDL-C",
+        "HBsAg",
+        "HBsAb",
+        "Điện tim"
+      ],
+      "source_notes": "Danh sách ở đây CHỈ là các mục chung xác định được từ bảng PDF; KHÔNG phải toàn bộ danh mục của riêng gói. Cần xem dấu X tại PDF gốc để xác nhận từng mục. Không suy ra thứ tự khám.",
+      "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+      "source_checked_date": "15/12/2026",
+      "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X",
+      "source_completeness": "Chỉ trích mục chung; xem PDF để xác nhận toàn bộ từng cột",
+      "verified_items": [
+        {
+          "source_item_number": "1",
+          "source_item_name": "Khám Nội tổng quát",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "2",
+          "source_item_name": "X-quang tim phổi (PA)",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "3",
+          "source_item_name": "Siêu âm màu bụng tổng quát",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "4",
+          "source_item_name": "Định lượng Creatinine",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "5",
+          "source_item_name": "Định lượng Urea",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "6",
+          "source_item_name": "AST",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "7",
+          "source_item_name": "ALT",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "8",
+          "source_item_name": "GGT",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "9",
+          "source_item_name": "Cholesterol",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "10",
+          "source_item_name": "Triglyceride",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "11",
+          "source_item_name": "HDL-C",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "12",
+          "source_item_name": "LDL-C",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "13",
+          "source_item_name": "HBsAg",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "14",
+          "source_item_name": "HBsAb",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "15",
+          "source_item_name": "Điện tim",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        }
+      ],
+      "runtime_seed_eligible": false,
+      "runtime_seed_blocker": "External hospital reference: target hospital must confirm package content, price, local services and classification before operational loading."
+    },
+    {
+      "reference_id": "REF-007",
+      "institution": "BV Hoàn Mỹ Đà Lạt",
+      "source_package_name": "Gói khám tổng quát 2026 – Nâng cao Nữ (đã có gia đình)",
+      "audience_as_published": "Nữ đã có gia đình",
+      "published_price_as_published": "Giá trị thực 4.775.000 VNĐ; giá sau giảm 20% 3.820.000 VNĐ",
+      "source_document_date_as_published": "Tài liệu ghi năm 2026; thời hạn ưu đãi: không công bố",
+      "published_item_count_as_published": "27 hạng mục (PDF)",
+      "package_list_as_published": [
+        "Khám Nội tổng quát",
+        "X-quang tim phổi (PA)",
+        "Siêu âm màu bụng tổng quát",
+        "Định lượng Creatinine",
+        "Định lượng Urea",
+        "AST",
+        "ALT",
+        "GGT",
+        "Cholesterol",
+        "Triglyceride",
+        "HDL-C",
+        "LDL-C",
+        "HBsAg",
+        "HBsAb",
+        "Điện tim"
+      ],
+      "source_notes": "Danh sách ở đây CHỈ là các mục chung xác định được từ bảng PDF; KHÔNG phải toàn bộ danh mục của riêng gói. Cần xem dấu X tại PDF gốc để xác nhận từng mục. Không suy ra thứ tự khám.",
+      "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+      "source_checked_date": "15/12/2026",
+      "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X",
+      "source_completeness": "Chỉ trích mục chung; xem PDF để xác nhận toàn bộ từng cột",
+      "verified_items": [
+        {
+          "source_item_number": "1",
+          "source_item_name": "Khám Nội tổng quát",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "2",
+          "source_item_name": "X-quang tim phổi (PA)",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "3",
+          "source_item_name": "Siêu âm màu bụng tổng quát",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "4",
+          "source_item_name": "Định lượng Creatinine",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "5",
+          "source_item_name": "Định lượng Urea",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "6",
+          "source_item_name": "AST",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "7",
+          "source_item_name": "ALT",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "8",
+          "source_item_name": "GGT",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "9",
+          "source_item_name": "Cholesterol",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "10",
+          "source_item_name": "Triglyceride",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "11",
+          "source_item_name": "HDL-C",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "12",
+          "source_item_name": "LDL-C",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "13",
+          "source_item_name": "HBsAg",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "14",
+          "source_item_name": "HBsAb",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "15",
+          "source_item_name": "Điện tim",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        }
+      ],
+      "runtime_seed_eligible": false,
+      "runtime_seed_blocker": "External hospital reference: target hospital must confirm package content, price, local services and classification before operational loading."
+    },
+    {
+      "reference_id": "REF-008",
+      "institution": "BV Hoàn Mỹ Đà Lạt",
+      "source_package_name": "Gói khám tổng quát 2026 – Nâng cao (đã có gia đình)",
+      "audience_as_published": "Không công bố",
+      "published_price_as_published": "Giá trị thực 5.935.000 VNĐ; giá sau giảm 20% 4.748.000 VNĐ",
+      "source_document_date_as_published": "Tài liệu ghi năm 2026; thời hạn ưu đãi: không công bố",
+      "published_item_count_as_published": "31 hạng mục (PDF)",
+      "package_list_as_published": [
+        "Khám Nội tổng quát",
+        "X-quang tim phổi (PA)",
+        "Siêu âm màu bụng tổng quát",
+        "Định lượng Creatinine",
+        "Định lượng Urea",
+        "AST",
+        "ALT",
+        "GGT",
+        "Cholesterol",
+        "Triglyceride",
+        "HDL-C",
+        "LDL-C",
+        "HBsAg",
+        "HBsAb",
+        "Điện tim"
+      ],
+      "source_notes": "Danh sách ở đây CHỈ là các mục chung xác định được từ bảng PDF; KHÔNG phải toàn bộ danh mục của riêng gói. Cần xem dấu X tại PDF gốc để xác nhận từng mục. Không suy ra thứ tự khám.",
+      "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+      "source_checked_date": "15/12/2026",
+      "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X",
+      "source_completeness": "Chỉ trích mục chung; xem PDF để xác nhận toàn bộ từng cột",
+      "verified_items": [
+        {
+          "source_item_number": "1",
+          "source_item_name": "Khám Nội tổng quát",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "2",
+          "source_item_name": "X-quang tim phổi (PA)",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "3",
+          "source_item_name": "Siêu âm màu bụng tổng quát",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "4",
+          "source_item_name": "Định lượng Creatinine",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "5",
+          "source_item_name": "Định lượng Urea",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "6",
+          "source_item_name": "AST",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "7",
+          "source_item_name": "ALT",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "8",
+          "source_item_name": "GGT",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "9",
+          "source_item_name": "Cholesterol",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "10",
+          "source_item_name": "Triglyceride",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "11",
+          "source_item_name": "HDL-C",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "12",
+          "source_item_name": "LDL-C",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "13",
+          "source_item_name": "HBsAg",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "14",
+          "source_item_name": "HBsAb",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "15",
+          "source_item_name": "Điện tim",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        }
+      ],
+      "runtime_seed_eligible": false,
+      "runtime_seed_blocker": "External hospital reference: target hospital must confirm package content, price, local services and classification before operational loading."
+    },
+    {
+      "reference_id": "REF-009",
+      "institution": "BV Hoàn Mỹ Đà Lạt",
+      "source_package_name": "Gói khám tổng quát 2026 – Đặc biệt Nam",
+      "audience_as_published": "Nam",
+      "published_price_as_published": "Giá trị thực 7.858.000 VNĐ; giá sau giảm 20% 6.286.000 VNĐ",
+      "source_document_date_as_published": "Tài liệu ghi năm 2026; thời hạn ưu đãi: không công bố",
+      "published_item_count_as_published": "36 hạng mục (PDF)",
+      "package_list_as_published": [
+        "Khám Nội tổng quát",
+        "X-quang tim phổi (PA)",
+        "Siêu âm màu bụng tổng quát",
+        "Định lượng Creatinine",
+        "Định lượng Urea",
+        "AST",
+        "ALT",
+        "GGT",
+        "Cholesterol",
+        "Triglyceride",
+        "HDL-C",
+        "LDL-C",
+        "HBsAg",
+        "HBsAb",
+        "Điện tim"
+      ],
+      "source_notes": "Danh sách ở đây CHỈ là các mục chung xác định được từ bảng PDF; KHÔNG phải toàn bộ danh mục của riêng gói. Cần xem dấu X tại PDF gốc để xác nhận từng mục. Không suy ra thứ tự khám.",
+      "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+      "source_checked_date": "15/12/2026",
+      "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X",
+      "source_completeness": "Chỉ trích mục chung; xem PDF để xác nhận toàn bộ từng cột",
+      "verified_items": [
+        {
+          "source_item_number": "1",
+          "source_item_name": "Khám Nội tổng quát",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "2",
+          "source_item_name": "X-quang tim phổi (PA)",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "3",
+          "source_item_name": "Siêu âm màu bụng tổng quát",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "4",
+          "source_item_name": "Định lượng Creatinine",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "5",
+          "source_item_name": "Định lượng Urea",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "6",
+          "source_item_name": "AST",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "7",
+          "source_item_name": "ALT",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "8",
+          "source_item_name": "GGT",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "9",
+          "source_item_name": "Cholesterol",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "10",
+          "source_item_name": "Triglyceride",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "11",
+          "source_item_name": "HDL-C",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "12",
+          "source_item_name": "LDL-C",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "13",
+          "source_item_name": "HBsAg",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "14",
+          "source_item_name": "HBsAb",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "15",
+          "source_item_name": "Điện tim",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        }
+      ],
+      "runtime_seed_eligible": false,
+      "runtime_seed_blocker": "External hospital reference: target hospital must confirm package content, price, local services and classification before operational loading."
+    },
+    {
+      "reference_id": "REF-010",
+      "institution": "BV Hoàn Mỹ Đà Lạt",
+      "source_package_name": "Gói khám tổng quát 2026 – Đặc biệt Nữ",
+      "audience_as_published": "Nữ",
+      "published_price_as_published": "Giá trị thực 8.422.000 VNĐ; giá sau giảm 20% 6.738.000 VNĐ",
+      "source_document_date_as_published": "Tài liệu ghi năm 2026; thời hạn ưu đãi: không công bố",
+      "published_item_count_as_published": "38 hạng mục (PDF)",
+      "package_list_as_published": [
+        "Khám Nội tổng quát",
+        "X-quang tim phổi (PA)",
+        "Siêu âm màu bụng tổng quát",
+        "Định lượng Creatinine",
+        "Định lượng Urea",
+        "AST",
+        "ALT",
+        "GGT",
+        "Cholesterol",
+        "Triglyceride",
+        "HDL-C",
+        "LDL-C",
+        "HBsAg",
+        "HBsAb",
+        "Điện tim"
+      ],
+      "source_notes": "Danh sách ở đây CHỈ là các mục chung xác định được từ bảng PDF; KHÔNG phải toàn bộ danh mục của riêng gói. Cần xem dấu X tại PDF gốc để xác nhận từng mục. Không suy ra thứ tự khám.",
+      "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+      "source_checked_date": "15/12/2026",
+      "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X",
+      "source_completeness": "Chỉ trích mục chung; xem PDF để xác nhận toàn bộ từng cột",
+      "verified_items": [
+        {
+          "source_item_number": "1",
+          "source_item_name": "Khám Nội tổng quát",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "2",
+          "source_item_name": "X-quang tim phổi (PA)",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "3",
+          "source_item_name": "Siêu âm màu bụng tổng quát",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "4",
+          "source_item_name": "Định lượng Creatinine",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "5",
+          "source_item_name": "Định lượng Urea",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "6",
+          "source_item_name": "AST",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "7",
+          "source_item_name": "ALT",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "8",
+          "source_item_name": "GGT",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "9",
+          "source_item_name": "Cholesterol",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "10",
+          "source_item_name": "Triglyceride",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "11",
+          "source_item_name": "HDL-C",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "12",
+          "source_item_name": "LDL-C",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "13",
+          "source_item_name": "HBsAg",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "14",
+          "source_item_name": "HBsAb",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "15",
+          "source_item_name": "Điện tim",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        }
+      ],
+      "runtime_seed_eligible": false,
+      "runtime_seed_blocker": "External hospital reference: target hospital must confirm package content, price, local services and classification before operational loading."
+    },
+    {
+      "reference_id": "REF-011",
+      "institution": "BV Hoàn Mỹ Đà Lạt",
+      "source_package_name": "Gói khám tổng quát 2026 – Đặc biệt Nữ (đã có gia đình)",
+      "audience_as_published": "Nữ đã có gia đình",
+      "published_price_as_published": "Giá trị thực 9.306.000 VNĐ; giá sau giảm 20% 7.445.000 VNĐ",
+      "source_document_date_as_published": "Tài liệu ghi năm 2026; thời hạn ưu đãi: không công bố",
+      "published_item_count_as_published": "41 hạng mục (PDF)",
+      "package_list_as_published": [
+        "Khám Nội tổng quát",
+        "X-quang tim phổi (PA)",
+        "Siêu âm màu bụng tổng quát",
+        "Định lượng Creatinine",
+        "Định lượng Urea",
+        "AST",
+        "ALT",
+        "GGT",
+        "Cholesterol",
+        "Triglyceride",
+        "HDL-C",
+        "LDL-C",
+        "HBsAg",
+        "HBsAb",
+        "Điện tim"
+      ],
+      "source_notes": "Danh sách ở đây CHỈ là các mục chung xác định được từ bảng PDF; KHÔNG phải toàn bộ danh mục của riêng gói. Cần xem dấu X tại PDF gốc để xác nhận từng mục. Không suy ra thứ tự khám.",
+      "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+      "source_checked_date": "15/12/2026",
+      "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X",
+      "source_completeness": "Chỉ trích mục chung; xem PDF để xác nhận toàn bộ từng cột",
+      "verified_items": [
+        {
+          "source_item_number": "1",
+          "source_item_name": "Khám Nội tổng quát",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "2",
+          "source_item_name": "X-quang tim phổi (PA)",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "3",
+          "source_item_name": "Siêu âm màu bụng tổng quát",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "4",
+          "source_item_name": "Định lượng Creatinine",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "5",
+          "source_item_name": "Định lượng Urea",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "6",
+          "source_item_name": "AST",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "7",
+          "source_item_name": "ALT",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "8",
+          "source_item_name": "GGT",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "9",
+          "source_item_name": "Cholesterol",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "10",
+          "source_item_name": "Triglyceride",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "11",
+          "source_item_name": "HDL-C",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "12",
+          "source_item_name": "LDL-C",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "13",
+          "source_item_name": "HBsAg",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "14",
+          "source_item_name": "HBsAb",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        },
+        {
+          "source_item_number": "15",
+          "source_item_name": "Điện tim",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hoanmy.com/wp-content/uploads/2026/03/Goi-kham-tong-quat-2026-moi-nhat.pdf",
+          "source_location": "PDF trang 1; hàng tên gói, giá và ma trận dấu X"
+        }
+      ],
+      "runtime_seed_eligible": false,
+      "runtime_seed_blocker": "External hospital reference: target hospital must confirm package content, price, local services and classification before operational loading."
+    },
+    {
+      "reference_id": "REF-012",
+      "institution": "Trung tâm Chợ Rẫy Việt Nhật HECI",
+      "source_package_name": "Gold Course",
+      "audience_as_published": "Không công bố",
+      "published_price_as_published": "15.000.000 VNĐ",
+      "source_document_date_as_published": "Không công bố",
+      "published_item_count_as_published": "Không công bố",
+      "package_list_as_published": [
+        "Basic examination",
+        "Upper gastrointestinal endoscopy",
+        "Seven tumor markers",
+        "Chest CT",
+        "Abdominal CT",
+        "Abdominal ultrasound",
+        "Thyroid ultrasound"
+      ],
+      "source_notes": "Đây là 7 NHÓM nội dung ở phần giới thiệu, không phải số hạng mục toàn gói; 'Basic examination' gồm nhiều mục trong bảng chi tiết. Giá theo trang tiếng Anh kiểm tra ngày 15/12/2026.",
+      "source_url": "https://bvcrheci.vn/en/examination-menu/",
+      "source_checked_date": "15/12/2026",
+      "source_location": "Trang 'Health Checkup Packages' > 'Gold Course'",
+      "source_completeness": "Chỉ các nhóm được trang giới thiệu; không phải toàn bộ hạng mục",
+      "verified_items": [
+        {
+          "source_item_number": "1",
+          "source_item_name": "Basic examination",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://bvcrheci.vn/en/examination-menu/",
+          "source_location": "Trang 'Health Checkup Packages' > 'Gold Course'"
+        },
+        {
+          "source_item_number": "2",
+          "source_item_name": "Upper gastrointestinal endoscopy",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://bvcrheci.vn/en/examination-menu/",
+          "source_location": "Trang 'Health Checkup Packages' > 'Gold Course'"
+        },
+        {
+          "source_item_number": "3",
+          "source_item_name": "Seven tumor markers",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://bvcrheci.vn/en/examination-menu/",
+          "source_location": "Trang 'Health Checkup Packages' > 'Gold Course'"
+        },
+        {
+          "source_item_number": "4",
+          "source_item_name": "Chest CT",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://bvcrheci.vn/en/examination-menu/",
+          "source_location": "Trang 'Health Checkup Packages' > 'Gold Course'"
+        },
+        {
+          "source_item_number": "5",
+          "source_item_name": "Abdominal CT",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://bvcrheci.vn/en/examination-menu/",
+          "source_location": "Trang 'Health Checkup Packages' > 'Gold Course'"
+        },
+        {
+          "source_item_number": "6",
+          "source_item_name": "Abdominal ultrasound",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://bvcrheci.vn/en/examination-menu/",
+          "source_location": "Trang 'Health Checkup Packages' > 'Gold Course'"
+        },
+        {
+          "source_item_number": "7",
+          "source_item_name": "Thyroid ultrasound",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://bvcrheci.vn/en/examination-menu/",
+          "source_location": "Trang 'Health Checkup Packages' > 'Gold Course'"
+        }
+      ],
+      "runtime_seed_eligible": false,
+      "runtime_seed_blocker": "External hospital reference: target hospital must confirm package content, price, local services and classification before operational loading."
+    },
+    {
+      "reference_id": "REF-013",
+      "institution": "Trung tâm Chợ Rẫy Việt Nhật HECI",
+      "source_package_name": "Platinum Course",
+      "audience_as_published": "Không công bố",
+      "published_price_as_published": "24.000.000 VNĐ",
+      "source_document_date_as_published": "Không công bố",
+      "published_item_count_as_published": "Không công bố",
+      "package_list_as_published": [
+        "Basic examination",
+        "Upper gastrointestinal endoscopy",
+        "Seven tumor markers",
+        "Chest CT",
+        "Abdominal CT",
+        "Abdominal ultrasound",
+        "Thyroid ultrasound",
+        "Whole-body CT",
+        "Brain MRI/MRA",
+        "Upper abdomen MRI",
+        "DWIBS whole-body MRI screening",
+        "Carotid artery ultrasound",
+        "Echocardiography"
+      ],
+      "source_notes": "Đây là 13 NHÓM nội dung ở phần giới thiệu, không phải số hạng mục toàn gói. Trung tâm HECI phải ghi riêng với BV Chợ Rẫy chính. Giá theo trang tiếng Anh kiểm tra ngày 15/12/2026.",
+      "source_url": "https://bvcrheci.vn/en/examination-menu/",
+      "source_checked_date": "15/12/2026",
+      "source_location": "Trang 'Health Checkup Packages' > 'Platinum Course'",
+      "source_completeness": "Chỉ các nhóm được trang giới thiệu; không phải toàn bộ hạng mục",
+      "verified_items": [
+        {
+          "source_item_number": "1",
+          "source_item_name": "Basic examination",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://bvcrheci.vn/en/examination-menu/",
+          "source_location": "Trang 'Health Checkup Packages' > 'Platinum Course'"
+        },
+        {
+          "source_item_number": "2",
+          "source_item_name": "Upper gastrointestinal endoscopy",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://bvcrheci.vn/en/examination-menu/",
+          "source_location": "Trang 'Health Checkup Packages' > 'Platinum Course'"
+        },
+        {
+          "source_item_number": "3",
+          "source_item_name": "Seven tumor markers",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://bvcrheci.vn/en/examination-menu/",
+          "source_location": "Trang 'Health Checkup Packages' > 'Platinum Course'"
+        },
+        {
+          "source_item_number": "4",
+          "source_item_name": "Chest CT",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://bvcrheci.vn/en/examination-menu/",
+          "source_location": "Trang 'Health Checkup Packages' > 'Platinum Course'"
+        },
+        {
+          "source_item_number": "5",
+          "source_item_name": "Abdominal CT",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://bvcrheci.vn/en/examination-menu/",
+          "source_location": "Trang 'Health Checkup Packages' > 'Platinum Course'"
+        },
+        {
+          "source_item_number": "6",
+          "source_item_name": "Abdominal ultrasound",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://bvcrheci.vn/en/examination-menu/",
+          "source_location": "Trang 'Health Checkup Packages' > 'Platinum Course'"
+        },
+        {
+          "source_item_number": "7",
+          "source_item_name": "Thyroid ultrasound",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://bvcrheci.vn/en/examination-menu/",
+          "source_location": "Trang 'Health Checkup Packages' > 'Platinum Course'"
+        },
+        {
+          "source_item_number": "8",
+          "source_item_name": "Whole-body CT",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://bvcrheci.vn/en/examination-menu/",
+          "source_location": "Trang 'Health Checkup Packages' > 'Platinum Course'"
+        },
+        {
+          "source_item_number": "9",
+          "source_item_name": "Brain MRI/MRA",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://bvcrheci.vn/en/examination-menu/",
+          "source_location": "Trang 'Health Checkup Packages' > 'Platinum Course'"
+        },
+        {
+          "source_item_number": "10",
+          "source_item_name": "Upper abdomen MRI",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://bvcrheci.vn/en/examination-menu/",
+          "source_location": "Trang 'Health Checkup Packages' > 'Platinum Course'"
+        },
+        {
+          "source_item_number": "11",
+          "source_item_name": "DWIBS whole-body MRI screening",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://bvcrheci.vn/en/examination-menu/",
+          "source_location": "Trang 'Health Checkup Packages' > 'Platinum Course'"
+        },
+        {
+          "source_item_number": "12",
+          "source_item_name": "Carotid artery ultrasound",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://bvcrheci.vn/en/examination-menu/",
+          "source_location": "Trang 'Health Checkup Packages' > 'Platinum Course'"
+        },
+        {
+          "source_item_number": "13",
+          "source_item_name": "Echocardiography",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://bvcrheci.vn/en/examination-menu/",
+          "source_location": "Trang 'Health Checkup Packages' > 'Platinum Course'"
+        }
+      ],
+      "runtime_seed_eligible": false,
+      "runtime_seed_blocker": "External hospital reference: target hospital must confirm package content, price, local services and classification before operational loading."
+    },
+    {
+      "reference_id": "REF-014",
+      "institution": "BV Từ Dũ",
+      "source_package_name": "Gói 1",
+      "audience_as_published": "Phụ nữ độc thân dưới 40 tuổi",
+      "published_price_as_published": "835.500 VNĐ",
+      "source_document_date_as_published": "25/02/2019",
+      "published_item_count_as_published": "5 mục (STT trên bài)",
+      "package_list_as_published": [
+        "Khám phụ khoa",
+        "Khám nhũ",
+        "Siêu âm Doppler tuyến vú",
+        "Siêu âm tử cung, buồng trứng qua ngả bụng",
+        "Soi tươi/nhuộm gram"
+      ],
+      "source_notes": "Giá trong bài đăng 25/02/2019, KHÔNG phải giá hiện hành; chương trình dành cho cơ quan/đoàn thể. Bài ghi gói 3/4 có lựa chọn PAP và gửi kết quả về đơn vị.",
+      "source_url": "https://tudu.com.vn/vn/huong-dan-dich-vu/kham-phu-khoa/dich-vu-cham-soc-suc-khoe-phu-nu-dinh-ky-tai-benh-vien-tu-du-danh-cho-cac-co-quan-doan-the/",
+      "source_checked_date": "15/12/2026",
+      "source_location": "Bài ngày 25/02/2019 > bảng 'Gói 1'",
+      "source_completeness": "Danh mục STT đầy đủ theo bài năm 2019",
+      "verified_items": [
+        {
+          "source_item_number": "1",
+          "source_item_name": "Khám phụ khoa",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tudu.com.vn/vn/huong-dan-dich-vu/kham-phu-khoa/dich-vu-cham-soc-suc-khoe-phu-nu-dinh-ky-tai-benh-vien-tu-du-danh-cho-cac-co-quan-doan-the/",
+          "source_location": "Bài ngày 25/02/2019 > bảng 'Gói 1'"
+        },
+        {
+          "source_item_number": "2",
+          "source_item_name": "Khám nhũ",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tudu.com.vn/vn/huong-dan-dich-vu/kham-phu-khoa/dich-vu-cham-soc-suc-khoe-phu-nu-dinh-ky-tai-benh-vien-tu-du-danh-cho-cac-co-quan-doan-the/",
+          "source_location": "Bài ngày 25/02/2019 > bảng 'Gói 1'"
+        },
+        {
+          "source_item_number": "3",
+          "source_item_name": "Siêu âm Doppler tuyến vú",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tudu.com.vn/vn/huong-dan-dich-vu/kham-phu-khoa/dich-vu-cham-soc-suc-khoe-phu-nu-dinh-ky-tai-benh-vien-tu-du-danh-cho-cac-co-quan-doan-the/",
+          "source_location": "Bài ngày 25/02/2019 > bảng 'Gói 1'"
+        },
+        {
+          "source_item_number": "4",
+          "source_item_name": "Siêu âm tử cung, buồng trứng qua ngả bụng",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tudu.com.vn/vn/huong-dan-dich-vu/kham-phu-khoa/dich-vu-cham-soc-suc-khoe-phu-nu-dinh-ky-tai-benh-vien-tu-du-danh-cho-cac-co-quan-doan-the/",
+          "source_location": "Bài ngày 25/02/2019 > bảng 'Gói 1'"
+        },
+        {
+          "source_item_number": "5",
+          "source_item_name": "Soi tươi/nhuộm gram",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tudu.com.vn/vn/huong-dan-dich-vu/kham-phu-khoa/dich-vu-cham-soc-suc-khoe-phu-nu-dinh-ky-tai-benh-vien-tu-du-danh-cho-cac-co-quan-doan-the/",
+          "source_location": "Bài ngày 25/02/2019 > bảng 'Gói 1'"
+        }
+      ],
+      "runtime_seed_eligible": false,
+      "runtime_seed_blocker": "External hospital reference: target hospital must confirm package content, price, local services and classification before operational loading."
+    },
+    {
+      "reference_id": "REF-015",
+      "institution": "BV Từ Dũ",
+      "source_package_name": "Gói 2",
+      "audience_as_published": "Phụ nữ độc thân trên 40 tuổi",
+      "published_price_as_published": "1.235.500 VNĐ",
+      "source_document_date_as_published": "25/02/2019",
+      "published_item_count_as_published": "7 mục (STT trên bài)",
+      "package_list_as_published": [
+        "Khám phụ khoa",
+        "Khám nhũ",
+        "Siêu âm Doppler tuyến vú",
+        "Chụp nhũ ảnh",
+        "Siêu âm tử cung, buồng trứng qua ngả bụng",
+        "Đo loãng xương",
+        "Soi tươi/nhuộm gram"
+      ],
+      "source_notes": "Giá trong bài đăng 25/02/2019, KHÔNG phải giá hiện hành; chương trình dành cho cơ quan/đoàn thể. Bài ghi gói 3/4 có lựa chọn PAP và gửi kết quả về đơn vị.",
+      "source_url": "https://tudu.com.vn/vn/huong-dan-dich-vu/kham-phu-khoa/dich-vu-cham-soc-suc-khoe-phu-nu-dinh-ky-tai-benh-vien-tu-du-danh-cho-cac-co-quan-doan-the/",
+      "source_checked_date": "15/12/2026",
+      "source_location": "Bài ngày 25/02/2019 > bảng 'Gói 2'",
+      "source_completeness": "Danh mục STT đầy đủ theo bài năm 2019",
+      "verified_items": [
+        {
+          "source_item_number": "1",
+          "source_item_name": "Khám phụ khoa",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tudu.com.vn/vn/huong-dan-dich-vu/kham-phu-khoa/dich-vu-cham-soc-suc-khoe-phu-nu-dinh-ky-tai-benh-vien-tu-du-danh-cho-cac-co-quan-doan-the/",
+          "source_location": "Bài ngày 25/02/2019 > bảng 'Gói 2'"
+        },
+        {
+          "source_item_number": "2",
+          "source_item_name": "Khám nhũ",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tudu.com.vn/vn/huong-dan-dich-vu/kham-phu-khoa/dich-vu-cham-soc-suc-khoe-phu-nu-dinh-ky-tai-benh-vien-tu-du-danh-cho-cac-co-quan-doan-the/",
+          "source_location": "Bài ngày 25/02/2019 > bảng 'Gói 2'"
+        },
+        {
+          "source_item_number": "3",
+          "source_item_name": "Siêu âm Doppler tuyến vú",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tudu.com.vn/vn/huong-dan-dich-vu/kham-phu-khoa/dich-vu-cham-soc-suc-khoe-phu-nu-dinh-ky-tai-benh-vien-tu-du-danh-cho-cac-co-quan-doan-the/",
+          "source_location": "Bài ngày 25/02/2019 > bảng 'Gói 2'"
+        },
+        {
+          "source_item_number": "4",
+          "source_item_name": "Chụp nhũ ảnh",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tudu.com.vn/vn/huong-dan-dich-vu/kham-phu-khoa/dich-vu-cham-soc-suc-khoe-phu-nu-dinh-ky-tai-benh-vien-tu-du-danh-cho-cac-co-quan-doan-the/",
+          "source_location": "Bài ngày 25/02/2019 > bảng 'Gói 2'"
+        },
+        {
+          "source_item_number": "5",
+          "source_item_name": "Siêu âm tử cung, buồng trứng qua ngả bụng",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tudu.com.vn/vn/huong-dan-dich-vu/kham-phu-khoa/dich-vu-cham-soc-suc-khoe-phu-nu-dinh-ky-tai-benh-vien-tu-du-danh-cho-cac-co-quan-doan-the/",
+          "source_location": "Bài ngày 25/02/2019 > bảng 'Gói 2'"
+        },
+        {
+          "source_item_number": "6",
+          "source_item_name": "Đo loãng xương",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tudu.com.vn/vn/huong-dan-dich-vu/kham-phu-khoa/dich-vu-cham-soc-suc-khoe-phu-nu-dinh-ky-tai-benh-vien-tu-du-danh-cho-cac-co-quan-doan-the/",
+          "source_location": "Bài ngày 25/02/2019 > bảng 'Gói 2'"
+        },
+        {
+          "source_item_number": "7",
+          "source_item_name": "Soi tươi/nhuộm gram",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tudu.com.vn/vn/huong-dan-dich-vu/kham-phu-khoa/dich-vu-cham-soc-suc-khoe-phu-nu-dinh-ky-tai-benh-vien-tu-du-danh-cho-cac-co-quan-doan-the/",
+          "source_location": "Bài ngày 25/02/2019 > bảng 'Gói 2'"
+        }
+      ],
+      "runtime_seed_eligible": false,
+      "runtime_seed_blocker": "External hospital reference: target hospital must confirm package content, price, local services and classification before operational loading."
+    },
+    {
+      "reference_id": "REF-016",
+      "institution": "BV Từ Dũ",
+      "source_package_name": "Gói 3",
+      "audience_as_published": "Phụ nữ đã lập gia đình dưới 40 tuổi",
+      "published_price_as_published": "1.776.000 VNĐ (Liquiprep) hoặc 1.926.000 VNĐ (Thinprep)",
+      "source_document_date_as_published": "25/02/2019",
+      "published_item_count_as_published": "6 mục (STT trên bài)",
+      "package_list_as_published": [
+        "Khám phụ khoa",
+        "Khám nhũ",
+        "Siêu âm Doppler tuyến vú",
+        "Siêu âm đầu dò âm đạo/trực tràng",
+        "PAP Liquiprep hoặc PAP Thinprep",
+        "HPV Cobas"
+      ],
+      "source_notes": "Giá trong bài đăng 25/02/2019, KHÔNG phải giá hiện hành; chương trình dành cho cơ quan/đoàn thể. Bài ghi gói 3/4 có lựa chọn PAP và gửi kết quả về đơn vị.",
+      "source_url": "https://tudu.com.vn/vn/huong-dan-dich-vu/kham-phu-khoa/dich-vu-cham-soc-suc-khoe-phu-nu-dinh-ky-tai-benh-vien-tu-du-danh-cho-cac-co-quan-doan-the/",
+      "source_checked_date": "15/12/2026",
+      "source_location": "Bài ngày 25/02/2019 > bảng 'Gói 3'",
+      "source_completeness": "Danh mục STT đầy đủ theo bài năm 2019",
+      "verified_items": [
+        {
+          "source_item_number": "1",
+          "source_item_name": "Khám phụ khoa",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tudu.com.vn/vn/huong-dan-dich-vu/kham-phu-khoa/dich-vu-cham-soc-suc-khoe-phu-nu-dinh-ky-tai-benh-vien-tu-du-danh-cho-cac-co-quan-doan-the/",
+          "source_location": "Bài ngày 25/02/2019 > bảng 'Gói 3'"
+        },
+        {
+          "source_item_number": "2",
+          "source_item_name": "Khám nhũ",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tudu.com.vn/vn/huong-dan-dich-vu/kham-phu-khoa/dich-vu-cham-soc-suc-khoe-phu-nu-dinh-ky-tai-benh-vien-tu-du-danh-cho-cac-co-quan-doan-the/",
+          "source_location": "Bài ngày 25/02/2019 > bảng 'Gói 3'"
+        },
+        {
+          "source_item_number": "3",
+          "source_item_name": "Siêu âm Doppler tuyến vú",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tudu.com.vn/vn/huong-dan-dich-vu/kham-phu-khoa/dich-vu-cham-soc-suc-khoe-phu-nu-dinh-ky-tai-benh-vien-tu-du-danh-cho-cac-co-quan-doan-the/",
+          "source_location": "Bài ngày 25/02/2019 > bảng 'Gói 3'"
+        },
+        {
+          "source_item_number": "4",
+          "source_item_name": "Siêu âm đầu dò âm đạo/trực tràng",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tudu.com.vn/vn/huong-dan-dich-vu/kham-phu-khoa/dich-vu-cham-soc-suc-khoe-phu-nu-dinh-ky-tai-benh-vien-tu-du-danh-cho-cac-co-quan-doan-the/",
+          "source_location": "Bài ngày 25/02/2019 > bảng 'Gói 3'"
+        },
+        {
+          "source_item_number": "5",
+          "source_item_name": "PAP Liquiprep hoặc PAP Thinprep",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tudu.com.vn/vn/huong-dan-dich-vu/kham-phu-khoa/dich-vu-cham-soc-suc-khoe-phu-nu-dinh-ky-tai-benh-vien-tu-du-danh-cho-cac-co-quan-doan-the/",
+          "source_location": "Bài ngày 25/02/2019 > bảng 'Gói 3'"
+        },
+        {
+          "source_item_number": "6",
+          "source_item_name": "HPV Cobas",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tudu.com.vn/vn/huong-dan-dich-vu/kham-phu-khoa/dich-vu-cham-soc-suc-khoe-phu-nu-dinh-ky-tai-benh-vien-tu-du-danh-cho-cac-co-quan-doan-the/",
+          "source_location": "Bài ngày 25/02/2019 > bảng 'Gói 3'"
+        }
+      ],
+      "runtime_seed_eligible": false,
+      "runtime_seed_blocker": "External hospital reference: target hospital must confirm package content, price, local services and classification before operational loading."
+    },
+    {
+      "reference_id": "REF-017",
+      "institution": "BV Từ Dũ",
+      "source_package_name": "Gói 4",
+      "audience_as_published": "Phụ nữ đã lập gia đình trên 40 tuổi",
+      "published_price_as_published": "2.176.000 VNĐ (Liquiprep) hoặc 2.326.000 VNĐ (Thinprep)",
+      "source_document_date_as_published": "25/02/2019",
+      "published_item_count_as_published": "8 mục (STT trên bài)",
+      "package_list_as_published": [
+        "Khám phụ khoa",
+        "Khám nhũ",
+        "Siêu âm Doppler tuyến vú",
+        "Chụp nhũ ảnh",
+        "Siêu âm đầu dò âm đạo/trực tràng",
+        "PAP Liquiprep hoặc PAP Thinprep",
+        "HPV Cobas",
+        "Đo loãng xương"
+      ],
+      "source_notes": "Giá trong bài đăng 25/02/2019, KHÔNG phải giá hiện hành; chương trình dành cho cơ quan/đoàn thể. Bài ghi gói 3/4 có lựa chọn PAP và gửi kết quả về đơn vị.",
+      "source_url": "https://tudu.com.vn/vn/huong-dan-dich-vu/kham-phu-khoa/dich-vu-cham-soc-suc-khoe-phu-nu-dinh-ky-tai-benh-vien-tu-du-danh-cho-cac-co-quan-doan-the/",
+      "source_checked_date": "15/12/2026",
+      "source_location": "Bài ngày 25/02/2019 > bảng 'Gói 4'",
+      "source_completeness": "Danh mục STT đầy đủ theo bài năm 2019",
+      "verified_items": [
+        {
+          "source_item_number": "1",
+          "source_item_name": "Khám phụ khoa",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tudu.com.vn/vn/huong-dan-dich-vu/kham-phu-khoa/dich-vu-cham-soc-suc-khoe-phu-nu-dinh-ky-tai-benh-vien-tu-du-danh-cho-cac-co-quan-doan-the/",
+          "source_location": "Bài ngày 25/02/2019 > bảng 'Gói 4'"
+        },
+        {
+          "source_item_number": "2",
+          "source_item_name": "Khám nhũ",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tudu.com.vn/vn/huong-dan-dich-vu/kham-phu-khoa/dich-vu-cham-soc-suc-khoe-phu-nu-dinh-ky-tai-benh-vien-tu-du-danh-cho-cac-co-quan-doan-the/",
+          "source_location": "Bài ngày 25/02/2019 > bảng 'Gói 4'"
+        },
+        {
+          "source_item_number": "3",
+          "source_item_name": "Siêu âm Doppler tuyến vú",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tudu.com.vn/vn/huong-dan-dich-vu/kham-phu-khoa/dich-vu-cham-soc-suc-khoe-phu-nu-dinh-ky-tai-benh-vien-tu-du-danh-cho-cac-co-quan-doan-the/",
+          "source_location": "Bài ngày 25/02/2019 > bảng 'Gói 4'"
+        },
+        {
+          "source_item_number": "4",
+          "source_item_name": "Chụp nhũ ảnh",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tudu.com.vn/vn/huong-dan-dich-vu/kham-phu-khoa/dich-vu-cham-soc-suc-khoe-phu-nu-dinh-ky-tai-benh-vien-tu-du-danh-cho-cac-co-quan-doan-the/",
+          "source_location": "Bài ngày 25/02/2019 > bảng 'Gói 4'"
+        },
+        {
+          "source_item_number": "5",
+          "source_item_name": "Siêu âm đầu dò âm đạo/trực tràng",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tudu.com.vn/vn/huong-dan-dich-vu/kham-phu-khoa/dich-vu-cham-soc-suc-khoe-phu-nu-dinh-ky-tai-benh-vien-tu-du-danh-cho-cac-co-quan-doan-the/",
+          "source_location": "Bài ngày 25/02/2019 > bảng 'Gói 4'"
+        },
+        {
+          "source_item_number": "6",
+          "source_item_name": "PAP Liquiprep hoặc PAP Thinprep",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tudu.com.vn/vn/huong-dan-dich-vu/kham-phu-khoa/dich-vu-cham-soc-suc-khoe-phu-nu-dinh-ky-tai-benh-vien-tu-du-danh-cho-cac-co-quan-doan-the/",
+          "source_location": "Bài ngày 25/02/2019 > bảng 'Gói 4'"
+        },
+        {
+          "source_item_number": "7",
+          "source_item_name": "HPV Cobas",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tudu.com.vn/vn/huong-dan-dich-vu/kham-phu-khoa/dich-vu-cham-soc-suc-khoe-phu-nu-dinh-ky-tai-benh-vien-tu-du-danh-cho-cac-co-quan-doan-the/",
+          "source_location": "Bài ngày 25/02/2019 > bảng 'Gói 4'"
+        },
+        {
+          "source_item_number": "8",
+          "source_item_name": "Đo loãng xương",
+          "source_completeness": "Danh mục STT theo nguồn",
+          "source_url": "https://tudu.com.vn/vn/huong-dan-dich-vu/kham-phu-khoa/dich-vu-cham-soc-suc-khoe-phu-nu-dinh-ky-tai-benh-vien-tu-du-danh-cho-cac-co-quan-doan-the/",
+          "source_location": "Bài ngày 25/02/2019 > bảng 'Gói 4'"
+        }
+      ],
+      "runtime_seed_eligible": false,
+      "runtime_seed_blocker": "External hospital reference: target hospital must confirm package content, price, local services and classification before operational loading."
+    },
+    {
+      "reference_id": "REF-018",
+      "institution": "BV FV",
+      "source_package_name": "Annual Health Check-ups for Employees",
+      "audience_as_published": "Nhân viên doanh nghiệp",
+      "published_price_as_published": "Giá tham khảo 4.400.000–5.000.000 VNĐ/người",
+      "source_document_date_as_published": "Không công bố",
+      "published_item_count_as_published": "Không công bố",
+      "package_list_as_published": [
+        "Khám Nội",
+        "Mắt",
+        "Tai mũi họng",
+        "Răng",
+        "Da liễu",
+        "Phụ khoa",
+        "Xét nghiệm máu",
+        "Xét nghiệm nước tiểu",
+        "Chẩn đoán hình ảnh chuyên biệt"
+      ],
+      "source_notes": "Chương trình thiết kế theo nhu cầu và ngân sách doanh nghiệp; đây là NHÓM dịch vụ, không phải danh mục cố định cho mọi người.",
+      "source_url": "https://www.fvhospital.com/en/health-programme/annual-health-check-ups-for-employees/",
+      "source_checked_date": "15/12/2026",
+      "source_location": "Mục 'Reference Price' và 'What's Included'",
+      "source_completeness": "Chỉ các nhóm công bố; chương trình tùy chỉnh",
+      "verified_items": [
+        {
+          "source_item_number": "1",
+          "source_item_name": "Khám Nội",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://www.fvhospital.com/en/health-programme/annual-health-check-ups-for-employees/",
+          "source_location": "Mục 'Reference Price' và 'What's Included'"
+        },
+        {
+          "source_item_number": "2",
+          "source_item_name": "Mắt",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://www.fvhospital.com/en/health-programme/annual-health-check-ups-for-employees/",
+          "source_location": "Mục 'Reference Price' và 'What's Included'"
+        },
+        {
+          "source_item_number": "3",
+          "source_item_name": "Tai mũi họng",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://www.fvhospital.com/en/health-programme/annual-health-check-ups-for-employees/",
+          "source_location": "Mục 'Reference Price' và 'What's Included'"
+        },
+        {
+          "source_item_number": "4",
+          "source_item_name": "Răng",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://www.fvhospital.com/en/health-programme/annual-health-check-ups-for-employees/",
+          "source_location": "Mục 'Reference Price' và 'What's Included'"
+        },
+        {
+          "source_item_number": "5",
+          "source_item_name": "Da liễu",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://www.fvhospital.com/en/health-programme/annual-health-check-ups-for-employees/",
+          "source_location": "Mục 'Reference Price' và 'What's Included'"
+        },
+        {
+          "source_item_number": "6",
+          "source_item_name": "Phụ khoa",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://www.fvhospital.com/en/health-programme/annual-health-check-ups-for-employees/",
+          "source_location": "Mục 'Reference Price' và 'What's Included'"
+        },
+        {
+          "source_item_number": "7",
+          "source_item_name": "Xét nghiệm máu",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://www.fvhospital.com/en/health-programme/annual-health-check-ups-for-employees/",
+          "source_location": "Mục 'Reference Price' và 'What's Included'"
+        },
+        {
+          "source_item_number": "8",
+          "source_item_name": "Xét nghiệm nước tiểu",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://www.fvhospital.com/en/health-programme/annual-health-check-ups-for-employees/",
+          "source_location": "Mục 'Reference Price' và 'What's Included'"
+        },
+        {
+          "source_item_number": "9",
+          "source_item_name": "Chẩn đoán hình ảnh chuyên biệt",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://www.fvhospital.com/en/health-programme/annual-health-check-ups-for-employees/",
+          "source_location": "Mục 'Reference Price' và 'What's Included'"
+        }
+      ],
+      "runtime_seed_eligible": false,
+      "runtime_seed_blocker": "External hospital reference: target hospital must confirm package content, price, local services and classification before operational loading."
+    },
+    {
+      "reference_id": "REF-019",
+      "institution": "BV Đa khoa Hồng Ngọc",
+      "source_package_name": "Gói khám sức khỏe định kỳ Nâng cao",
+      "audience_as_published": "Nam và nữ; một số mục riêng theo giới",
+      "published_price_as_published": "Không công bố",
+      "source_document_date_as_published": "Không công bố",
+      "published_item_count_as_published": "22 mục cơ bản + 11 mục bổ sung (theo bài)",
+      "package_list_as_published": [
+        "Khám Nội",
+        "Mắt",
+        "Răng Hàm Mặt",
+        "Phụ khoa (nữ)",
+        "Nội soi Tai mũi họng",
+        "BMI",
+        "Đo mật độ xương",
+        "Xét nghiệm máu",
+        "Đường máu",
+        "Mỡ máu",
+        "Chức năng thận",
+        "Chức năng gan",
+        "X-quang/siêu âm",
+        "Dấu ấn ung thư"
+      ],
+      "source_notes": "Danh sách là các nhóm/mục được bài nêu; bảng chi tiết có hạng mục theo giới, không xem 14 nhóm này là 33 mục riêng lẻ.",
+      "source_url": "https://hongngochospital.vn/vi/goi-kham-suc-khoe-dinh-ky-nang-cao",
+      "source_checked_date": "15/12/2026",
+      "source_location": "Mục 'Danh mục gói khám sức khỏe định kỳ nâng cao'",
+      "source_completeness": "Chỉ nhóm/mục chọn lọc; xem bảng Nam/Nữ tại trang",
+      "verified_items": [
+        {
+          "source_item_number": "1",
+          "source_item_name": "Khám Nội",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hongngochospital.vn/vi/goi-kham-suc-khoe-dinh-ky-nang-cao",
+          "source_location": "Mục 'Danh mục gói khám sức khỏe định kỳ nâng cao'"
+        },
+        {
+          "source_item_number": "2",
+          "source_item_name": "Mắt",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hongngochospital.vn/vi/goi-kham-suc-khoe-dinh-ky-nang-cao",
+          "source_location": "Mục 'Danh mục gói khám sức khỏe định kỳ nâng cao'"
+        },
+        {
+          "source_item_number": "3",
+          "source_item_name": "Răng Hàm Mặt",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hongngochospital.vn/vi/goi-kham-suc-khoe-dinh-ky-nang-cao",
+          "source_location": "Mục 'Danh mục gói khám sức khỏe định kỳ nâng cao'"
+        },
+        {
+          "source_item_number": "4",
+          "source_item_name": "Phụ khoa (nữ)",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hongngochospital.vn/vi/goi-kham-suc-khoe-dinh-ky-nang-cao",
+          "source_location": "Mục 'Danh mục gói khám sức khỏe định kỳ nâng cao'"
+        },
+        {
+          "source_item_number": "5",
+          "source_item_name": "Nội soi Tai mũi họng",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hongngochospital.vn/vi/goi-kham-suc-khoe-dinh-ky-nang-cao",
+          "source_location": "Mục 'Danh mục gói khám sức khỏe định kỳ nâng cao'"
+        },
+        {
+          "source_item_number": "6",
+          "source_item_name": "BMI",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hongngochospital.vn/vi/goi-kham-suc-khoe-dinh-ky-nang-cao",
+          "source_location": "Mục 'Danh mục gói khám sức khỏe định kỳ nâng cao'"
+        },
+        {
+          "source_item_number": "7",
+          "source_item_name": "Đo mật độ xương",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hongngochospital.vn/vi/goi-kham-suc-khoe-dinh-ky-nang-cao",
+          "source_location": "Mục 'Danh mục gói khám sức khỏe định kỳ nâng cao'"
+        },
+        {
+          "source_item_number": "8",
+          "source_item_name": "Xét nghiệm máu",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hongngochospital.vn/vi/goi-kham-suc-khoe-dinh-ky-nang-cao",
+          "source_location": "Mục 'Danh mục gói khám sức khỏe định kỳ nâng cao'"
+        },
+        {
+          "source_item_number": "9",
+          "source_item_name": "Đường máu",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hongngochospital.vn/vi/goi-kham-suc-khoe-dinh-ky-nang-cao",
+          "source_location": "Mục 'Danh mục gói khám sức khỏe định kỳ nâng cao'"
+        },
+        {
+          "source_item_number": "10",
+          "source_item_name": "Mỡ máu",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hongngochospital.vn/vi/goi-kham-suc-khoe-dinh-ky-nang-cao",
+          "source_location": "Mục 'Danh mục gói khám sức khỏe định kỳ nâng cao'"
+        },
+        {
+          "source_item_number": "11",
+          "source_item_name": "Chức năng thận",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hongngochospital.vn/vi/goi-kham-suc-khoe-dinh-ky-nang-cao",
+          "source_location": "Mục 'Danh mục gói khám sức khỏe định kỳ nâng cao'"
+        },
+        {
+          "source_item_number": "12",
+          "source_item_name": "Chức năng gan",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hongngochospital.vn/vi/goi-kham-suc-khoe-dinh-ky-nang-cao",
+          "source_location": "Mục 'Danh mục gói khám sức khỏe định kỳ nâng cao'"
+        },
+        {
+          "source_item_number": "13",
+          "source_item_name": "X-quang/siêu âm",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hongngochospital.vn/vi/goi-kham-suc-khoe-dinh-ky-nang-cao",
+          "source_location": "Mục 'Danh mục gói khám sức khỏe định kỳ nâng cao'"
+        },
+        {
+          "source_item_number": "14",
+          "source_item_name": "Dấu ấn ung thư",
+          "source_completeness": "Chỉ các mục/nhóm có thể đối chiếu; xem ghi chú bảng gói",
+          "source_url": "https://hongngochospital.vn/vi/goi-kham-suc-khoe-dinh-ky-nang-cao",
+          "source_location": "Mục 'Danh mục gói khám sức khỏe định kỳ nâng cao'"
+        }
+      ],
+      "runtime_seed_eligible": false,
+      "runtime_seed_blocker": "External hospital reference: target hospital must confirm package content, price, local services and classification before operational loading."
+    },
+    {
+      "reference_id": "REF-020",
+      "institution": "BV Đa khoa Hồng Ngọc",
+      "source_package_name": "Khám sức khỏe doanh nghiệp (chương trình tùy chỉnh)",
+      "audience_as_published": "Doanh nghiệp/nhân viên",
+      "published_price_as_published": "Không công bố",
+      "source_document_date_as_published": "Không công bố",
+      "published_item_count_as_published": "Không công bố",
+      "package_list_as_published": [
+        "Không công bố"
+      ],
+      "source_notes": "Trang giới thiệu khám sức khỏe doanh nghiệp; không có danh mục và giá cố định của một gói xác định.",
+      "source_url": "https://hongngochospital.vn/vi/kham-suc-khoe-doanh-nghiep-o-dau-tot",
+      "source_checked_date": "15/12/2026",
+      "source_location": "Bài 'Khám sức khỏe doanh nghiệp ở đâu tốt?'",
+      "source_completeness": "Không có danh mục gói cố định",
+      "verified_items": [],
+      "runtime_seed_eligible": false,
+      "runtime_seed_blocker": "External hospital reference: target hospital must confirm package content, price, local services and classification before operational loading."
+    },
+    {
+      "reference_id": "REF-021",
+      "institution": "Trung tâm Y khoa MEDIC Hòa Hảo",
+      "source_package_name": "Khám toàn gia đình",
+      "audience_as_published": "Ông bà, cha mẹ, con cháu",
+      "published_price_as_published": "Không công bố",
+      "source_document_date_as_published": "Không công bố",
+      "published_item_count_as_published": "Không công bố",
+      "package_list_as_published": [
+        "Không công bố"
+      ],
+      "source_notes": "Trang chỉ nêu quyền lợi ưu tiên xét nghiệm, siêu âm, X-quang; không xác nhận chúng là thành phần của gói cố định. Không công bố giá và danh mục trọn gói.",
+      "source_url": "https://medic.com.vn/dang-ky-dich-vu-kham-toan-gia-dinh/",
+      "source_checked_date": "15/12/2026",
+      "source_location": "Mục 'Các quyền lợi khi tham gia dịch vụ'",
+      "source_completeness": "Không có danh mục gói cố định",
+      "verified_items": [],
+      "runtime_seed_eligible": false,
+      "runtime_seed_blocker": "External hospital reference: target hospital must confirm package content, price, local services and classification before operational loading."
+    },
+    {
+      "reference_id": "REF-022",
+      "institution": "BV Đại học Y Dược TP.HCM",
+      "source_package_name": "Khám sức khỏe theo yêu cầu",
+      "audience_as_published": "Không công bố",
+      "published_price_as_published": "Không công bố",
+      "source_document_date_as_published": "Không công bố",
+      "published_item_count_as_published": "Không công bố",
+      "package_list_as_published": [
+        "Không công bố"
+      ],
+      "source_notes": "Trang nguồn hiện không truy cập được khi đối chiếu 15/12/2026. Không xác nhận tên cấp gói, giá hay hạng mục từ tài liệu thứ cấp.",
+      "source_url": "https://bvdaihoc.com.vn/chuyen-khoa/khoa-kham-suc-khoe-theo-yeu-cau",
+      "source_checked_date": "15/12/2026",
+      "source_location": "Trang không truy cập được lúc đối chiếu",
+      "source_completeness": "Không xác minh được",
+      "verified_items": [],
+      "runtime_seed_eligible": false,
+      "runtime_seed_blocker": "External hospital reference: target hospital must confirm package content, price, local services and classification before operational loading."
+    },
+    {
+      "reference_id": "REF-023",
+      "institution": "Hệ thống Y tế Thu Cúc TCI",
+      "source_package_name": "Bài tư vấn chọn gói khám; không nêu một gói cụ thể",
+      "audience_as_published": "Không công bố",
+      "published_price_as_published": "Không công bố",
+      "source_document_date_as_published": "Không công bố",
+      "published_item_count_as_published": "Không công bố",
+      "package_list_as_published": [
+        "Không công bố"
+      ],
+      "source_notes": "Bài viết nói có nhiều gói theo nhu cầu nhưng không có bảng thành phần/giá cho một gói xác định.",
+      "source_url": "https://benhvienthucuc.vn/song-khoe/kham-suc-khoe/3-diem-can-luu-y-khi-co-nhu-cau-kiem-tra-suc-khoe-tong-the",
+      "source_checked_date": "15/12/2026",
+      "source_location": "Bài tư vấn '3 điểm cần lưu ý...'",
+      "source_completeness": "Không có bảng gói cụ thể",
+      "verified_items": [],
+      "runtime_seed_eligible": false,
+      "runtime_seed_blocker": "External hospital reference: target hospital must confirm package content, price, local services and classification before operational loading."
+    },
+    {
+      "reference_id": "REF-024",
+      "institution": "BV Chợ Rẫy",
+      "source_package_name": "Bài hướng dẫn đặt lịch; không phải bảng gói khám",
+      "audience_as_published": "Không công bố",
+      "published_price_as_published": "Không công bố",
+      "source_document_date_as_published": "Không công bố",
+      "published_item_count_as_published": "Không công bố",
+      "package_list_as_published": [
+        "Không công bố"
+      ],
+      "source_notes": "Bài hướng dẫn đặt lịch không phải bảng gói khám. Link này chưa truy cập được khi kiểm tra lại ngày 15/12/2026; không dùng làm bằng chứng cho giá hay danh mục. Không dùng bảng HECI để đại diện cho BV Chợ Rẫy chính.",
+      "source_url": "https://bvchoray.vn/bai-viet/2002-dat-lich-kham-tren-app-bv-cho-ray---chu-dong-thoi--20260402105712655.html",
+      "source_checked_date": "15/12/2026",
+      "source_location": "Link bài hướng dẫn đặt lịch hiện không truy cập được; chưa xác minh nội dung.",
+      "source_completeness": "Không có bảng gói cụ thể",
+      "verified_items": [],
+      "runtime_seed_eligible": false,
+      "runtime_seed_blocker": "External hospital reference: target hospital must confirm package content, price, local services and classification before operational loading."
+    }
+  ]
+}

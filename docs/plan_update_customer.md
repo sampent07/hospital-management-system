@@ -106,7 +106,7 @@ erDiagram
         date TuNgay
         date DenNgay
         text GhiChuChung
-        string TrangThai "DRAFT | CONFIRMED | IN_PROGRESS | COMPLETED | CANCELLED"
+        string TrangThai "CONFIRMED | IN_PROGRESS | COMPLETED | CANCELLED"
         bool DaKhoaDanhSach
         string TrangThaiDuyet "NOT_SUBMITTED | PENDING_APPROVAL | APPROVED"
         datetime ThoiDiemKhoa
@@ -152,7 +152,7 @@ erDiagram
 ### 3.2. Quy tắc Đợt khám & Phân bổ (D05, D06, D07)
 1. **Điều kiện gán vào đợt khám:** Bệnh nhân phải có `TrangThaiThamGiaDN == 'DA_THAM_GIA'` và khớp với nhóm đối tượng của gói (D05.1).
 2. **Giới hạn số lượng:** Tổng số nhân viên gán vào các đợt khám của một hợp đồng gói không vượt quá `SoLuong` của `GOIDOANHNGHIEP`.
-3. **Chỉnh sửa / Hủy đợt:** Chỉ được phép chỉnh sửa danh sách hoặc hủy đợt khi đợt khám ở trạng thái `DRAFT` hoặc trước ngày `TuNgay` (D06.1, D06.2).
+3. **Ch?nh s?a / H?y ??t:** ??t ???c t?o ? tr?ng th?i `CONFIRMED`; HR ???c ch?nh s?a khi ??t ch?a kh?a v? b?nh vi?n ch?a duy?t. H?y theo c?c quy t?c tr?ng th?i t?i `docs/DOMAIN_RULES.md`.
 4. **Gửi bệnh viện duyệt:** Khi doanh nghiệp khóa đợt, hệ thống chốt danh sách và đặt `TrangThaiDuyet = 'PENDING_APPROVAL'`; admin bệnh viện thấy đợt trong danh sách chờ duyệt.
 5. **Điều kiện duyệt:** Admin chỉ duyệt đợt đang khóa và đang `PENDING_APPROVAL`. Khi duyệt, lưu người duyệt/thời điểm duyệt và chuyển sang `APPROVED`.
 6. **Mở lại / gửi lại:** Đợt chưa được duyệt có thể mở lại với lý do bắt buộc; trạng thái chờ duyệt bị hủy, đợt đang mở không thể được duyệt. Doanh nghiệp phải khóa lại để gửi yêu cầu mới. Đợt `APPROVED` không được mở lại.

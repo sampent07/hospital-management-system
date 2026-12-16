@@ -6,6 +6,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.exceptions import PermissionDenied
 from app.core.permissions import require_permission
 from app.core.websocket import ws_manager
 from app.schemas.admin import (
@@ -28,10 +29,8 @@ def register(
     db: Database,
     tasks: BackgroundTasks,
 ):
-    """Gửi đăng ký tài khoản chưa duyệt; chỉ trả mã biên nhận, không cấp token."""
-    result = CompanyAccountService(db).register(request)
-    tasks.add_task(ws_manager.broadcast_admin_event, "admin.updated")
-    return result
+    """Từ chối luồng đăng ký cũ; doanh nghiệp đăng ký qua OTP ở /auth/register-company."""
+    raise PermissionDenied("Luồng đăng ký cũ đã đóng. Doanh nghiệp đăng ký và xác minh OTP tại /auth/register-company.")
 
 
 @router.post("/register-offline", response_model=CompanyOnlineReceipt, status_code=201)
@@ -41,10 +40,8 @@ def register_offline(
     tasks: BackgroundTasks,
     actor: Annotated[dict, Depends(require_permission("dashboard:view"))],
 ):
-    """Admin tiếp nhận đăng ký tại quầy; vẫn chờ duyệt và không cấp token."""
-    result = CompanyAccountService(db).register(request, actor["sub"])
-    tasks.add_task(ws_manager.broadcast_admin_event, "admin.updated")
-    return result
+    """Không tiếp nhận đăng ký doanh nghiệp qua Admin; yêu cầu doanh nghiệp xác minh OTP."""
+    raise PermissionDenied("Không tiếp nhận đăng ký doanh nghiệp qua Admin. Hãy dùng luồng OTP tại /auth/register-company.")
 
 
 @router.get("/me", response_model=CompanyAccountProfile)

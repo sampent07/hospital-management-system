@@ -21,14 +21,14 @@ export function AppointmentsPage({ token, facilityTimezone, onCheckIn, onNavigat
   const [showScanner, setShowScanner] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (showLoading = true) => {
+    if (showLoading) setLoading(true);
     setError(null);
     try {
       const [appointmentItems, registrationItems, batchItems] = await Promise.all([
         patientApi.appointments(token),
         patientApi.registrations(token),
-        patientApi.myCompanyBatches(token).catch(() => []),
+        patientApi.myCompanyBatches(token),
       ]);
       setAppointments(appointmentItems);
       setRegistrations(registrationItems);
@@ -38,6 +38,11 @@ export function AppointmentsPage({ token, facilityTimezone, onCheckIn, onNavigat
   }, [token]);
 
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const refresh = () => { void load(false); };
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, [load]);
 
   const availableRegistrations = registrations.filter((registration) =>
     registration.status === 'PAID' && !appointments.some((appointment) => appointment.package_registration_id === registration.id),

@@ -16,6 +16,16 @@ from app.services.route_service import RouteService
 router = APIRouter(prefix="/routes", tags=["Lộ trình thông minh"])
 
 
+@router.get("/visits/{visit_id}/current", response_model=RouteResponse | None)
+def get_current_route(
+    visit_id: str,
+    payload: Annotated[dict, Depends(require_patient_flow)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    """Trả lộ trình đang áp dụng hoặc null nếu lượt chưa có lộ trình."""
+    return RouteService(db).get_current_route(visit_id, payload["sub"])
+
+
 @router.post(
     "/visits/{visit_id}/initial",
     response_model=RouteResponse,

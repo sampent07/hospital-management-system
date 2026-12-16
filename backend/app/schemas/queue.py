@@ -11,6 +11,7 @@ class QueuePatientItem(BaseModel):
     is_priority: bool
     queue_number: int
     queued_at: datetime
+    patient_arrived_at: Optional[datetime] = None
     status: str
     version: int
 
@@ -42,3 +43,11 @@ class PatientQueueSummary(BaseModel):
     in_progress_count: int
     estimated_wait_seconds: int
     is_full: bool
+
+
+class ServicePointArrivalCode(BaseModel):
+    service_point_id: str
+    service_point_code: str
+    room_code: str
+    qr_payload: str
+    valid_until: datetime

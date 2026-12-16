@@ -36,6 +36,8 @@ class ExamService(Base):
     category = Column(String(50), nullable=False)  # Lâm sàng, Cận lâm sàng, Xét nghiệm...
     description = Column(Text, nullable=True)
     has_result_waiting = Column(Boolean, nullable=False, default=False)
+    stage_level = Column(Integer, nullable=False, default=2, server_default="2")
+    parallel_group = Column(String(80), nullable=True)
     default_service_point_id = Column(String(36), ForeignKey("service_points.id"), nullable=False)
     status = Column(String(20), nullable=False, default="ACTIVE")
 

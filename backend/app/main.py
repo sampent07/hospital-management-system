@@ -58,7 +58,11 @@ def _auto_complete_expired_progresses() -> list[dict[str, str]]:
             .with_for_update(skip_locked=True)
             .all()
         )
+        if not progress_rows:
+            return []
+
         changed: list[dict[str, str]] = []
+        visit_ids = {progress.visit_id for progress in progress_rows}
         for progress in progress_rows:
             progress.status = "COMPLETED"
             progress.completed_at = now
@@ -70,18 +74,29 @@ def _auto_complete_expired_progresses() -> list[dict[str, str]]:
                 target_id=progress.id,
                 details={"visit_id": progress.visit_id, "completion_source": "AUTO_TIMEOUT"},
             ))
-            visit = db.query(Visit).filter(Visit.id == progress.visit_id).first()
-            if visit:
-                remaining = db.query(VisitProgress.id).filter(
-                    VisitProgress.visit_id == visit.id,
-                    VisitProgress.id != progress.id,
-                    VisitProgress.status.notin_(["COMPLETED", "CANCELLED"]),
-                ).first()
-                if not remaining:
-                    visit.status = "COMPLETED"
-                    visit.completed_at = now
             changed.append({"progress_id": progress.id, "visit_id": progress.visit_id,
                             "service_point_id": progress.service_point_id})
+        # Phiên làm việc tắt autoflush nên phải ghi cả đợt trước khi đếm bước còn lại.
+        db.flush()
+        visits = (
+            db.query(Visit)
+            .filter(Visit.id.in_(visit_ids))
+            .order_by(Visit.id)
+            .with_for_update()
+            .all()
+        )
+        unfinished_visit_ids = {
+            visit_id for (visit_id,) in db.query(VisitProgress.visit_id)
+            .filter(
+                VisitProgress.visit_id.in_(visit_ids),
+                VisitProgress.status.notin_(["COMPLETED", "CANCELLED"]),
+            )
+            .distinct()
+        }
+        for visit in visits:
+            if visit.status == "IN_PROGRESS" and visit.id not in unfinished_visit_ids:
+                visit.status = "COMPLETED"
+                visit.completed_at = now
         db.commit()
         return changed
     except Exception:
@@ -204,15 +219,61 @@ async def admin_events(websocket: WebSocket):
 
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
-    """Kênh WebSocket thời gian thực thông báo trạng thái hàng đợi và lộ trình."""
-    await ws_manager.connect(websocket)
+    """Xác thực khung đầu tiên trước khi đăng ký nhận sự kiện hàng đợi."""
+    await websocket.accept()
     try:
+        message = await asyncio.wait_for(websocket.receive_json(), WS_AUTH_TIMEOUT_SECONDS)
+        if not isinstance(message, dict) or not isinstance(message.get("token"), str):
+            raise TypeError("Invalid authentication frame")
+        token = message["token"]
+        ws_manager.require_staff_queue_access(token)
+        await websocket.send_json({
+            "event_id": str(uuid.uuid4()),
+            "event_type": "staff.connected",
+            "occurred_at": get_utc_now().isoformat(),
+            "payload": {},
+        })
+        ws_manager.staff_connections[websocket] = token
         while True:
             # Nhận ping/heartbeat từ client
             await websocket.receive_text()
+    except (TimeoutError, HTTPException, AppException, ValueError, TypeError):
+        await websocket.close(code=1008)
+    except (WebSocketDisconnect, RuntimeError, OSError):
+        pass
+    finally:
+        ws_manager.disconnect(websocket)
+
+
+@app.websocket("/ws/notifications")
+async def notification_websocket_endpoint(websocket: WebSocket):
+    """Realtime notification channel scoped to the authenticated account."""
+    token = websocket.query_params.get("token")
+    payload = decode_access_token(token) if token else None
+    if not payload:
+        await websocket.close(code=4401)
+        return
+
+    account_id = payload.get("sub")
+    db = SessionLocal()
+    try:
+        account = db.query(Account).filter(
+            Account.id == account_id,
+            Account.status == "ACTIVE",
+        ).first()
+        if not account:
+            await websocket.close(code=4403)
+            return
+    finally:
+        db.close()
+
+    await ws_manager.connect_notifications(websocket, account_id)
+    try:
+        while True:
+            await websocket.receive_text()
     except WebSocketDisconnect:
         ws_manager.disconnect(websocket)
-    except (RuntimeError, OSError):
+    except Exception:
         ws_manager.disconnect(websocket)
 
 

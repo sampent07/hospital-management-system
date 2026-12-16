@@ -77,6 +77,8 @@
     {
       "id": "es-01-kham-noi",
       "code": "DV-NOI",
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP",
       "name": "Khám Nội Tổng Quát",
       "category": "Lâm sàng",
       "has_result_waiting": false,
@@ -85,6 +87,8 @@
     {
       "id": "es-02-kham-mat",
       "code": "DV-MAT",
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP",
       "name": "Khám Chuyên Khoa Mắt",
       "category": "Lâm sàng",
       "has_result_waiting": false,
@@ -93,6 +97,8 @@
     {
       "id": "es-03-kham-tmh",
       "code": "DV-TMH",
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP",
       "name": "Khám Tai Mũi Họng",
       "category": "Lâm sàng",
       "has_result_waiting": false,
@@ -101,6 +107,8 @@
     {
       "id": "es-04-xq-nguc",
       "code": "DV-XQ-NGUC",
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP",
       "name": "Chụp X-Quang Ngực Thẳng",
       "category": "Chẩn đoán hình ảnh",
       "has_result_waiting": true,
@@ -109,6 +117,8 @@
     {
       "id": "es-05-xn-mau",
       "code": "DV-XN-MAU",
+      "stage_level": 1,
+      "parallel_group": "PG-PHAN-TICH-MAU",
       "name": "Tổng Phân Tích Tế Bào Máu (CBC)",
       "category": "Xét nghiệm",
       "has_result_waiting": true,
@@ -117,6 +127,8 @@
     {
       "id": "es-06-sieu-am",
       "code": "DV-SA-BUNG",
+      "stage_level": 1,
+      "parallel_group": "PG-NHIN-AN-MUC1",
       "name": "Siêu Âm Ổ Bụng Tổng Quát",
       "category": "Chẩn đoán hình ảnh",
       "has_result_waiting": false,

@@ -11,6 +11,7 @@ from app.api.v1 import (
     configuration_router,
     doctor_router,
     health_router,
+    management_router,
     notifications_router,
     package_router,
     patient_router,
@@ -40,5 +41,6 @@ for router in (
     admin_router,
     company_online_router,
     company_account_router,
+    management_router,
 ):
     api_router.include_router(router.router)

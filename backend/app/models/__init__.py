@@ -7,6 +7,7 @@ from app.models.admin import (
     StepPackageConstraint,
     SystemLogCode,
     SystemSetting,
+    SystemConstraint,
 )
 from app.models.clinical import (
     Conclusion,
@@ -29,7 +30,6 @@ from app.models.customer import (
     CompanyPackageInvoice,
     CompanyPackageRegistration,
     CompanyProfileChangeRequest,
-    CompanyProfileVerification,
     HealthSummary,
     MedicalRecord,
     Patient,
@@ -45,6 +45,7 @@ from app.models.package import (
     PackageServiceItem,
     PackageTier,
     PackageTierConstraint,
+    ServiceEligibilityConstraint,
     StepConstraint,
 )
 from app.models.route import Route, RouteDecision, RouteStep
@@ -77,7 +78,6 @@ __all__ = [
     "CompanyPackageInvoice",
     "CompanyPackageRegistration",
     "CompanyProfileChangeRequest",
-    "CompanyProfileVerification",
     "Conclusion",
     "Constraint",
     "DegreeType",
@@ -114,6 +114,7 @@ __all__ = [
     "RouteStep",
     "RoomStaffRequirement",
     "ServicePoint",
+    "ServiceEligibilityConstraint",
     "Specialty",
     "SpecialtyDegreeType",
     "SpecialtyRoom",
@@ -122,6 +123,7 @@ __all__ = [
     "StepPackageConstraint",
     "SystemLog",
     "SystemLogCode",
+    "SystemConstraint",
     "SystemSetting",
     "TreatmentPlan",
     "Visit",

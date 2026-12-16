@@ -1,4 +1,4 @@
-import type { CompanyBatchApprovalPatient, PendingCompanyExamBatch } from '../types';
+import type { CompanyBatchPatientItem as CompanyBatchApprovalPatient, CompanyExamBatchResponse as PendingCompanyExamBatch } from '../types/admin-api';
 import { vi } from '../i18n/vi';
 
 async function request<T>(path: string, token: string, init?: RequestInit): Promise<T> {

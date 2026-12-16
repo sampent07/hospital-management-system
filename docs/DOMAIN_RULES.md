@@ -57,10 +57,11 @@
 - Doanh nghiệp đăng ký gói theo nhóm nhân viên: mỗi dòng nêu gói, nhóm đối tượng, số người. Số đã dùng không vượt số đăng ký.
 - Mỗi đăng ký gói doanh nghiệp tạo một bản ghi hóa đơn nội bộ cùng giao dịch, lưu ảnh chụp thông tin doanh nghiệp, gói, số lượng, đơn giá, tổng tiền và thời gian đăng ký. Giá của đăng ký mới được chốt theo giá tại thời điểm đặt; đăng ký cũ được điền theo giá gói hiện tại và phải đánh dấu là ước tính. Bản ghi này không xác nhận thanh toán và không thay thế hóa đơn VAT.
 - **Đợt khám doanh nghiệp:** doanh nghiệp khóa danh sách để gửi đợt sang bệnh viện (`approval_status = PENDING_APPROVAL`). `HOSPITAL_MANAGER` mới được duyệt (tài khoản `ADMIN` chỉ giữ tương thích trong lúc tích hợp nhánh) và chỉ khi đợt còn khóa, đang chờ duyệt, chưa hoàn tất/hủy. Mở lại đợt chưa duyệt bắt buộc có lý do, hủy trạng thái chờ duyệt; đợt mở không thể được duyệt, phải khóa lại để gửi lại. Khi duyệt, hệ thống lưu `APPROVED`, người duyệt/thời điểm duyệt và tạo thông báo in-app cho doanh nghiệp. Đợt đã `APPROVED` không được mở lại, chỉnh sửa, thay đổi nhân sự hoặc hủy. Đợt `CANCELLED` cùng các phân công nhân sự của đợt được tự động xóa sau 24 giờ; hồ sơ nhân sự và nhật ký hệ thống bất biến, bao gồm nhật ký tự động xóa, vẫn được giữ lại. Bệnh nhân chỉ nhận mã QR/check-in sau khi đợt được duyệt.
-- Bảng ràng buộc có 4 loại: giữa các gói khám; giữa gói và cấp độ; giữa các bước khám (thứ tự, phụ thuộc, loại trừ); giữa bước khám với gói và cấp độ.
+- Đợt được tạo ở trạng thái vận hành `CONFIRMED` và có thể để trống trong lúc HR thêm nhân viên; không có trạng thái `DRAFT`. Trạng thái duyệt bệnh viện là luồng riêng: `NOT_SUBMITTED` → `PENDING_APPROVAL` → `APPROVED`. Chỉ cho gửi bệnh viện duyệt khi đợt có ít nhất một nhân viên. Migration chuẩn hóa các đợt cũ `DRAFT` sang `CONFIRMED`, giữ nguyên trạng thái duyệt và dữ liệu phân bổ.
+- Bảng ràng buộc có 5 loại: giữa các gói khám; giữa gói và cấp độ; giữa các bước khám (thứ tự, phụ thuộc, loại trừ); giữa bước khám với gói/cấp độ; và điều kiện áp dụng cho dịch vụ (giới tính, tuổi, tình trạng hôn nhân, loại lượt).
 - **Kiểm tra nhất quán khi tạo hoặc sửa gói.** Gói vi phạm không được lưu.
 - Mọi lộ trình và mọi chỉ định của bác sĩ **phải qua kiểm tra ràng buộc**. Hoạt động hợp lệ do hàm kiểm tra ràng buộc quyết định, **không do AI**.
-- Các quy tắc trong khóa luận (HĐ-1 đến HĐ-5 đúng thứ tự, HĐ-21 làm cuối, khám phụ khoa chỉ cho nữ đã kết hôn, khám nhũ chỉ cho nữ) là **dữ liệu** trong bảng ràng buộc, không phải code.
+- Dữ liệu Huy được ưu tiên cho các dịch vụ và quan hệ luồng đã được đối chiếu. Điều kiện giới tính/tuổi/loại lượt có thể đối chiếu từ hồ sơ thì được kiểm tra khi xem trước và lưu chỉ định. Nội dung thai kỳ chưa có trường dữ liệu nên chỉ hiển thị cảnh báo, không tự động chặn; quyết định chuyên môn thuộc bác sĩ.
 
 ## 6. Lộ trình và AI
 
@@ -133,6 +134,27 @@
 - `SYSTEM_ADMIN` phụ trách cấu hình kỹ thuật và quản trị tài khoản hệ thống. `HOSPITAL_MANAGER` phụ trách nghiệp vụ vận hành, danh mục gói/giá, doanh nghiệp và phê duyệt đợt khám.
 - Theo thống nhất khi tích hợp: `HOSPITAL_MANAGER` quản lý điểm dịch vụ/phòng khám và danh mục dịch vụ khám. `SYSTEM_ADMIN` chỉ được đọc điểm dịch vụ để tham chiếu khi phân công nhân sự, không được tạo hoặc sửa hai danh mục vận hành này.
 - Theo thống nhất khi tích hợp: `HOSPITAL_MANAGER` quản lý nhân sự bệnh viện gồm bác sĩ, điều phối viên, phân công, lịch làm việc và duyệt thay đổi hồ sơ nhân sự. `SYSTEM_ADMIN` quản trị kỹ thuật và tài khoản bệnh nhân; không tạo/sửa nhân sự vận hành.
+
+## 11b. Ràng buộc theo vai trò và quản trị doanh nghiệp — chốt ngày 15/12/2026
+
+### Phân quyền ràng buộc
+
+- Ràng buộc được chia thành hai danh mục dữ liệu tách biệt, có API, bảng dữ liệu và quyền truy cập độc lập:
+  - `constraints`: ràng buộc nghiệp vụ gói khám/dịch vụ, do `HOSPITAL_MANAGER` xem, tạo, sửa, bật/tắt và kiểm tra tính nhất quán.
+  - `system_constraints`: quy tắc bảo mật/kỹ thuật và quy tắc nghiệp vụ lớn chạy xuyên nhiều module ở backend mà không thuộc danh mục gói/dịch vụ, do `SYSTEM_ADMIN` xem, tạo, sửa và lưu trạng thái danh mục. Ví dụ: xác thực OTP, phân quyền, phạm vi dữ liệu, hạn mức hợp đồng, hiệu lực đợt và chống gán nhân viên trùng.
+- Mỗi vai trò chỉ được xem danh mục mình quản lý. Không có trang tổng hợp liên vai trò, API đọc chéo hoặc quyền sửa danh mục còn lại. Quyền này phải được chặn ở backend, không chỉ ẩn liên kết trên giao diện.
+- Ràng buộc gói/dịch vụ dùng đối tượng tham chiếu thật trong danh mục bệnh viện. Mỗi quy tắc phải ghi rõ phạm vi, nguồn, loại quan hệ, đích, mức áp dụng, trạng thái và mô tả nghiệp vụ đủ để người khác hiểu vì sao quy tắc tồn tại.
+- Ràng buộc hệ thống phải ghi rõ phạm vi áp dụng, đối tượng nguồn, quan hệ, đối tượng đích, mức `STRICT`/`WARNING`, trạng thái, mô tả chi tiết và vị trí thực thi trong backend khi đã có mã kiểm tra. Nguồn và đích là hai đầu mối của cùng một quan hệ; không dùng tên chung chung hoặc chỉ ghi mô tả tự do thay cho các trường này.
+- Danh mục SysAdmin là sổ theo dõi/audit các quy tắc cấp hệ thống và quy tắc backend liên module. Trạng thái hoặc mô tả tại danh mục không tự bật/tắt logic đang viết trong mã; muốn thay đổi cách thực thi phải cập nhật logic backend tương ứng và giữ hai nơi đồng bộ. Ràng buộc cấu thành gói/dịch vụ vẫn do `HOSPITAL_MANAGER` quản lý trong danh mục riêng.
+- Mọi thay đổi phải ghi audit gồm người thực hiện, thời điểm, thao tác và các trường trước/sau. Danh sách và trang chi tiết phải trình bày các đầu mối/quan hệ/mô tả nhất quán để tiện kiểm tra.
+
+### Quản trị doanh nghiệp
+
+- Doanh nghiệp đăng ký tài khoản qua luồng xác minh OTP; OTP hợp lệ kích hoạt trực tiếp tài khoản và pháp nhân. Không có bước Admin duyệt/chấp thuận đăng ký ban đầu.
+- `SYSTEM_ADMIN` được tra cứu thông tin pháp nhân, mã số thuế, thông tin liên hệ, tài khoản liên kết và trạng thái. System Admin được khóa, mở khóa hoặc xóa mềm doanh nghiệp; thao tác phải yêu cầu lý do, ghi audit và thu hồi phiên đăng nhập liên quan.
+- Xóa doanh nghiệp là xóa mềm để giữ hợp đồng, đợt khám, lịch sử và audit; không xóa vật lý dữ liệu đã phát sinh. Trạng thái đã xóa không được tự chuyển lại ACTIVE. Khóa/mở khóa là trạng thái có thể đảo ngược.
+- `HOSPITAL_MANAGER` không quản trị trạng thái pháp nhân/tài khoản. Manager tiếp tục xử lý nghiệp vụ gói/hợp đồng và duyệt đợt khám theo các quy tắc tương ứng; dữ liệu doanh nghiệp chỉ được dùng làm tham chiếu trong các màn hình nghiệp vụ cần thiết.
+- Các màn hình duyệt đăng ký gói/hợp đồng hoặc duyệt đợt khám là quy trình nghiệp vụ riêng, không phải bước duyệt doanh nghiệp gia nhập hệ thống.
 
 ## 11a. Bằng cấp, phân công và lịch nhân sự — chốt ngày 25/11/2026
 
@@ -230,3 +252,26 @@ Ghi chú: tên `ExamService` tránh nhầm với tầng `services/` ở backend.
 - Làm rõ của người dùng thay cho phương án chặn khi thiếu người: khóa/xóa mềm vẫn được thực hiện với lý do và các kiểm tra nghiệp vụ hiện có. Nếu phòng còn thiếu bác sĩ, trả cảnh báo số cần/có/thiếu; khi thao tác làm tăng số thiếu, gửi thông báo cho Admin trong cùng transaction. Thông báo dẫn tới điểm dịch vụ để bổ sung nhân sự. Không tự phân công người hoặc tạo tài khoản giả.
 - Mở lại/phân công thêm/thay số chỗ cập nhật số thiếu. Nhật ký và thông báo cũ được giữ như lịch sử, còn số thiếu hiện tại luôn truy vấn lại từ CSDL. Không thay năng lực hàng đợi bằng số nhân viên; thiếu bác sĩ là cảnh báo quản trị, không tự điều chỉnh lộ trình/bệnh nhân.
 - Điểm chưa có cấu hình nhân sự hiển thị rõ chưa cấu hình, không kết luận là đủ người. Quầy tiếp nhận không bị áp yêu cầu bác sĩ.
+
+
+### Đợt khám doanh nghiệp: hạn mức, ngày giao nhau và phân bổ nhân viên — người dùng xác nhận 14/12/2026
+
+- Một đợt bao quát nhân viên cùng chương trình khám trong một khoảng thời gian. Không bắt buộc tách đợt chỉ vì lịch thuộc cùng tháng.
+- `CompanyPackageRegistration.quantity_registered` là tổng số suất của đăng ký gói. Mỗi `CompanyExamBatch.max_quantity` là số nhân viên tối đa riêng của đợt và được giữ chỗ ngay khi tạo đợt. Tổng hạn mức các đợt chưa hủy/chưa hoàn thành cộng số nhân viên thực tế đã dùng ở các đợt hoàn thành không được vượt tổng gói. Đợt đã hủy giải phóng toàn bộ hạn mức; đợt hoàn thành chỉ giữ số suất có trạng thái đã khám (`USED`, `COMPLETED`, `CHECKED_IN`) và giải phóng phần chưa dùng. Khi sửa đợt, hệ thống loại trừ chính đợt đó khỏi phép tính phần còn có thể dành. Backend khóa và kiểm tra đăng ký gói khi tạo/sửa để không vượt tổng hạn mức; khi gán nhân viên vẫn kiểm tra cả hạn mức riêng của đợt lẫn nhân viên đã được phân bổ duy nhất trong toàn đăng ký.
+- Ngày bắt đầu/kết thúc của đợt phải nằm trong hiệu lực `valid_from`–`valid_to` của đăng ký gói. Backend kiểm tra khi tạo và sửa đợt; lúc đặt lịch cũng phải nằm trong cả khoảng ngày của đợt và gói.
+- Các đợt thuộc cùng đăng ký gói có thể giao nhau về ngày nếu phục vụ nhóm, địa điểm hoặc mục đích tổ chức khác nhau. Khi tạo/sửa có giao nhau với đợt chưa hủy, backend trả cảnh báo kèm đợt liên quan; người dùng phải xác nhận bằng lý do tối thiểu 5 ký tự. Lý do được lưu trên đợt để HR và bệnh viện xem lại. Không cấm giao nhau tự động.
+- Một nhân viên chỉ có một phân bổ còn hiệu lực cho cùng một `CompanyPackageRegistration`, bất kể số lượng đợt hoặc khoảng ngày. Phân bổ ở đợt đã hủy không tính là còn hiệu lực. Chuyển nhân viên sang đợt khác phải gỡ/chuyển phân bổ cũ trước; giữ lịch sử và không tạo hai suất hay hai lịch khám cho cùng quyền lợi.
+- Gán thủ công, gán toàn bộ và import CSV dùng chung các kiểm tra backend trên; giao diện chỉ hỗ trợ nhập liệu/cảnh báo, không thay thế kiểm tra nghiệp vụ phía server.
+
+
+## Seed Huy và mức độ áp dụng dữ liệu tham khảo
+
+`seed/services_and_flow.json` là nguồn ưu tiên cho tên dịch vụ, điểm thực hiện, giai đoạn, nhóm chạy song song và các quan hệ thứ tự khi trùng mã. Seed cập nhật lại các trường này khi nạp lại, kể cả khi mã dịch vụ đã tồn tại.
+
+Thời lượng Huy ghi theo dịch vụ được quy đổi thành thời lượng phục vụ trung bình của điểm dịch vụ vì mô hình hiện lưu thời lượng ở cấp phòng/điểm, không ở cấp dịch vụ. Trung bình được tính từ các dịch vụ tham khảo cùng điểm; hai bước tiếp nhận và kết luận không được tính vào hàng đợi.
+
+Các quan hệ thứ tự chỉ được kiểm tra khi cả hai dịch vụ đều thuộc lượt khám. Quan hệ chạy song song lấy từ `parallel_group`; loại trừ giới tính được lưu ở `SERVICE_ELIGIBILITY` để backend kiểm tra cùng lúc xem trước và lưu chỉ định. Đây là kiểm tra cấu hình dữ liệu, không thay thế quyết định bác sĩ.
+
+Điều kiện về thai kỳ của X-quang được ghi nhận là cảnh báo tại danh mục ràng buộc hệ thống. Hồ sơ hiện không có trường tình trạng thai kỳ, vì vậy backend không thể xác minh và không chặn tự động dựa trên suy luận.
+
+`seed/reference/hospital_package_catalog.json` và workbook chỉ là dữ liệu nguồn của nhiều cơ sở y tế. Tên, thành phần, giá và đối tượng được giữ làm căn cứ đối chiếu; không gán chúng thành gói đang bán tại bệnh viện mô phỏng khi còn thiếu ánh xạ đầy đủ giữa hạng mục nguồn và danh mục/phòng nội bộ. Các gói vận hành trong seed vẫn là gói demo và phải được nhận diện như dữ liệu mô phỏng.

@@ -55,6 +55,7 @@ class QueueRepository:
                 "is_priority": visit.is_priority,
                 "queue_number": visit.queue_number,
                 "queued_at": vp.queued_at or vp.assigned_at,
+                "patient_arrived_at": vp.patient_arrived_at,
                 "status": vp.status,
                 "version": vp.version
             }
