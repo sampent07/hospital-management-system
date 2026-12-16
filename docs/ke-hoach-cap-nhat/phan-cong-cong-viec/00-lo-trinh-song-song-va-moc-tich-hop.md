@@ -8,10 +8,10 @@ Kế hoạch này ánh xạ trực tiếp từ các đặc tả nghiệp vụ tr
 
 | Thành viên | Phạm vi chính | Tài liệu chi tiết |
 |---|---|---|
-| **Khánh** | App Bệnh nhân Cá nhân & Doanh nghiệp (`frontend/patient-app`) + **Docker Seed dữ liệu chung (`seed/`)** + API luồng B2C/B2B phía khách hàng | [01-khanh-app-benh-nhan-va-seed.md](./01-khanh-app-benh-nhan-va-seed.md) |
-zxcv | **Huy Hoàng** | Web Quản lý bệnh viện (`frontend/web-staff` phần Quản lý) — Tách 2 role **Quản trị Hệ thống (`SYSTEM_ADMIN`)** & **Ban Điều Hành (`HOSPITAL_MANAGER`)**, chức năng **Các ràng buộc** & **Duyệt gói DN** | [02-huy-hoang-web-admin-va-dieu-hanh.md](./02-huy-hoang-web-admin-va-dieu-hanh.md) |
-| **Nhựt Huy** | App/Web Nhân viên Bệnh viện (`frontend/web-staff` phần Bác sĩ, Thư ký, Điều phối viên) — QR phòng khám, tín hiệu bệnh nhân, chỉ định theo ràng buộc, tiếp nhận lịch đoàn | [03-nhut-huy-app-nhan-vien-benh-vien.md](./03-nhut-huy-app-nhan-vien-benh-vien.md) |
-| **Nguyễn Hoàng** | Web Bệnh nhân Cá nhân & Doanh nghiệp — Xác thực trực tiếp, Web Doanh nghiệp (đăng ký gói, Import CSV, Gán toàn bộ), Web Bệnh nhân (mục *Gói khám doanh nghiệp* 4 tab) | [04-nguyen-hoang-web-benh-nhan-va-doanh-nghiep.md](./04-nguyen-hoang-web-benh-nhan-va-doanh-nghiep.md) |
+| **Khánh** | App Bệnh nhân Cá nhân & Doanh nghiệp (`frontend/patient-app`) + **Docker Seed dữ liệu chung (`seed/`)** + API luồng B2C/B2B phía khách hàng | [05-ke-hoach-khanh-admin-manager.md](./05-ke-hoach-khanh-admin-manager.md) |
+zxcv | **Huy Hoàng** | Web Quản lý bệnh viện (`frontend/web-staff` phần Quản lý) — Tách 2 role **Quản trị Hệ thống (`SYSTEM_ADMIN`)** & **Ban Điều Hành (`HOSPITAL_MANAGER`)**, chức năng **Các ràng buộc** & **Duyệt gói DN** | [08-ke-hoach-huy-hoang-ai.md](./08-ke-hoach-huy-hoang-ai.md) |
+| **Nhựt Huy** | App/Web Nhân viên Bệnh viện (`frontend/web-staff` phần Bác sĩ, Thư ký, Điều phối viên) — QR phòng khám, tín hiệu bệnh nhân, chỉ định theo ràng buộc, tiếp nhận lịch đoàn | [06-ke-hoach-nhut-huy-nhan-vien-benh-vien.md](./06-ke-hoach-nhut-huy-nhan-vien-benh-vien.md) |
+| **Nguyễn Hoàng** | Web Bệnh nhân Cá nhân & Doanh nghiệp — Xác thực trực tiếp, Web Doanh nghiệp (đăng ký gói, Import CSV, Gán toàn bộ), Web Bệnh nhân (mục *Gói khám doanh nghiệp* 4 tab) | [07-ke-hoach-nguyen-hoang-benh-nhan-doanh-nghiep.md](./07-ke-hoach-nguyen-hoang-benh-nhan-doanh-nghiep.md) |
 
 ---
 
