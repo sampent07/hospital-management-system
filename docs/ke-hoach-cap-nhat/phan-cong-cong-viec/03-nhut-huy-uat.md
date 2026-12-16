@@ -2,7 +2,7 @@
 
 ## Phạm vi
 
-Đối chiếu phần khảo sát quy trình, Backend vận hành phòng khám và Web Staff theo [phân công 03-Nhựt Huy](./03-nhut-huy-app-nhan-vien-benh-vien.md), cùng các yêu cầu nghiệp vụ NV-01, NV-02 và NV-05.
+Đối chiếu phần khảo sát quy trình, Backend vận hành phòng khám và Web Staff theo [phân công 03-Nhựt Huy](./06-ke-hoach-nhut-huy-nhan-vien-benh-vien.md), cùng các yêu cầu nghiệp vụ NV-01, NV-02 và NV-05.
 
 Chỉ sử dụng tài khoản và hồ sơ giả. Mỗi ca ghi `Đạt`, `Không đạt` hoặc `Chưa kiểm tra`; lưu mã lượt khám, thời điểm và ảnh màn hình/log cần thiết.
 

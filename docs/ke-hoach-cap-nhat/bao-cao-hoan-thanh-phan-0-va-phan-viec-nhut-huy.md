@@ -1,6 +1,6 @@
 # Báo cáo nghiệm thu phần việc Nhựt Huy
 
-Đối chiếu [phân công 03](phan-cong-cong-viec/03-nhut-huy-app-nhan-vien-benh-vien.md) với [NV-01](nghiep-vu/01-quy-trinh-kham-doanh-nghiep.md), [NV-02](nghiep-vu/02-xac-nhan-buoc-kham-chong-nham.md) và [NV-05](nghiep-vu/05-rang-buoc-dich-vu-va-goi-kham-thuc-te.md). Dữ liệu nghiệm thu là dữ liệu mẫu.
+Đối chiếu [phân công 03](phan-cong-cong-viec/06-ke-hoach-nhut-huy-nhan-vien-benh-vien.md) với [NV-01](nghiep-vu/01-quy-trinh-kham-doanh-nghiep.md), [NV-02](nghiep-vu/02-xac-nhan-buoc-kham-chong-nham.md) và [NV-05](nghiep-vu/05-rang-buoc-dich-vu-va-goi-kham-thuc-te.md). Dữ liệu nghiệm thu là dữ liệu mẫu.
 
 | Hạng mục | Kết quả kiểm tra |
 | --- | --- |
