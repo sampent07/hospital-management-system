@@ -121,7 +121,7 @@
       "name": "Siêu âm tổng quát",
       "room_number": "B103 · Khu chẩn đoán hình ảnh",
       "resource_count": 2,
-      "avg_service_duration_seconds": 600,
+      "avg_service_duration_seconds": 540,
       "queue_capacity": 20,
       "result_wait_duration_seconds": 0,
       "room_verify_code": "R007"
@@ -155,11 +155,23 @@
       "queue_capacity": 15,
       "result_wait_duration_seconds": 0,
       "room_verify_code": "R014"
+    },
+    {
+      "code": "SP-GYN",
+      "name": "Phòng khám Phụ khoa",
+      "room_number": "A107 · Tầng 1",
+      "resource_count": 1,
+      "avg_service_duration_seconds": 600,
+      "queue_capacity": 20,
+      "result_wait_duration_seconds": 0,
+      "room_verify_code": "R016"
     }
   ],
   "exam_services": [
     {
       "code": "DV-CO-XUONG",
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP",
       "name": "Khám Cơ Xương Khớp",
       "category": "Lâm sàng",
       "point_code": "SP-MSK",
@@ -172,7 +184,9 @@
       "category": "Lâm sàng",
       "point_code": "SP-CARD",
       "has_result_waiting": false,
-      "description": "Khám chuyên khoa tim mạch, hỏi bệnh và kiểm tra lâm sàng theo chỉ định của bác sĩ."
+      "description": "Khám chuyên khoa tim mạch, hỏi bệnh và kiểm tra lâm sàng theo chỉ định của bác sĩ.",
+      "stage_level": 2,
+      "parallel_group": null
     },
     {
       "code": "DV-HO-HAP",
@@ -180,7 +194,9 @@
       "category": "Lâm sàng",
       "point_code": "SP-RESP",
       "has_result_waiting": false,
-      "description": "Khám hệ hô hấp, ghi nhận triệu chứng và tư vấn theo đánh giá chuyên môn."
+      "description": "Khám hệ hô hấp, ghi nhận triệu chứng và tư vấn theo đánh giá chuyên môn.",
+      "stage_level": 2,
+      "parallel_group": null
     },
     {
       "code": "DV-DINH-DUONG",
@@ -188,7 +204,9 @@
       "category": "Tư vấn",
       "point_code": "SP-NUTR",
       "has_result_waiting": false,
-      "description": "Trao đổi thói quen ăn uống và nhu cầu dinh dưỡng; tư vấn phù hợp sau khi thăm khám."
+      "description": "Trao đổi thói quen ăn uống và nhu cầu dinh dưỡng; tư vấn phù hợp sau khi thăm khám.",
+      "stage_level": 3,
+      "parallel_group": null
     },
     {
       "code": "DV-CHUC-NANG-GAN",
@@ -196,7 +214,9 @@
       "category": "Xét nghiệm",
       "point_code": "SP-LAB",
       "has_result_waiting": true,
-      "description": "Lấy và phân tích mẫu máu để cung cấp các chỉ số xét nghiệm chức năng gan theo chỉ định."
+      "description": "Lấy và phân tích mẫu máu để cung cấp các chỉ số xét nghiệm chức năng gan theo chỉ định.",
+      "stage_level": 1,
+      "parallel_group": "PG-PHAN-TICH-MAU"
     },
     {
       "code": "DV-CHUC-NANG-THAN",
@@ -204,7 +224,9 @@
       "category": "Xét nghiệm",
       "point_code": "SP-LAB",
       "has_result_waiting": true,
-      "description": "Lấy và phân tích mẫu máu để cung cấp các chỉ số xét nghiệm chức năng thận theo chỉ định."
+      "description": "Lấy và phân tích mẫu máu để cung cấp các chỉ số xét nghiệm chức năng thận theo chỉ định.",
+      "stage_level": 1,
+      "parallel_group": "PG-PHAN-TICH-MAU"
     },
     {
       "code": "DV-NOI",
@@ -212,7 +234,9 @@
       "category": "Lâm sàng",
       "point_code": "SP-INT",
       "has_result_waiting": false,
-      "description": "Khám lâm sàng tổng quát, hỏi tiền sử và ghi nhận tình trạng sức khỏe ban đầu."
+      "description": "Khám lâm sàng tổng quát, hỏi tiền sử và ghi nhận tình trạng sức khỏe ban đầu.",
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP"
     },
     {
       "code": "DV-MAT",
@@ -220,7 +244,9 @@
       "category": "Lâm sàng",
       "point_code": "SP-EYE",
       "has_result_waiting": false,
-      "description": "Khám mắt và đánh giá thị lực theo nội dung được bác sĩ chỉ định."
+      "description": "Khám mắt và đánh giá thị lực theo nội dung được bác sĩ chỉ định.",
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP"
     },
     {
       "code": "DV-TMH",
@@ -228,7 +254,9 @@
       "category": "Lâm sàng",
       "point_code": "SP-ENT",
       "has_result_waiting": false,
-      "description": "Khám tai, mũi, họng và tư vấn các vấn đề ghi nhận khi thăm khám."
+      "description": "Khám tai, mũi, họng và tư vấn các vấn đề ghi nhận khi thăm khám.",
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP"
     },
     {
       "code": "DV-XQ-NGUC",
@@ -236,15 +264,19 @@
       "category": "Chẩn đoán hình ảnh",
       "point_code": "SP-XRAY",
       "has_result_waiting": true,
-      "description": "Thực hiện chụp X-quang ngực thẳng theo chỉ định; bác sĩ đọc và giải thích kết quả."
+      "description": "Thực hiện chụp X-quang ngực thẳng theo chỉ định; bác sĩ đọc và giải thích kết quả.",
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP"
     },
     {
       "code": "DV-XN-MAU",
-      "name": "Tổng phân tích tế bào máu",
+      "name": "Tổng phân tích tế bào máu (CBC)",
       "category": "Xét nghiệm",
       "point_code": "SP-LAB",
       "has_result_waiting": true,
-      "description": "Phân tích mẫu máu để ghi nhận các chỉ số tế bào máu theo chỉ định."
+      "description": "Phân tích mẫu máu để ghi nhận các chỉ số tế bào máu theo chỉ định.",
+      "stage_level": 1,
+      "parallel_group": "PG-PHAN-TICH-MAU"
     },
     {
       "code": "DV-SA-BUNG",
@@ -252,15 +284,19 @@
       "category": "Chẩn đoán hình ảnh",
       "point_code": "SP-US",
       "has_result_waiting": false,
-      "description": "Siêu âm các cơ quan trong ổ bụng theo chỉ định; trả kết quả do nhân sự chuyên môn ghi nhận."
+      "description": "Siêu âm các cơ quan trong ổ bụng theo chỉ định; trả kết quả do nhân sự chuyên môn ghi nhận.",
+      "stage_level": 1,
+      "parallel_group": "PG-NHIN-AN-MUC1"
     },
     {
       "code": "DV-DIEN-TIM",
-      "name": "Điện tâm đồ",
+      "name": "Điện tâm đồ (ECG)",
       "category": "Thăm dò chức năng",
       "point_code": "SP-ECG",
       "has_result_waiting": false,
-      "description": "Ghi hoạt động điện của tim bằng điện cực ngoài da; kết quả được bác sĩ đánh giá."
+      "description": "Ghi hoạt động điện của tim bằng điện cực ngoài da; kết quả được bác sĩ đánh giá.",
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP"
     },
     {
       "code": "DV-RHM",
@@ -268,7 +304,9 @@
       "category": "Lâm sàng",
       "point_code": "SP-DENT",
       "has_result_waiting": false,
-      "description": "Khám răng, nướu và vùng hàm mặt; tư vấn chăm sóc theo tình trạng được ghi nhận."
+      "description": "Khám răng, nướu và vùng hàm mặt; tư vấn chăm sóc theo tình trạng được ghi nhận.",
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP"
     },
     {
       "code": "DV-DA-LIEU",
@@ -276,7 +314,9 @@
       "category": "Lâm sàng",
       "point_code": "SP-DERM",
       "has_result_waiting": false,
-      "description": "Khám các vấn đề về da và tư vấn theo đánh giá của bác sĩ chuyên khoa."
+      "description": "Khám các vấn đề về da và tư vấn theo đánh giá của bác sĩ chuyên khoa.",
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP"
     },
     {
       "code": "DV-DUONG-HUYET",
@@ -284,7 +324,9 @@
       "category": "Xét nghiệm",
       "point_code": "SP-LAB",
       "has_result_waiting": true,
-      "description": "Phân tích nồng độ đường trong mẫu máu theo chỉ định và hướng dẫn lấy mẫu."
+      "description": "Phân tích nồng độ đường trong mẫu máu theo chỉ định và hướng dẫn lấy mẫu.",
+      "stage_level": 1,
+      "parallel_group": "PG-PHAN-TICH-MAU"
     },
     {
       "code": "DV-NUOC-TIEU",
@@ -292,7 +334,9 @@
       "category": "Xét nghiệm",
       "point_code": "SP-LAB",
       "has_result_waiting": true,
-      "description": "Phân tích mẫu nước tiểu để ghi nhận các chỉ số xét nghiệm theo chỉ định."
+      "description": "Phân tích mẫu nước tiểu để ghi nhận các chỉ số xét nghiệm theo chỉ định.",
+      "stage_level": 1,
+      "parallel_group": null
     },
     {
       "code": "DV-MO-MAU",
@@ -300,7 +344,451 @@
       "category": "Xét nghiệm",
       "point_code": "SP-LAB",
       "has_result_waiting": true,
-      "description": "Phân tích các chỉ số mỡ máu trong mẫu xét nghiệm theo chỉ định."
+      "description": "Phân tích các chỉ số mỡ máu trong mẫu xét nghiệm theo chỉ định.",
+      "stage_level": 1,
+      "parallel_group": "PG-PHAN-TICH-MAU"
+    },
+    {
+      "code": "DV-DIEN-GIAI",
+      "name": "Xét nghiệm điện giải đồ",
+      "category": "X?t nghi?m",
+      "point_code": "SP-LAB",
+      "has_result_waiting": true,
+      "description": "Xét nghiệm điện giải đồ (Na+, K+, Cl-) theo chỉ định; danh mục mô phỏng cần được bệnh viện xác nhận."
+    },
+    {
+      "code": "DV-HBA1C",
+      "name": "Xét nghiệm HbA1c",
+      "category": "X?t nghi?m",
+      "point_code": "SP-LAB",
+      "has_result_waiting": true,
+      "description": "Xét nghiệm HbA1c theo chỉ định; danh mục mô phỏng cần được bệnh viện xác nhận."
+    },
+    {
+      "code": "DV-ACID-URIC",
+      "name": "Xét nghiệm Acid Uric",
+      "category": "X?t nghi?m",
+      "point_code": "SP-LAB",
+      "has_result_waiting": true,
+      "description": "Xét nghiệm Acid Uric theo chỉ định; danh mục mô phỏng cần được bệnh viện xác nhận."
+    },
+    {
+      "code": "DV-VIEM-GAN-B-C",
+      "name": "Xét nghiệm viêm gan B/C",
+      "category": "X?t nghi?m",
+      "point_code": "SP-LAB",
+      "has_result_waiting": true,
+      "description": "Nhóm xét nghiệm viêm gan B/C theo chỉ định; danh mục mô phỏng cần được bệnh viện xác nhận."
+    },
+    {
+      "code": "DV-TUYEN-GIAP",
+      "name": "Xét nghiệm chức năng tuyến giáp",
+      "category": "X?t nghi?m",
+      "point_code": "SP-LAB",
+      "has_result_waiting": true,
+      "description": "Xét nghiệm chức năng tuyến giáp theo chỉ định; danh mục mô phỏng cần được bệnh viện xác nhận."
+    },
+    {
+      "code": "DV-SA-TUYEN-GIAP",
+      "name": "Siêu âm tuyến giáp",
+      "category": "Ch?n ?o?n h?nh ?nh",
+      "point_code": "SP-US",
+      "has_result_waiting": false,
+      "description": "M?c si?u ?m c? trong g?i tham kh?o; ?nh x? t?m v?o ?i?m si?u ?m t?ng qu?t ?? ki?m th?.",
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP"
+    },
+    {
+      "code": "DV-NOI-SOI-TMH",
+      "name": "Nội soi Tai Mũi Họng",
+      "category": "Th?m d? ch?c n?ng",
+      "point_code": "SP-ENT",
+      "has_result_waiting": true,
+      "description": "Nội soi Tai Mũi Họng theo chỉ định chuyên môn; danh mục mô phỏng cần được bệnh viện xác nhận."
+    },
+    {
+      "code": "DV-SINH-HIEU",
+      "name": "Đo sinh hiệu & Chỉ số cơ thể (BMI)",
+      "category": "L?m s?ng",
+      "description": "D?ch v? m?u ?? m? ph?ng lu?ng kh?m; ??i chi?u chuy?n m?n v? c?u h?nh t?i b?nh vi?n tr??c khi d?ng th?c t?.",
+      "point_code": "SP-REC",
+      "has_result_waiting": false,
+      "stage_level": 1,
+      "parallel_group": null
+    },
+    {
+      "code": "DV-LAY-MAU-MAU",
+      "name": "Lấy mẫu máu xét nghiệm",
+      "category": "X?t nghi?m",
+      "description": "D?ch v? m?u ?? m? ph?ng lu?ng kh?m; ??i chi?u chuy?n m?n v? c?u h?nh t?i b?nh vi?n tr??c khi d?ng th?c t?.",
+      "point_code": "SP-LAB",
+      "has_result_waiting": false,
+      "stage_level": 1,
+      "parallel_group": "PG-NHIN-AN-MUC1"
+    },
+    {
+      "code": "DV-SA-VU",
+      "name": "Siêu âm tuyến vú",
+      "category": "Ch?n ?o?n h?nh ?nh",
+      "description": "D?ch v? m?u ?? m? ph?ng lu?ng kh?m; ??i chi?u chuy?n m?n v? c?u h?nh t?i b?nh vi?n tr??c khi d?ng th?c t?.",
+      "point_code": "SP-US",
+      "has_result_waiting": false,
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP"
+    },
+    {
+      "code": "DV-SA-TIEN-LIET",
+      "name": "Siêu âm tuyến tiền liệt",
+      "category": "Ch?n ?o?n h?nh ?nh",
+      "description": "D?ch v? m?u ?? m? ph?ng lu?ng kh?m; ??i chi?u chuy?n m?n v? c?u h?nh t?i b?nh vi?n tr??c khi d?ng th?c t?.",
+      "point_code": "SP-US",
+      "has_result_waiting": false,
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP"
+    },
+    {
+      "code": "DV-PHU-KHOA",
+      "name": "Khám Phụ khoa",
+      "category": "L?m s?ng",
+      "description": "D?ch v? m?u ?? m? ph?ng lu?ng kh?m; ??i chi?u chuy?n m?n v? c?u h?nh t?i b?nh vi?n tr??c khi d?ng th?c t?.",
+      "point_code": "SP-GYN",
+      "has_result_waiting": false,
+      "stage_level": 2,
+      "parallel_group": "PG-MUC2-DOC-LAP"
+    }
+  ],
+  "staff": [
+    {
+      "username": "hospital-demo-coord",
+      "full_name": "Điều phối viên An Bình · Mẫu",
+      "role": "COORDINATOR",
+      "status": "ACTIVE",
+      "point_code": "SP-REC",
+      "employee_code": "DEMO-NV-001"
+    },
+    {
+      "username": "hospital-demo-noi",
+      "full_name": "BS. Minh An · Mẫu",
+      "role": "DOCTOR",
+      "status": "ACTIVE",
+      "point_code": "SP-INT",
+      "employee_code": "DEMO-NV-002"
+    },
+    {
+      "username": "hospital-demo-mat",
+      "full_name": "BS. Ngọc Lam · Mẫu",
+      "role": "DOCTOR",
+      "status": "ACTIVE",
+      "point_code": "SP-EYE",
+      "employee_code": "DEMO-NV-003"
+    },
+    {
+      "username": "hospital-demo-tmh",
+      "full_name": "BS. Hải Sơn · Mẫu",
+      "role": "DOCTOR",
+      "status": "ACTIVE",
+      "point_code": "SP-ENT",
+      "employee_code": "DEMO-NV-004"
+    },
+    {
+      "username": "hospital-demo-lab",
+      "full_name": "Điều phối viên Mai Chi · Mẫu",
+      "role": "COORDINATOR",
+      "status": "ACTIVE",
+      "point_code": "SP-LAB",
+      "employee_code": "DEMO-NV-005"
+    },
+    {
+      "username": "hospital-demo-us",
+      "full_name": "BS. Hoài Phương · Mẫu",
+      "role": "DOCTOR",
+      "status": "ACTIVE",
+      "point_code": "SP-US",
+      "employee_code": "DEMO-NV-006"
+    },
+    {
+      "username": "hospital-demo-dent",
+      "full_name": "BS. Bảo Nguyên · Mẫu",
+      "role": "DOCTOR",
+      "status": "ACTIVE",
+      "point_code": "SP-DENT",
+      "employee_code": "DEMO-NV-007"
+    },
+    {
+      "username": "hospital-demo-derm",
+      "full_name": "BS. Thanh Trúc · Mẫu",
+      "role": "DOCTOR",
+      "status": "ACTIVE",
+      "point_code": "SP-DERM",
+      "employee_code": "DEMO-NV-008"
+    },
+    {
+      "username": "hospital-demo-ecg",
+      "full_name": "Điều phối viên Gia Hân · Mẫu",
+      "role": "COORDINATOR",
+      "status": "DISABLED",
+      "point_code": "SP-ECG",
+      "employee_code": "DEMO-NV-009"
+    },
+    {
+      "username": "hospital-demo-msk",
+      "full_name": "BS. Quốc Thịnh · Mẫu",
+      "role": "DOCTOR",
+      "status": "ACTIVE",
+      "point_code": "SP-MSK",
+      "employee_code": "DEMO-NV-010"
+    },
+    {
+      "username": "hospital-demo-card",
+      "full_name": "BS. Diệu Anh · Mẫu",
+      "role": "DOCTOR",
+      "status": "ACTIVE",
+      "point_code": "SP-CARD",
+      "employee_code": "DEMO-NV-011"
+    },
+    {
+      "username": "hospital-demo-resp",
+      "full_name": "BS. Trung Hiếu · Mẫu",
+      "role": "DOCTOR",
+      "status": "ACTIVE",
+      "point_code": "SP-RESP",
+      "employee_code": "DEMO-NV-012"
+    },
+    {
+      "username": "hospital-demo-nutr",
+      "full_name": "BS. Minh Châu · Mẫu",
+      "role": "DOCTOR",
+      "status": "ACTIVE",
+      "point_code": "SP-NUTR",
+      "employee_code": "DEMO-NV-013"
+    },
+    {
+      "username": "hospital-demo-xray",
+      "full_name": "BS. Hữu Thành · Mẫu",
+      "role": "DOCTOR",
+      "status": "ACTIVE",
+      "point_code": "SP-XRAY",
+      "employee_code": "DEMO-NV-014"
+    },
+    {
+      "username": "hospital-demo-dent-active",
+      "full_name": "BS. Ngọc Quỳnh · Mẫu",
+      "role": "DOCTOR",
+      "status": "ACTIVE",
+      "point_code": "SP-DENT",
+      "employee_code": "DEMO-NV-015"
+    },
+    {
+      "username": "hospital-demo-derm-active",
+      "full_name": "BS. Anh Thư · Mẫu",
+      "role": "DOCTOR",
+      "status": "ACTIVE",
+      "point_code": "SP-DERM",
+      "employee_code": "DEMO-NV-016"
+    },
+    {
+      "username": "hospital-demo-ecg-active",
+      "full_name": "Điều phối viên Tuệ Lâm · Mẫu",
+      "role": "COORDINATOR",
+      "status": "ACTIVE",
+      "point_code": "SP-ECG",
+      "employee_code": "DEMO-NV-017"
+    },
+    {
+      "username": "hospital-demo-rec-pending",
+      "full_name": "Điều phối viên Khánh An · Mẫu",
+      "role": "COORDINATOR",
+      "status": "ACTIVE",
+      "point_code": "SP-REC",
+      "employee_code": "DEMO-NV-018"
+    },
+    {
+      "username": "hospital-demo-rec-rejected",
+      "full_name": "Điều phối viên Hoàng Phúc · Mẫu",
+      "role": "COORDINATOR",
+      "status": "REJECTED",
+      "point_code": "SP-REC",
+      "employee_code": "DEMO-NV-019"
+    },
+    {
+      "username": "hospital-demo-lab-disabled",
+      "full_name": "Điều phối viên Thảo Chi · Mẫu",
+      "role": "COORDINATOR",
+      "status": "DISABLED",
+      "point_code": "SP-LAB",
+      "employee_code": "DEMO-NV-020"
+    },
+    {
+      "username": "hospital-demo-gyn",
+      "full_name": "BS. H?ng V?n ? M?u",
+      "role": "DOCTOR",
+      "status": "ACTIVE",
+      "point_code": "SP-GYN",
+      "employee_code": "DEMO-NV-022"
+    }
+  ],
+  "companies": [
+    {
+      "code": "DEMO-SAO-MAI",
+      "name": "Công ty Công nghệ Sao Mai · Mẫu",
+      "package_code": "DEMO-GOI-DN-CN",
+      "target_group": "Khối kỹ thuật",
+      "quantity_registered": 180,
+      "tax_code": "9900000004",
+      "contact_person": "Đại diện doanh nghiệp mẫu 4",
+      "email": "contact-4@example.com",
+      "address": "Khu công nghệ mẫu · Địa chỉ minh họa"
+    },
+    {
+      "code": "DEMO-THIEN-AN",
+      "name": "Công ty Thương mại Thiên An · Mẫu",
+      "package_code": "DEMO-GOI-DN-TM",
+      "target_group": "Khối thương mại",
+      "quantity_registered": 160,
+      "tax_code": "9900000005",
+      "contact_person": "Đại diện doanh nghiệp mẫu 5",
+      "email": "contact-5@example.com",
+      "address": "Khu thương mại mẫu · Địa chỉ minh họa"
+    },
+    {
+      "code": "DEMO-BINH-MINH",
+      "name": "Công ty Vận chuyển Bình Minh · Mẫu",
+      "package_code": "DEMO-GOI-DN-VC",
+      "target_group": "Khối vận chuyển",
+      "quantity_registered": 200,
+      "tax_code": "9900000006",
+      "contact_person": "Đại diện doanh nghiệp mẫu 6",
+      "email": "contact-6@example.com",
+      "address": "Khu dịch vụ mẫu · Địa chỉ minh họa"
+    },
+    {
+      "code": "DEMO-AN-TAM",
+      "name": "Công ty An Tâm · Mẫu",
+      "package_code": "DEMO-GOI-VP",
+      "target_group": "Khối văn phòng",
+      "quantity_registered": 80,
+      "tax_code": "9900000001",
+      "contact_person": "Đại diện doanh nghiệp mẫu 1",
+      "email": "contact-1@example.com",
+      "address": "Địa chỉ minh họa · Không sử dụng để liên hệ"
+    },
+    {
+      "code": "DEMO-HOA-BINH",
+      "name": "Công ty Hòa Bình · Mẫu",
+      "package_code": "DEMO-GOI-SX",
+      "target_group": "Khối sản xuất",
+      "quantity_registered": 120,
+      "tax_code": "9900000002",
+      "contact_person": "Đại diện doanh nghiệp mẫu 2",
+      "email": "contact-2@example.com",
+      "address": "Địa chỉ minh họa · Không sử dụng để liên hệ"
+    },
+    {
+      "code": "DEMO-MINH-LONG",
+      "name": "Công ty Minh Long · Mẫu",
+      "package_code": "DEMO-GOI-DN",
+      "target_group": "Khối dịch vụ",
+      "quantity_registered": 60,
+      "tax_code": "9900000003",
+      "contact_person": "Đại diện doanh nghiệp mẫu 3",
+      "email": "contact-3@example.com",
+      "address": "Địa chỉ minh họa · Không sử dụng để liên hệ"
+    }
+  ],
+  "patient_names": [
+    "An Nhiên",
+    "Minh Khang",
+    "Ngọc Hà",
+    "Hoài An",
+    "Gia Bảo",
+    "Thanh Mai",
+    "Bảo Trâm",
+    "Quang Huy",
+    "Thảo Nguyên",
+    "Hải Anh",
+    "Thu Uyên",
+    "Đức Minh",
+    "Nguyễn Nhật Anh",
+    "Trần Khánh Linh",
+    "Lê Minh Quân",
+    "Phạm Ngọc Diệp",
+    "Hoàng Tuấn Kiệt",
+    "Vũ Phương Thảo",
+    "Đặng Gia Hưng",
+    "Bùi Kim Ngân",
+    "Đỗ Hải Đăng",
+    "Hồ Thanh Huyền",
+    "Ngô Bảo Long",
+    "Dương Thu Hà",
+    "Lý Quốc Bảo",
+    "Đinh Bích Ngọc",
+    "Phan Trọng Nhân",
+    "Mai Ánh Dương",
+    "Cao Đức Anh",
+    "Tạ Khánh Vy",
+    "Võ Thành Đạt",
+    "Trịnh Hồng Nhung",
+    "Đoàn Anh Khoa",
+    "Lâm Mỹ Duyên",
+    "Tô Hoàng Nam",
+    "Châu Quỳnh Hoa",
+    "Nguyễn Thiện Tâm",
+    "Trần Diệu Linh",
+    "Lê Hữu Phước",
+    "Phạm Ngọc Lan",
+    "Hoàng Minh Đức",
+    "Vũ Tú Anh",
+    "Đặng Hoài Nam",
+    "Bùi Mai Anh",
+    "Đỗ Văn Khải",
+    "Hồ Thảo My",
+    "Ngô Nhật Minh",
+    "Dương Thanh Vân",
+    "Lý Xuân Trường",
+    "Đinh Phương Linh",
+    "Phan Quốc Huy",
+    "Mai Bảo Châu",
+    "Cao Quang Vinh",
+    "Tạ Hà My",
+    "Võ Minh Triết",
+    "Trịnh Thùy Dung",
+    "Đoàn Phúc An",
+    "Lâm Thiên Hương",
+    "Tô Gia Khánh",
+    "Châu Yến Nhi"
+  ],
+  "constraints": [
+    {
+      "code": "DEMO-HOSP-STEP",
+      "name": "Thứ tự minh họa: Nội trước xét nghiệm",
+      "scope": "STEP",
+      "source": "DV-NOI",
+      "target": "DV-XN-MAU",
+      "relation_type": "PRECEDES"
+    },
+    {
+      "code": "DEMO-HOSP-PACKAGE",
+      "name": "Hai lựa chọn gói doanh nghiệp",
+      "scope": "PACKAGE",
+      "source": "DEMO-GOI-VP",
+      "target": "DEMO-GOI-SX",
+      "relation_type": "MUTEX"
+    },
+    {
+      "code": "DEMO-HOSP-TIER",
+      "name": "Cấp độ gói cơ bản mẫu",
+      "scope": "TIER",
+      "source": "DEMO-GOI-CB",
+      "target": "DEMO-TIER-CB",
+      "relation_type": "ALLOWED"
+    },
+    {
+      "code": "DEMO-HOSP-MEMBER",
+      "name": "Thành phần khám Nội trong gói cơ bản",
+      "scope": "STEP_PACKAGE",
+      "source": "DV-NOI",
+      "target": "DEMO-GOI-CB",
+      "relation_type": "REQUIRED"
     }
   ],
   "package_tiers": [
@@ -519,332 +1007,6 @@
       ],
       "target_group": "Nhân viên doanh nghiệp mẫu",
       "description": "Gói mẫu gồm: Khám Nội tổng quát; Tổng phân tích tế bào máu; Xét nghiệm bộ mỡ máu; Tổng phân tích nước tiểu; Điện tâm đồ; Siêu âm ổ bụng tổng quát."
-    }
-  ],
-  "staff": [
-    {
-      "username": "hospital-demo-coord",
-      "full_name": "Điều phối viên An Bình · Mẫu",
-      "role": "COORDINATOR",
-      "status": "ACTIVE",
-      "point_code": "SP-REC",
-      "employee_code": "DEMO-NV-001"
-    },
-    {
-      "username": "hospital-demo-noi",
-      "full_name": "BS. Minh An · Mẫu",
-      "role": "DOCTOR",
-      "status": "ACTIVE",
-      "point_code": "SP-INT",
-      "employee_code": "DEMO-NV-002"
-    },
-    {
-      "username": "hospital-demo-mat",
-      "full_name": "BS. Ngọc Lam · Mẫu",
-      "role": "DOCTOR",
-      "status": "ACTIVE",
-      "point_code": "SP-EYE",
-      "employee_code": "DEMO-NV-003"
-    },
-    {
-      "username": "hospital-demo-tmh",
-      "full_name": "BS. Hải Sơn · Mẫu",
-      "role": "DOCTOR",
-      "status": "ACTIVE",
-      "point_code": "SP-ENT",
-      "employee_code": "DEMO-NV-004"
-    },
-    {
-      "username": "hospital-demo-lab",
-      "full_name": "Điều phối viên Mai Chi · Mẫu",
-      "role": "COORDINATOR",
-      "status": "ACTIVE",
-      "point_code": "SP-LAB",
-      "employee_code": "DEMO-NV-005"
-    },
-    {
-      "username": "hospital-demo-us",
-      "full_name": "BS. Hoài Phương · Mẫu",
-      "role": "DOCTOR",
-      "status": "ACTIVE",
-      "point_code": "SP-US",
-      "employee_code": "DEMO-NV-006"
-    },
-    {
-      "username": "hospital-demo-dent",
-      "full_name": "BS. Bảo Nguyên · Mẫu",
-      "role": "DOCTOR",
-      "status": "ACTIVE",
-      "point_code": "SP-DENT",
-      "employee_code": "DEMO-NV-007"
-    },
-    {
-      "username": "hospital-demo-derm",
-      "full_name": "BS. Thanh Trúc · Mẫu",
-      "role": "DOCTOR",
-      "status": "ACTIVE",
-      "point_code": "SP-DERM",
-      "employee_code": "DEMO-NV-008"
-    },
-    {
-      "username": "hospital-demo-ecg",
-      "full_name": "Điều phối viên Gia Hân · Mẫu",
-      "role": "COORDINATOR",
-      "status": "DISABLED",
-      "point_code": "SP-ECG",
-      "employee_code": "DEMO-NV-009"
-    },
-    {
-      "username": "hospital-demo-msk",
-      "full_name": "BS. Quốc Thịnh · Mẫu",
-      "role": "DOCTOR",
-      "status": "ACTIVE",
-      "point_code": "SP-MSK",
-      "employee_code": "DEMO-NV-010"
-    },
-    {
-      "username": "hospital-demo-card",
-      "full_name": "BS. Diệu Anh · Mẫu",
-      "role": "DOCTOR",
-      "status": "ACTIVE",
-      "point_code": "SP-CARD",
-      "employee_code": "DEMO-NV-011"
-    },
-    {
-      "username": "hospital-demo-resp",
-      "full_name": "BS. Trung Hiếu · Mẫu",
-      "role": "DOCTOR",
-      "status": "ACTIVE",
-      "point_code": "SP-RESP",
-      "employee_code": "DEMO-NV-012"
-    },
-    {
-      "username": "hospital-demo-nutr",
-      "full_name": "BS. Minh Châu · Mẫu",
-      "role": "DOCTOR",
-      "status": "ACTIVE",
-      "point_code": "SP-NUTR",
-      "employee_code": "DEMO-NV-013"
-    },
-    {
-      "username": "hospital-demo-xray",
-      "full_name": "BS. Hữu Thành · Mẫu",
-      "role": "DOCTOR",
-      "status": "ACTIVE",
-      "point_code": "SP-XRAY",
-      "employee_code": "DEMO-NV-014"
-    },
-    {
-      "username": "hospital-demo-dent-active",
-      "full_name": "BS. Ngọc Quỳnh · Mẫu",
-      "role": "DOCTOR",
-      "status": "ACTIVE",
-      "point_code": "SP-DENT",
-      "employee_code": "DEMO-NV-015"
-    },
-    {
-      "username": "hospital-demo-derm-active",
-      "full_name": "BS. Anh Thư · Mẫu",
-      "role": "DOCTOR",
-      "status": "ACTIVE",
-      "point_code": "SP-DERM",
-      "employee_code": "DEMO-NV-016"
-    },
-    {
-      "username": "hospital-demo-ecg-active",
-      "full_name": "Điều phối viên Tuệ Lâm · Mẫu",
-      "role": "COORDINATOR",
-      "status": "ACTIVE",
-      "point_code": "SP-ECG",
-      "employee_code": "DEMO-NV-017"
-    },
-    {
-      "username": "hospital-demo-rec-pending",
-      "full_name": "Điều phối viên Khánh An · Mẫu",
-      "role": "COORDINATOR",
-      "status": "ACTIVE",
-      "point_code": "SP-REC",
-      "employee_code": "DEMO-NV-018"
-    },
-    {
-      "username": "hospital-demo-rec-rejected",
-      "full_name": "Điều phối viên Hoàng Phúc · Mẫu",
-      "role": "COORDINATOR",
-      "status": "REJECTED",
-      "point_code": "SP-REC",
-      "employee_code": "DEMO-NV-019"
-    },
-    {
-      "username": "hospital-demo-lab-disabled",
-      "full_name": "Điều phối viên Thảo Chi · Mẫu",
-      "role": "COORDINATOR",
-      "status": "DISABLED",
-      "point_code": "SP-LAB",
-      "employee_code": "DEMO-NV-020"
-    }
-  ],
-  "companies": [
-    {
-      "code": "DEMO-SAO-MAI",
-      "name": "Công ty Công nghệ Sao Mai · Mẫu",
-      "package_code": "DEMO-GOI-DN-CN",
-      "target_group": "Khối kỹ thuật",
-      "quantity_registered": 180,
-      "tax_code": "9900000004",
-      "contact_person": "Đại diện doanh nghiệp mẫu 4",
-      "email": "contact-4@example.com",
-      "address": "Khu công nghệ mẫu · Địa chỉ minh họa"
-    },
-    {
-      "code": "DEMO-THIEN-AN",
-      "name": "Công ty Thương mại Thiên An · Mẫu",
-      "package_code": "DEMO-GOI-DN-TM",
-      "target_group": "Khối thương mại",
-      "quantity_registered": 160,
-      "tax_code": "9900000005",
-      "contact_person": "Đại diện doanh nghiệp mẫu 5",
-      "email": "contact-5@example.com",
-      "address": "Khu thương mại mẫu · Địa chỉ minh họa"
-    },
-    {
-      "code": "DEMO-BINH-MINH",
-      "name": "Công ty Vận chuyển Bình Minh · Mẫu",
-      "package_code": "DEMO-GOI-DN-VC",
-      "target_group": "Khối vận chuyển",
-      "quantity_registered": 200,
-      "tax_code": "9900000006",
-      "contact_person": "Đại diện doanh nghiệp mẫu 6",
-      "email": "contact-6@example.com",
-      "address": "Khu dịch vụ mẫu · Địa chỉ minh họa"
-    },
-    {
-      "code": "DEMO-AN-TAM",
-      "name": "Công ty An Tâm · Mẫu",
-      "package_code": "DEMO-GOI-VP",
-      "target_group": "Khối văn phòng",
-      "quantity_registered": 80,
-      "tax_code": "9900000001",
-      "contact_person": "Đại diện doanh nghiệp mẫu 1",
-      "email": "contact-1@example.com",
-      "address": "Địa chỉ minh họa · Không sử dụng để liên hệ"
-    },
-    {
-      "code": "DEMO-HOA-BINH",
-      "name": "Công ty Hòa Bình · Mẫu",
-      "package_code": "DEMO-GOI-SX",
-      "target_group": "Khối sản xuất",
-      "quantity_registered": 120,
-      "tax_code": "9900000002",
-      "contact_person": "Đại diện doanh nghiệp mẫu 2",
-      "email": "contact-2@example.com",
-      "address": "Địa chỉ minh họa · Không sử dụng để liên hệ"
-    },
-    {
-      "code": "DEMO-MINH-LONG",
-      "name": "Công ty Minh Long · Mẫu",
-      "package_code": "DEMO-GOI-DN",
-      "target_group": "Khối dịch vụ",
-      "quantity_registered": 60,
-      "tax_code": "9900000003",
-      "contact_person": "Đại diện doanh nghiệp mẫu 3",
-      "email": "contact-3@example.com",
-      "address": "Địa chỉ minh họa · Không sử dụng để liên hệ"
-    }
-  ],
-  "patient_names": [
-    "An Nhiên",
-    "Minh Khang",
-    "Ngọc Hà",
-    "Hoài An",
-    "Gia Bảo",
-    "Thanh Mai",
-    "Bảo Trâm",
-    "Quang Huy",
-    "Thảo Nguyên",
-    "Hải Anh",
-    "Thu Uyên",
-    "Đức Minh",
-    "Nguyễn Nhật Anh",
-    "Trần Khánh Linh",
-    "Lê Minh Quân",
-    "Phạm Ngọc Diệp",
-    "Hoàng Tuấn Kiệt",
-    "Vũ Phương Thảo",
-    "Đặng Gia Hưng",
-    "Bùi Kim Ngân",
-    "Đỗ Hải Đăng",
-    "Hồ Thanh Huyền",
-    "Ngô Bảo Long",
-    "Dương Thu Hà",
-    "Lý Quốc Bảo",
-    "Đinh Bích Ngọc",
-    "Phan Trọng Nhân",
-    "Mai Ánh Dương",
-    "Cao Đức Anh",
-    "Tạ Khánh Vy",
-    "Võ Thành Đạt",
-    "Trịnh Hồng Nhung",
-    "Đoàn Anh Khoa",
-    "Lâm Mỹ Duyên",
-    "Tô Hoàng Nam",
-    "Châu Quỳnh Hoa",
-    "Nguyễn Thiện Tâm",
-    "Trần Diệu Linh",
-    "Lê Hữu Phước",
-    "Phạm Ngọc Lan",
-    "Hoàng Minh Đức",
-    "Vũ Tú Anh",
-    "Đặng Hoài Nam",
-    "Bùi Mai Anh",
-    "Đỗ Văn Khải",
-    "Hồ Thảo My",
-    "Ngô Nhật Minh",
-    "Dương Thanh Vân",
-    "Lý Xuân Trường",
-    "Đinh Phương Linh",
-    "Phan Quốc Huy",
-    "Mai Bảo Châu",
-    "Cao Quang Vinh",
-    "Tạ Hà My",
-    "Võ Minh Triết",
-    "Trịnh Thùy Dung",
-    "Đoàn Phúc An",
-    "Lâm Thiên Hương",
-    "Tô Gia Khánh",
-    "Châu Yến Nhi"
-  ],
-  "constraints": [
-    {
-      "code": "DEMO-HOSP-STEP",
-      "name": "Thứ tự minh họa: Nội trước xét nghiệm",
-      "scope": "STEP",
-      "source": "DV-NOI",
-      "target": "DV-XN-MAU",
-      "relation_type": "PRECEDES"
-    },
-    {
-      "code": "DEMO-HOSP-PACKAGE",
-      "name": "Hai lựa chọn gói doanh nghiệp",
-      "scope": "PACKAGE",
-      "source": "DEMO-GOI-VP",
-      "target": "DEMO-GOI-SX",
-      "relation_type": "MUTEX"
-    },
-    {
-      "code": "DEMO-HOSP-TIER",
-      "name": "Cấp độ gói cơ bản mẫu",
-      "scope": "TIER",
-      "source": "DEMO-GOI-CB",
-      "target": "DEMO-TIER-CB",
-      "relation_type": "ALLOWED"
-    },
-    {
-      "code": "DEMO-HOSP-MEMBER",
-      "name": "Thành phần khám Nội trong gói cơ bản",
-      "scope": "STEP_PACKAGE",
-      "source": "DV-NOI",
-      "target": "DEMO-GOI-CB",
-      "relation_type": "REQUIRED"
     }
   ]
 }

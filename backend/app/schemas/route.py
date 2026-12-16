@@ -9,6 +9,7 @@ class RouteStepResponse(BaseModel):
     step_order: int
     service_id: str
     service_name: str
+    parallel_group: Optional[str] = None
     service_point_id: str
     service_point_name: str
     room_number: Optional[str] = None

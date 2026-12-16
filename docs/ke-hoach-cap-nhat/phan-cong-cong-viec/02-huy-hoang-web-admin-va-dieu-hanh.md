@@ -64,3 +64,25 @@
 - [ ] Kiểm tra phân quyền ở Backend (`pytest`): `HOSPITAL_MANAGER` không gọi được API kỹ thuật của `SYSTEM_ADMIN` và ngược lại.
 - [ ] Giao diện "Các ràng buộc" hiển thị đầy đủ mô tả chi tiết từng ràng buộc và lưu được vào DB (có ghi Audit Log).
 - [ ] Duyệt gói doanh nghiệp thành công → phía app/web của Khánh và Nguyễn Hoàng mở được đợt khám ngay.
+
+---
+
+## Điều chỉnh nghiệp vụ đã thống nhất — 15/12/2026
+
+Phần mô tả cũ phía trên về quyền ràng buộc và duyệt doanh nghiệp được thay bằng quy tắc dưới đây. Đây là phạm vi hiện hành khi hoàn thiện hai không gian quản trị:
+
+### Ràng buộc
+
+- `HOSPITAL_MANAGER` sở hữu danh mục ràng buộc nghiệp vụ về gói khám/dịch vụ. Manager được xem toàn bộ quy tắc trong danh mục này, tạo/sửa/bật-tắt và chạy kiểm tra tính nhất quán.
+- `SYSTEM_ADMIN` sở hữu danh mục ràng buộc kỹ thuật/cấp hệ thống riêng. System Admin được xem toàn bộ quy tắc trong danh mục này, tạo/sửa/bật-tắt.
+- Hai danh mục phải tách dữ liệu và API. Mỗi vai trò chỉ được đọc/ghi danh mục thuộc quyền của mình; không hiển thị, kiểm tra hoặc cho phép sửa ràng buộc của vai trò kia.
+- Trường bắt buộc trên mọi ràng buộc: mã, tên, phạm vi/đối tượng áp dụng, đối tượng nguồn, loại quan hệ, đối tượng đích, mức `STRICT`/`WARNING`, trạng thái và mô tả cụ thể. Ràng buộc gói/dịch vụ dùng ID tham chiếu thật và tên hiển thị từ danh mục; ràng buộc hệ thống ghi rõ nguồn và đích theo miền hệ thống áp dụng.
+- Danh sách và chi tiết phải hiển thị đủ nguồn → quan hệ → đích cùng phạm vi áp dụng, mô tả, mức, trạng thái và lịch sử cập nhật. Lưu thay đổi phải ghi audit người sửa, thời điểm, trường trước/sau.
+
+### Doanh nghiệp
+
+- Đăng ký doanh nghiệp được kích hoạt trực tiếp sau khi xác minh OTP thành công; không đưa hồ sơ đăng ký ban đầu vào hàng chờ Admin duyệt.
+- `SYSTEM_ADMIN` tra cứu pháp nhân/mã số thuế/liên hệ/tài khoản liên kết và có thể khóa, mở khóa hoặc xóa mềm doanh nghiệp. Mọi thao tác trạng thái cần lý do, ghi audit và thu hồi phiên liên quan. Xóa mềm giữ nguyên dữ liệu nghiệp vụ và lịch sử; bản ghi đã xóa không khôi phục bằng thao tác mở khóa.
+- `HOSPITAL_MANAGER` tập trung vào gói, giá, hợp đồng/đăng ký gói và đợt khám. Duyệt đăng ký gói hoặc đợt khám không đồng nghĩa duyệt doanh nghiệp gia nhập hệ thống.
+
+Chi tiết quy tắc chuẩn được duy trì tại [`DOMAIN_RULES.md`](../../DOMAIN_RULES.md), mục **11b**. Nếu checklist hoặc mô tả cũ trong tài liệu này mâu thuẫn với mục điều chỉnh, áp dụng mục điều chỉnh và `DOMAIN_RULES.md`.

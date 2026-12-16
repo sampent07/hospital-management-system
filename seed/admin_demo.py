@@ -1,6 +1,7 @@
 """Nạp dữ liệu mẫu Admin sau migration, không ghi hoặc in mật khẩu."""
 
 import getpass
+import hashlib
 import json
 import os
 import sys
@@ -37,6 +38,7 @@ from app.models import (
     PackageServiceItem,
     PackageTier,
     PackageTierConstraint,
+    ServiceEligibilityConstraint,
     Patient,
     PatientPackageRegistration,
     Route,
@@ -47,6 +49,7 @@ from app.models import (
     StepConstraint,
     StepPackageConstraint,
     SystemLog,
+    SystemConstraint,
     Visit,
     VisitProgress,
     Invoice,
@@ -128,6 +131,7 @@ def _catalog(db, data):
         for raw in data[key]:
             record = dict(raw)
             code = record["code"]
+            include_in_demo_history = record.pop("include_in_demo_history", True)
             row = db.query(model).filter(model.code == code).first()
             if row is None:
                 if key == "exam_services":
@@ -150,8 +154,29 @@ def _catalog(db, data):
                         )
                         for code in services
                     ]
+            if key == "service_points":
+                for field in ("name", "room_number", "avg_service_duration_seconds"):
+                    if field in raw:
+                        setattr(row, field, raw[field])
+            if key == "exam_services":
+                # Huy's researched catalog is authoritative for display, point,
+                # workflow stage and parallel grouping on every idempotent seed.
+                if raw.get("point_code") in maps["service_points"]:
+                    row.default_service_point_id = maps["service_points"][
+                        raw["point_code"]
+                    ].id
+                if row.name != raw["name"]:
+                    row.name = raw["name"]
+                if "stage_level" in raw:
+                    row.stage_level = raw["stage_level"]
+                if "parallel_group" in raw:
+                    row.parallel_group = raw["parallel_group"]
             if key == "packages" and row.name != raw["name"]:
                 row.name = raw["name"]
+            if key == "packages":
+                # Catalog packages may be available for interactive demos without
+                # changing the fixed historical sample distribution.
+                row._include_in_demo_history = include_in_demo_history
             maps[key][code] = row
         db.flush()
     return maps
@@ -287,6 +312,13 @@ def _rules(db, data, maps):
             "exam_service_id",
             "package_id",
         ),
+        "SERVICE_ELIGIBILITY": (
+            ServiceEligibilityConstraint,
+            "exam_services",
+            None,
+            "exam_service_id",
+            None,
+        ),
     }
     for raw in data["constraints"]:
         if db.query(Constraint.id).filter(Constraint.code == raw["code"]).first():
@@ -294,23 +326,200 @@ def _rules(db, data, maps):
         model, source_kind, target_kind, source_field, target_field = kinds[
             raw["scope"]
         ]
+        source = maps[source_kind][raw["source"]]
         header = Constraint(
             code=raw["code"],
             name=raw["name"],
-            description="Ràng buộc minh họa của dữ liệu mẫu bệnh viện.",
+            description=raw.get("description") or (
+                _describe_business_rule(
+                    raw["scope"], raw["relation_type"], source,
+                    maps[target_kind][raw["target"]],
+                ) if target_kind else raw["name"]
+            ),
+            constraint_level=raw.get("constraint_level", "STRICT"),
+            status=raw.get("status", "ACTIVE"),
         )
         db.add(header)
         db.flush()
+        if raw["scope"] == "SERVICE_ELIGIBILITY":
+            db.add(ServiceEligibilityConstraint(
+                constraint_id=header.id,
+                exam_service_id=source.id,
+                condition_json=raw["condition_json"],
+            ))
+            continue
+        target = maps[target_kind][raw["target"]]
         db.add(
             model(
                 constraint_id=header.id,
                 relation_type=raw["relation_type"],
                 **{
-                    source_field: maps[source_kind][raw["source"]].id,
-                    target_field: maps[target_kind][raw["target"]].id,
+                    source_field: source.id,
+                    target_field: target.id,
                 },
             )
         )
+
+
+def _merge_seed_catalog(data: dict[str, Any]) -> dict[str, Any]:
+    """Merge the core shared seed with hospital demo catalogs by stable codes."""
+    core = json.loads((Path(__file__).parent / "seed_data.json").read_text(encoding="utf-8"))
+    merged = dict(data)
+    for key in ("service_points", "package_tiers"):
+        rows = {row["code"]: row for row in core.get(key, [])}
+        for row in data.get(key, []):
+            rows[row["code"]] = {**rows.get(row["code"], {}), **row}
+        merged[key] = list(rows.values())
+
+    point_code_by_id = {
+        row["id"]: row["code"] for row in merged["service_points"] if row.get("id")
+    }
+    service_rows = {}
+    for row in core.get("exam_services", []):
+        item = dict(row)
+        if item.get("default_service_point_id"):
+            item["point_code"] = point_code_by_id[item["default_service_point_id"]]
+        service_rows[item["code"]] = item
+    service_rows.update({row["code"]: dict(row) for row in data.get("exam_services", [])})
+    merged["exam_services"] = list(service_rows.values())
+
+    tier_code_by_id = {row.get("id"): row["code"] for row in merged["package_tiers"]}
+    service_code_by_id = {row.get("id"): row["code"] for row in core.get("exam_services", [])}
+    packages = {}
+    for row in core.get("packages", []):
+        item = dict(row)
+        item["tier_code"] = tier_code_by_id[item.pop("package_tier_id")]
+        item["service_codes"] = [service_code_by_id[sid] for sid in item.pop("services")]
+        item.pop("id", None)
+        packages[item["code"]] = item
+    packages.update({row["code"]: dict(row) for row in data.get("packages", [])})
+    merged["packages"] = list(packages.values())
+    return merged
+
+
+def _apply_service_flow(data: dict[str, Any], flow: dict[str, Any]) -> None:
+    """Translate supported workflow relations into operational Manager rules."""
+    services = {row["code"]: row for row in data["exam_services"]}
+    seen = {row["code"] for row in data.get("constraints", [])}
+    for index, raw in enumerate(flow.get("service_constraints", []), start=1):
+        source, target, kind = raw["source_code"], raw["target_code"], raw["type"]
+        if kind == "PARALLEL_GROUP":
+            source_row, target_row = services.get(source), services.get(target)
+            if (
+                not source_row or not target_row
+                or not source_row.get("parallel_group")
+                or source_row.get("parallel_group") != target_row.get("parallel_group")
+            ):
+                raise ValueError(f"Nh?m song song kh?ng kh?p metadata: {source} / {target}")
+            continue  # Stored on ExamService.parallel_group and shown in service catalog.
+        if source not in services or target not in services:
+            continue  # Check-in and doctor conclusion are implemented as visit workflow steps.
+        digest = hashlib.sha256(f"{kind}|{source}|{target}".encode("utf-8")).hexdigest()[:16]
+        code = f"HYG-FLOW-{kind}-{digest}"
+        if code in seen:
+            continue
+        if kind == "PRECEDENCE":
+            data["constraints"].append({
+                "code": code, "name": raw["description"][:145], "scope": "STEP",
+                "source": source, "target": target, "relation_type": "PRECEDES",
+                "description": raw["description"], "constraint_level": "STRICT",
+            })
+        elif kind == "EXCLUSION" and source != target:
+            data["constraints"].append({
+                "code": code, "name": raw["description"][:145], "scope": "STEP",
+                "source": source, "target": target, "relation_type": "MUTEX",
+                "description": raw["description"], "constraint_level": "STRICT",
+            })
+        elif kind == "EXCLUSION" and source == target:
+            condition = None
+            if source == "DV-PHU-KHOA":
+                condition = {"allowed_genders": ["FEMALE"]}
+            elif source == "DV-SA-VU":
+                condition = {"allowed_genders": ["FEMALE"], "visit_types": ["PACKAGE"]}
+            elif source == "DV-SA-TIEN-LIET":
+                condition = {"allowed_genders": ["MALE"]}
+            if condition:
+                data["constraints"].append({
+                    "code": code, "name": raw["description"][:145],
+                    "scope": "SERVICE_ELIGIBILITY", "source": source,
+                    "target": None, "relation_type": "ALLOWED",
+                    "condition_json": condition, "description": raw["description"],
+                    "constraint_level": "STRICT",
+                })
+        seen.add(code)
+
+
+def _apply_researched_durations(data: dict[str, Any], flow: dict[str, Any]) -> None:
+    """Use researched service durations as point-level queue estimates."""
+    durations: dict[str, list[int]] = {}
+    for service in flow.get("exam_services", []):
+        point = service.get("service_point_code")
+        duration = service.get("avg_duration_seconds")
+        if point and duration and service["code"] not in {
+            "DV-TIEP-NHAN", "DV-KET-LUAN"
+        }:
+            durations.setdefault(point, []).append(int(duration))
+    points = {row["code"]: row for row in data.get("service_points", [])}
+    for code, values in durations.items():
+        if code in points:
+            points[code]["avg_service_duration_seconds"] = int(
+                round(sum(values) / len(values))
+            )
+
+
+def _describe_business_rule(scope, relation, source, target):
+    """Tạo mô tả đọc được từ hai đầu mối và quan hệ đã khai báo trong seed."""
+    subjects = {
+        "PACKAGE": "gói khám",
+        "TIER": "cấp độ gói",
+        "STEP": "dịch vụ khám",
+        "STEP_PACKAGE": "dịch vụ trong gói khám",
+    }
+    relation_text = {
+        "MUTEX": "không được chọn đồng thời với",
+        "REQUIRED": "bắt buộc phải đi kèm",
+        "INCLUDES": "bao gồm",
+        "PRECEDES": "phải được thực hiện trước",
+        "ALLOWED": "được phép áp dụng với",
+        "EXCLUDED": "không được phép áp dụng với",
+    }
+    return (
+        f"Phạm vi {subjects[scope]}: {source.name} {relation_text[relation]} "
+        f"{target.name}. Quy tắc này áp dụng theo danh mục gói/dịch vụ bệnh viện; "
+        "không thay thế chỉ định chuyên môn của bác sĩ."
+    )
+
+
+def _system_constraints(db, actor_id):
+    rows = [
+        ("SYS-COMPANY-TAX-UNIQUE", "Mã số thuế doanh nghiệp duy nhất", "Đăng ký pháp nhân doanh nghiệp", "Company.tax_code", "MUST", "Mã số thuế chưa thuộc pháp nhân khác", "Mỗi mã số thuế chỉ gắn với một pháp nhân để tránh tạo doanh nghiệp trùng.", "STRICT"),
+        ("SYS-OTP-ACCOUNT-ACTIVATION", "Xác minh OTP trước kích hoạt", "Đăng ký tài khoản bệnh nhân/doanh nghiệp", "Account.status=PENDING_VERIFICATION", "REQUIRES", "Mã OTP hợp lệ còn hạn", "Tài khoản chỉ được chuyển sang ACTIVE sau khi mã OTP được xác minh thành công; đăng ký doanh nghiệp không có bước Admin duyệt.", "STRICT"),
+        ("SYS-PATIENT-OWNER-SCOPE", "Giới hạn dữ liệu theo chủ sở hữu", "API dữ liệu bệnh nhân", "Authenticated patient account", "MUST", "Hồ sơ bệnh nhân thuộc chính tài khoản đó", "Mọi truy vấn tự phục vụ của bệnh nhân phải được giới hạn theo chủ sở hữu ở backend.", "STRICT"),
+        ("SYS-ROLE-PERMISSION", "Kiểm tra quyền tại backend", "API quản trị và nghiệp vụ", "Authenticated account role", "REQUIRES", "Permission phù hợp với vai trò", "Mỗi thao tác quản trị phải được kiểm tra quyền ở backend; ẩn chức năng trên giao diện không thay thế kiểm tra quyền.", "STRICT"),
+        ("SYS-SESSION-REVOKE", "Thu hồi phiên khi đổi trạng thái", "Tài khoản bị khóa hoặc xóa", "Account.session_version", "MUST", "Token cũ bị từ chối", "Khóa/xóa tài khoản phải tăng phiên bản phiên để token đã cấp trước đó không tiếp tục sử dụng được.", "STRICT"),
+        ("SYS-COMPANY-ACTIVE-LOGIN", "Doanh nghiệp phải hoạt động mới được đăng nhập", "Đăng nhập và API doanh nghiệp", "Company.status", "REQUIRES", "Trạng thái pháp nhân ACTIVE", "Tài khoản doanh nghiệp không được đăng nhập khi pháp nhân bị khóa hoặc xóa; kiểm tra ở luồng xác thực. Tham chiếu: AuthService.authenticate.", "STRICT"),
+        ("SYS-REGISTRATION-CAPACITY", "Tổng suất đợt không vượt suất hợp đồng", "Tạo/sửa đợt khám doanh nghiệp", "Các đợt chưa hủy thuộc cùng đăng ký gói", "MUST_NOT", "Tổng sức chứa đã đặt trước vượt quantity_registered", "Sức chứa đợt mới được trừ khỏi suất còn lại ngay khi tạo; tổng các đợt không vượt hạn mức hợp đồng. Tham chiếu: PatientService._reserved_company_batch_capacity và create_exam_batch.", "STRICT"),
+        ("SYS-BATCH-IN-VALIDITY", "Đợt khám nằm trong hiệu lực gói", "Tạo và cập nhật đợt khám doanh nghiệp", "Ngày bắt đầu/kết thúc đợt", "MUST", "Khoảng hiệu lực của đăng ký gói", "Ngày đợt phải nằm trọn trong thời hạn hợp đồng; ngày kết thúc không trước ngày bắt đầu. Tham chiếu: PatientService._validate_batch_window.", "STRICT"),
+        ("SYS-BATCH-OVERLAP-REASON", "Đợt trùng thời gian cần lý do", "Tạo/cập nhật đợt khám doanh nghiệp", "Các đợt cùng doanh nghiệp và đăng ký gói chưa hủy", "REQUIRES", "Lý do xác nhận chồng lấn tối thiểu 5 ký tự", "Cho phép các đợt giao ngày nhưng yêu cầu người tạo nêu lý do; hệ thống trả danh sách đợt liên quan để đối chiếu. Tham chiếu: PatientService._overlapping_company_batches và _require_overlap_confirmation.", "STRICT"),
+        ("SYS-EMPLOYEE-ONE-BATCH", "Nhân viên không gán hai lần cùng gói", "Gán nhân viên vào đợt khám doanh nghiệp", "Nhân viên đã thuộc một đợt chưa hủy của cùng đăng ký gói", "MUST_NOT", "Gán lại nhân viên đó vào đợt khác", "Một nhân viên không được phân bổ đồng thời vào hai đợt thuộc cùng gói; phải gỡ khỏi đợt cũ trước khi chuyển. Tham chiếu: PatientService.assign_patients_to_batch.", "STRICT"),
+        ("SYS-BATCH-QUOTA", "Số nhân viên không vượt sức chứa đợt", "Gán nhân viên vào đợt khám doanh nghiệp", "Số nhân viên đã gán và batch.max_quantity", "MUST_NOT", "Số lượng sau khi gán vượt sức chứa đợt", "Backend từ chối thao tác làm số người được gán vượt mức tối đa đã dành cho đợt. Tham chiếu: PatientService.assign_patients_to_batch.", "STRICT"),
+        ("SYS-ENTERPRISE-PACKAGE-ORDER", "Chỉ đặt gói doanh nghiệp hợp lệ", "Đặt gói khám doanh nghiệp", "Gói ACTIVE, loại ENTERPRISE và giá lớn hơn 0", "REQUIRES", "Email doanh nghiệp và thời hạn hiệu lực hợp lệ trong tương lai", "Yêu cầu đặt gói cần email doanh nghiệp, ngày bắt đầu tương lai, khoảng ngày hợp lệ và gói doanh nghiệp đang hoạt động. Tham chiếu: PatientService.order_company_package và CompanyOnlineService.", "STRICT"),
+        ("SYS-APPROVED-BATCH-LOCK", "Đợt gửi duyệt phải có nhân viên và chưa kết thúc", "Doanh nghiệp chốt đợt gửi bệnh viện", "Đợt chưa hủy/chưa hoàn tất và chưa được duyệt", "REQUIRES", "Ít nhất một nhân viên được gán; trạng thái chờ bệnh viện duyệt", "Không cho gửi đợt rỗng, đợt đã kết thúc hoặc đợt đã được duyệt lại; chốt đợt khóa danh sách để bệnh viện xử lý. Tham chiếu: PatientService.lock_exam_batch.", "STRICT"),
+    ("SYS-COORDINATOR-APPOINTMENT-CHECKIN", "Điều phối viên tiếp nhận lịch hẹn", "Check-in lịch khám cá nhân và doanh nghiệp", "Coordinator với appointment:manage", "REQUIRES", "Mã lịch hẹn hợp lệ trong ngày", "Luồng hiện tại giao tiếp nhận lịch hẹn cho Điều phối viên được cấp quyền; hệ thống chưa yêu cầu vai trò Lễ tân riêng. Backend tạo lượt khám và đánh dấu lượt doanh nghiệp đã sử dụng.", "STRICT"),
+    ("SYS-PATIENT-ROOM-QR-ARRIVAL", "Xác nhận đến đúng phòng bằng QR hoặc mã phòng", "Bệnh nhân chờ tại điểm dịch vụ", "VisitProgress đang WAITING và ServicePoint của lượt", "REQUIRES", "QR/PIN đúng phòng, đúng ngày và còn hiệu lực", "Bệnh nhân chỉ xác nhận đã đến khi dịch vụ đang chờ và mã QR/PIN khớp điểm dịch vụ; tín hiệu đến phòng không tự chuyển dịch vụ sang IN_PROGRESS.", "STRICT"),
+    ("SYS-STAFF-CONTROLS-COMPLETION", "Nhân viên y tế cập nhật tiến độ khám", "Bắt đầu và hoàn tất dịch vụ trong lượt khám", "Bác sĩ đủ điều kiện tại phòng hoặc người được ủy quyền", "MUST_NOT", "Bệnh nhân không tự chuyển dịch vụ sang IN_PROGRESS/COMPLETED", "Bệnh nhân chỉ gửi tín hiệu đến phòng. Backend giới hạn chuyển trạng thái thực hiện cho nhân sự có quyền; kết luận lượt khám do bác sĩ ghi nhận.", "STRICT"),
+    ("SYS-COMPANY-PROFILE-OTP", "Cập nhật hồ sơ doanh nghiệp bằng OTP", "Doanh nghiệp sửa thông tin hồ sơ", "Tài khoản doanh nghiệp và Company liên kết", "REQUIRES", "OTP hợp lệ được gửi tới email đã xác minh", "Doanh nghiệp xác minh OTP để cập nhật hồ sơ; không cần bước Admin duyệt. Backend phát hành OTP và kiểm tra OTP trước khi ghi thay đổi.", "STRICT"),
+    ("SYS-ROLE-OWNERSHIP", "Phân định quyền quản lý ràng buộc", "Quản lý ràng buộc gói/dịch vụ và ràng buộc hệ thống", "Ban Điều hành bệnh viện / Quản trị hệ thống", "MUST", "Ban Điều hành quản lý quy tắc gói-dịch vụ; SysAdmin quản lý quy tắc cấp hệ thống", "Mỗi vai trò chỉ quản lý danh mục ràng buộc thuộc phạm vi phụ trách; không hiển thị hoặc chỉnh sửa ràng buộc của chức năng còn lại.", "STRICT"),
+    ("SYS-CLINICAL-PREGNANCY-DATA-LIMIT", "Cảnh báo giới hạn dữ liệu thai kỳ", "Chỉ định dịch vụ có tham chiếu tình trạng thai kỳ", "Hồ sơ bệnh nhân hiện chưa có trường thai kỳ", "ALLOWS", "Không tự động chặn dịch vụ X-quang chỉ dựa trên file tham khảo", "Tài liệu tham khảo nêu lưu ý thai kỳ với X-quang, nhưng backend chưa thu thập dữ liệu thai kỳ để xác minh. Đây là cảnh báo và giới hạn dữ liệu, không phải quy tắc chặn; quyết định chuyên môn thuộc bác sĩ.", "WARNING"),
+    ]
+    for code, name, applies_to, source, relation, target, description, level in rows:
+        if db.query(SystemConstraint.id).filter(SystemConstraint.code == code).first():
+            continue
+        db.add(SystemConstraint(
+            code=code, name=name, applies_to=applies_to, source=source,
+            relation_type=relation, target=target, description=description,
+            constraint_level=level, status="ACTIVE", updated_by_id=actor_id,
+        ))
 
 
 def _patients(db, data, patient_password_hash=None):
@@ -485,7 +694,12 @@ def _sample_visit(
     if db.query(Visit.id).filter(Visit.visit_code == code).first():
         return False
     patient = patients[(day.toordinal() * 17 + index) % len(patients)]
-    packages = [row for row in maps["packages"].values() if row.status == "ACTIVE"]
+    packages = [
+        row
+        for row in maps["packages"].values()
+        if row.status == "ACTIVE"
+        and getattr(row, "_include_in_demo_history", True)
+    ]
     package = packages[index % len(packages)]
     company_registration = None
     if package.package_type == "ENTERPRISE":
@@ -661,8 +875,24 @@ def _sample_visit(
 def load_admin_demo(password: str | None = None) -> None:
     """Nạp dữ liệu bệnh viện mẫu; giữ Admin hiện có, rollback nếu dữ liệu không nhất quán."""
     data = json.loads(
-        (Path(__file__).parent / "admin_hospital_data.json").read_text(encoding="utf-8")
+        (Path(__file__).parent / "admin_hospital_data.json").read_text(encoding="utf-8-sig")
     )
+    data = _merge_seed_catalog(data)
+    flow = json.loads(
+        (Path(__file__).parent / "services_and_flow.json").read_text(encoding="utf-8")
+    )
+    # Normalize service names, room assignments and workflow metadata to Huy's
+    # researched catalog before seeding, including services from the core seed.
+    flow_services = {row["code"]: row for row in flow.get("exam_services", [])}
+    for row in data.get("exam_services", []):
+        source = flow_services.get(row["code"])
+        if source:
+            row["name"] = source["name"]
+            row["point_code"] = source["service_point_code"]
+            row["stage_level"] = source["stage_level"]
+            row["parallel_group"] = source.get("parallel_group")
+    _apply_researched_durations(data, flow)
+    _apply_service_flow(data, flow)
     zone = get_facility_tz()
     now = datetime.now(UTC)
     today = now.astimezone(zone).date()
@@ -690,6 +920,7 @@ def load_admin_demo(password: str | None = None) -> None:
         staff, profiles_added = _staff(db, data, maps, patient_password_hash)
         registrations = _companies(db, data, maps, today, zone)
         _rules(db, data, maps)
+        _system_constraints(db, admin.id)
         patients, patient_accounts_created = _patients(
             db, data, patient_password_hash
         )

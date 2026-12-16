@@ -12,6 +12,7 @@ export function useWebSocket(
   token?: string,
   onReconnect?: () => void,
   enabled = true,
+  channel: 'staff' | 'admin' = 'admin',
 ) {
   const [isConnected, setIsConnected] = useState<boolean>(false);
   const [lastEvent, setLastEvent] = useState<WebSocketEventMessage | null>(null);
@@ -20,12 +21,16 @@ export function useWebSocket(
   const reconnectHandler = useRef(onReconnect);
   reconnectHandler.current = onReconnect;
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !token) {
+      setIsConnected(false);
+      return;
+    }
     let stopped = false;
     let activeSocket: WebSocket | undefined;
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${protocol}//${window.location.host}/ws${token ? '/admin' : ''}`;
+    const wsUrl = `${protocol}//${window.location.host}/ws${channel === 'admin' ? '/admin' : ''}`;
+    const connectionEvent = `${channel}.connected`;
 
     function connect() {
       if (stopped) return;
@@ -34,14 +39,13 @@ export function useWebSocket(
         activeSocket = socket;
 
         socket.onopen = () => {
-          if (token) socket.send(JSON.stringify({ token }));
-          else setIsConnected(true);
+          socket.send(JSON.stringify({ token }));
         };
         socket.onmessage = (event) => {
           try {
             const parsed: WebSocketEventMessage = JSON.parse(event.data);
             if (typeof parsed.event_type !== 'string') return;
-            if (parsed.event_type === 'admin.connected') {
+            if (parsed.event_type === connectionEvent) {
               setIsConnected(true);
               reconnectHandler.current?.();
               return;
@@ -77,7 +81,7 @@ export function useWebSocket(
         activeSocket.close();
       }
     };
-  }, [token, enabled]);
+  }, [token, enabled, channel]);
 
   return { isConnected, lastEvent };
 }

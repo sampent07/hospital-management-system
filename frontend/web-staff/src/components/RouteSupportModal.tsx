@@ -1,14 +1,16 @@
 import { apiFetch as fetch } from '../session';
 import React, { useState, useEffect } from 'react';
 import { X, Sparkles, CheckCircle2, RotateCcw, Clock, AlertTriangle, ShieldCheck, HeartPulse } from 'lucide-react';
-import { Route, RouteStep } from '../types';
+import { ExamService, Route, RouteStep } from '../types';
 import { formatDurationMinutes } from '../utils/formatTime';
+import { vi } from '../i18n/vi';
 
 interface RouteSupportModalProps {
   isOpen: boolean;
   onClose: () => void;
   visitId: string;
   patientName: string;
+  services: ExamService[];
   onSuccessRefresh?: () => void;
 }
 
@@ -42,6 +44,7 @@ interface RouteStepPayload {
   service_id: string;
   serviceName?: RouteStep['serviceName'];
   service_name: RouteStep['serviceName'];
+  parallel_group?: RouteStep['parallelGroup'];
   servicePointId?: string;
   service_point_id: string;
   servicePointName?: RouteStep['servicePointName'];
@@ -73,6 +76,7 @@ function normalizeRoute(r: RoutePayload): Route {
       stepOrder: s.stepOrder ?? s.step_order,
       serviceId: s.serviceId || s.service_id,
       serviceName: s.serviceName || s.service_name,
+      parallelGroup: s.parallel_group,
       servicePointId: s.servicePointId || s.service_point_id,
       servicePointName: s.servicePointName || s.service_point_name,
       roomNumber: s.roomNumber || s.room_number,
@@ -88,6 +92,7 @@ export const RouteSupportModal: React.FC<RouteSupportModalProps> = ({
   onClose,
   visitId,
   patientName,
+  services,
   onSuccessRefresh,
 }) => {
   const [currentRoute, setCurrentRoute] = useState<Route | null>(null);
@@ -97,6 +102,12 @@ export const RouteSupportModal: React.FC<RouteSupportModalProps> = ({
   const [proposedRoute, setProposedRoute] = useState<Route | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const groupByService = new Map(services.map(service => [service.id, service.parallelGroup]));
+
+  function parallelLabel(step: RouteStep) {
+    const group = step.parallelGroup ?? (step.serviceId ? groupByService.get(step.serviceId) : null);
+    return group ? <span className="block text-xs text-blue-800">{vi.consultation.parallelGroup} · {group}</span> : null;
+  }
 
   const [previousOpen, setPreviousOpen] = useState(isOpen);
   const [previousVisitId, setPreviousVisitId] = useState(visitId);
@@ -239,14 +250,20 @@ export const RouteSupportModal: React.FC<RouteSupportModalProps> = ({
             <h4 className="font-bold">Lộ trình hiện tại (đang áp dụng)</h4>
             {currentRoute ? <>
               <p>Thời gian ước lượng: {formatDurationMinutes(currentRoute.estimatedTotalDurationSeconds)}</p>
-              <ol>{currentRoute.steps.map((step, index) => <li key={step.id}>{index + 1}. {step.serviceName} — {step.servicePointName} — Chờ ước lượng {formatDurationMinutes(step.estimatedWaitSeconds)}</li>)}</ol>
+              {currentRoute.suggestionSource === 'HEURISTIC_FALLBACK' && <p>{vi.routeSupport.fallback}</p>}
+              <ol>{currentRoute.steps.map((step, index) => (
+                <li key={step.id}>
+                  {index + 1}. {step.serviceName} — {step.servicePointName} — Chờ ước lượng {formatDurationMinutes(step.estimatedWaitSeconds)}
+                  {parallelLabel(step)}
+                </li>
+              ))}</ol>
             </> : <p>Chưa có lộ trình được xác nhận.</p>}
           </section>
           {!proposedRoute ? (
             <div className="text-center py-8 space-y-4">
               <Clock className="w-12 h-12 text-primary-400 mx-auto" />
               <div>
-                <h4 className="font-bold text-slate-800 text-sm">Yêu Cầu Mô Hình AI Tối Ưu Lại Lộ Trình</h4>
+                <h4 className="font-bold text-slate-800 text-sm">{vi.routeSupport.recalculationTitle}</h4>
                 <p className="text-xs text-slate-500 max-w-md mx-auto mt-1">
                   Hệ thống sẽ dựa trên trạng thái hàng đợi thời gian thực của toàn viện để tìm lộ trình có tổng thời gian chờ ngắn nhất.
                 </p>
@@ -257,7 +274,7 @@ export const RouteSupportModal: React.FC<RouteSupportModalProps> = ({
                 className="px-6 py-2.5 bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white font-bold rounded-xl text-sm transition-all shadow-md flex items-center gap-2 mx-auto"
               >
                 <Sparkles className="w-4 h-4 text-primary-200 animate-spin" />
-                <span>{isCalculating ? 'Đang tính toán với AI Service...' : 'Tính Lại Lộ Trình Ngay'}</span>
+                <span>{isCalculating ? vi.routeSupport.recalculating : vi.routeSupport.recalculate}</span>
               </button>
             </div>
           ) : (
@@ -269,6 +286,7 @@ export const RouteSupportModal: React.FC<RouteSupportModalProps> = ({
                   <span className="text-xl font-black text-primary-600">
                     {formatDurationMinutes(proposedRoute.estimatedTotalDurationSeconds)}
                   </span>
+                  {proposedRoute.suggestionSource === 'HEURISTIC_FALLBACK' && <p>{vi.routeSupport.fallback}</p>}
                 </div>
                 <div className="text-right">
                   <span className="text-xs text-slate-500 block">Đánh giá cải thiện</span>
@@ -301,6 +319,7 @@ export const RouteSupportModal: React.FC<RouteSupportModalProps> = ({
                         </span>
                         <div>
                           <div className="font-bold text-slate-800">{step.serviceName}</div>
+                          {parallelLabel(step)}
                           <div className="text-slate-500">{step.servicePointName} ({step.roomNumber || 'Bàn khám'})</div>
                         </div>
                       </div>

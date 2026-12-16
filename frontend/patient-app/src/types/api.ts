@@ -1,4 +1,4 @@
-export interface AuthSession {
+﻿export interface AuthSession {
   access_token: string;
   role: 'PATIENT' | 'COMPANY';
   username: string;
@@ -120,8 +120,8 @@ export interface CompanyPackageOrderRequest {
   package_id: string;
   quantity: number;
   max_quantity?: number;
-  valid_from?: string;
-  valid_to?: string;
+  valid_from: string;
+  valid_to: string;
   target_group?: string;
 }
 
@@ -387,10 +387,10 @@ export interface VisitProgress {
   service_point_id: string;
   service_point_name: string | null;
   service_source: 'PACKAGE' | 'DOCTOR_ORDER';
-  status: 'NOT_STARTED' | 'WAITING' | 'IN_PROGRESS' | 'COMPLETED';
+  status: 'NOT_STARTED' | 'WAITING' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
   assigned_at: string;
   queued_at: string | null;
-  patient_arrived_at?: string | null;
+  patient_arrived_at: string | null;
   started_at: string | null;
   completed_at: string | null;
   version: number;

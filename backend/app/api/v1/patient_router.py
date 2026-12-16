@@ -12,6 +12,7 @@ from app.schemas.patient import (
     AppointmentCreateRequest,
     AppointmentResponse,
     CheckInRequest,
+    CompanyAppointmentReceptionItem,
     HealthRecordTabResponse,
     ImagingPacsItemResponse,
     LabResultItemResponse,
@@ -49,7 +50,7 @@ from app.schemas.patient import (
 )
 from app.schemas.route import RouteResponse
 from app.schemas.queue import PatientQueueSummary
-from app.schemas.visit import VisitResponse
+from app.schemas.visit import ArrivalConfirmationRequest, VisitProgressResponse, VisitResponse
 from app.services.patient_service import PatientService
 from app.services.route_service import RouteService
 from app.services.queue_service import QueueService
@@ -73,8 +74,43 @@ class CompanyCsvImportRequest(BaseModel):
     csv: str
 
 
-class ConfirmArrivalRequest(BaseModel):
-    room_verify_code: str
+@router.post(
+    "/patients/me/visits/{visit_id}/progress/{progress_id}/confirm-arrival",
+    response_model=VisitProgressResponse,
+    summary="Bệnh nhân xác nhận đã đến đúng điểm dịch vụ",
+)
+async def confirm_patient_arrival(
+    visit_id: str,
+    progress_id: str,
+    req: ArrivalConfirmationRequest,
+    payload: dict = Depends(require_permission("progress:confirm_arrival")),
+    db: Session = Depends(get_db),
+):
+    """Ghi nhận sự có mặt đúng phòng; không bắt đầu hay hoàn tất lượt khám."""
+    from app.services.visit_service import VisitService
+
+    return await VisitService(db).confirm_patient_arrival(
+        progress_id, payload["sub"], req, expected_visit_id=visit_id
+    )
+
+
+@router.get("/company-appointments/upcoming", response_model=List[CompanyAppointmentReceptionItem], summary="Lịch hẹn doanh nghiệp sắp tới cho quầy tiếp nhận")
+def list_upcoming_company_appointments(
+    payload: dict = Depends(require_permission("appointment:manage")),
+    db: Session = Depends(get_db),
+):
+    """Lấy danh sách nhân viên có lịch trong các đợt doanh nghiệp đã được duyệt."""
+    return PatientService(db).list_upcoming_company_appointments()
+
+
+@router.post("/appointments/check-in", response_model=VisitResponse, summary="Lễ tân check-in bằng mã lịch cá nhân hoặc doanh nghiệp")
+def staff_check_in_appointment(
+    req: CheckInRequest,
+    payload: dict = Depends(require_permission("appointment:manage")),
+    db: Session = Depends(get_db),
+):
+    """Tạo lượt khám và đánh dấu USED cho suất doanh nghiệp nếu có."""
+    return PatientService(db).staff_check_in_appointment(payload["sub"], req.appointment_code)
 
 
 @router.get("/patients", response_model=List[PatientProfileResponse])
@@ -97,47 +133,6 @@ def search_patients_for_staff(
         .limit(25)
         .all()
     )
-
-
-@router.post("/patients/me/visits/{visit_id}/progress/{progress_id}/confirm-arrival")
-def confirm_visit_progress_arrival(visit_id: str, progress_id: str, req: ConfirmArrivalRequest,
-    payload: dict = Depends(require_permission("account:self_view")), db: Session = Depends(get_db)):
-    from app.models.visit import Visit
-    progress = db.query(VisitProgress).join(Visit).filter(
-        VisitProgress.id == progress_id, VisitProgress.visit_id == visit_id,
-        Visit.patient_id.in_(db.query(Patient.id).filter(Patient.account_id == payload["sub"]))
-    ).with_for_update().first()
-    if not progress:
-        raise ResourceNotFound("VisitProgress", progress_id)
-    if progress.status != "WAITING":
-        from app.core.exceptions import AppException
-        raise AppException("PROGRESS_NOT_WAITING", "Chỉ xác nhận khi dịch vụ đang chờ.", 409)
-    expected = progress.service_point.room_verify_code if progress.service_point else None
-    if not expected or req.room_verify_code.strip().upper() != expected.upper():
-        from app.core.exceptions import AppException
-        raise AppException("INVALID_ROOM_CODE", "Mã xác nhận phòng không chính xác.", 400)
-    if progress.patient_arrived_at:
-        return {"progress_id": progress_id, "status": progress.status, "patient_arrived_at": progress.patient_arrived_at}
-    waiting_count = db.query(VisitProgress.id).filter(
-        VisitProgress.service_point_id == progress.service_point_id,
-        VisitProgress.status == "WAITING",
-        VisitProgress.patient_arrived_at.is_not(None),
-    ).count()
-    if progress.service_point and waiting_count >= progress.service_point.queue_capacity:
-        from app.core.exceptions import AppException
-        raise AppException("QUEUE_FULL", "Hàng chờ tại phòng đã đủ sức chứa. Hãy hỏi nhân viên hỗ trợ.", 409)
-    now = get_utc_now()
-    progress.patient_arrived_at = now
-    progress.queued_at = now
-    progress.version += 1
-    db.add(SystemLog(actor_id=payload["sub"], action_type="PATIENT_ROOM_CHECK_IN",
-        target_type="VISIT_PROGRESS", target_id=progress.id,
-        details={"visit_id": visit_id, "service_point_id": progress.service_point_id}))
-    db.commit()
-    from app.core.websocket import ws_manager
-    ws_manager.schedule_broadcast("patient.arrived", {"visit_id": visit_id, "progress_id": progress_id})
-    ws_manager.schedule_broadcast("queue.updated", {"service_point_id": progress.service_point_id})
-    return {"progress_id": progress_id, "status": progress.status, "patient_arrived_at": progress.patient_arrived_at}
 
 
 @router.post("/patients", response_model=PatientProfileResponse, status_code=201)

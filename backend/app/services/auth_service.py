@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_utc_now
 from app.core.exceptions import AppException, ResourceNotFound
 from app.core.security import create_access_token, get_password_hash, verify_password
-from app.models import Patient
+from app.models import Company, Patient
 from app.models.account import Account, Doctor, StaffMember, SystemLog
 from app.repositories.account_repository import AccountRepository
 from app.schemas.auth import (
@@ -46,6 +46,14 @@ class AuthService:
                 else "Đăng ký tài khoản doanh nghiệp đã bị từ chối. Vui lòng liên hệ bệnh viện.",
                 403,
             )
+        if account.role == "COMPANY":
+            company = self.db.query(Company).filter(Company.id == account.company_id).first()
+            if not company or company.status != "ACTIVE":
+                raise AppException(
+                    "COMPANY_INACTIVE",
+                    "Doanh nghiệp đang bị khóa hoặc đã ngừng tham gia hệ thống.",
+                    403,
+                )
         if account.status != "ACTIVE":
             if account.status == "PENDING_COMPANY":
                 raise AppException(code="ACCOUNT_PENDING_APPROVAL", message="Tài khoản doanh nghiệp đang chờ Quản trị viên duyệt.", status_code=403)

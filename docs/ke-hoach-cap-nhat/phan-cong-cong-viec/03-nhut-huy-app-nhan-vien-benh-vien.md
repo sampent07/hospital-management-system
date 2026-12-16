@@ -23,7 +23,7 @@
 
 1. **Mã xác nhận / QR điểm dịch vụ (`service_point` & `queue_router.py`) — theo [NV-02](../nghiep-vu/02-xac-nhan-buoc-kham-chong-nham.md):**
    - Cung cấp API lấy mã QR payload / mã xác nhận 4 ký tự của từng phòng khám (`ServicePoint`) để hiển thị tại màn hình phòng/bàn khám.
-   - Đẩy sự kiện WebSocket realtime (`visit_progress.patient_signal`) khi bệnh nhân quét QR báo đã có mặt hoặc báo đã khám xong.
+   - Đẩy sự kiện WebSocket realtime (`visit_progress.patient_signal`) khi bệnh nhân xác nhận đã có mặt bằng QR hoặc PIN. Theo NV-02 đã chốt, bác sĩ hoàn tất dịch vụ trên hệ thống.
 2. **Xử lý Check-in & Trạng thái Gói Doanh nghiệp (`visit_router.py` / `visit_service.py`) — theo [NV-01](../nghiep-vu/01-quy-trinh-kham-doanh-nghiep.md):**
    - Khi lễ tân/điều phối check-in mã QR lịch hẹn thuộc gói doanh nghiệp, tự động cập nhật trạng thái suất khám của nhân viên (`CompanyBatchPatient.status`) từ `BOOKED` → `USED`.
 3. **Kiểm tra Bảng Ràng Buộc khi Bác sĩ chỉ định bổ sung (`doctor_service.py`) — theo [NV-05](../nghiep-vu/05-rang-buoc-dich-vu-va-goi-kham-thuc-te.md):**
@@ -40,7 +40,6 @@
    - Hiển thị **Mã QR & Mã PIN 4 ký tự của phòng khám** ở góc màn hình (hoặc nút mở to để chiếu tại cửa/quầy phòng) cho bệnh nhân quét khi cần xác nhận bước.
    - Hiển thị **badge/nhãn tín hiệu từ bệnh nhân** trên hàng đợi:
      - `Đã có mặt tại cửa` (khi bệnh nhân xác nhận arrival lúc `WAITING`).
-     - `Bệnh nhân báo đã khám xong — Chờ xác nhận` (highlight nổi bật khi bệnh nhân gửi tín hiệu `report-done`).
    - Nhân viên y tế vẫn là người bấm nút xác nhận chuyển `COMPLETED` chính thức (hỗ trợ 1 chạm kèm Optimistic Locking & Undo 60s).
 2. **Màn hình Quầy Tiếp Nhận / Lễ Tân (`Reception.tsx`):**
    - Bổ sung tab/danh sách **Lịch hẹn Doanh nghiệp sắp tới** (các nhân viên đã tự đặt lịch từ đợt khám được Ban Điều Hành duyệt) để lễ tân chuẩn bị tiếp nhận.
@@ -53,7 +52,9 @@
 ---
 
 ## Tiêu chí hoàn thành (Checklist)
-- [ ] Khi Khánh/Nguyễn Hoàng quét QR phòng báo hoàn tất → màn hình `MyServicePoint` hiện tín hiệu nhắc ngay lập tức qua WebSocket.
-- [ ] Lễ tân check-in lịch hẹn doanh nghiệp → trạng thái suất khám chuyển sang `USED` bên App/Web bệnh nhân.
-- [ ] Bác sĩ chỉ định dịch vụ vi phạm ràng buộc trong DB → hiển thị đúng mô tả ràng buộc từ backend.
-- [ ] `npm run build` trong `frontend/web-staff` pass, unit test `test_visit_progress.py` & `test_doctor_service.py` pass.
+- [x] Xác nhận có mặt trả tín hiệu qua WebSocket, cập nhật badge `MyServicePoint` và giữ dịch vụ ở `WAITING`. Đã kiểm thử API/WebSocket và thành phần giao diện.
+- [x] Lễ tân check-in lịch hẹn doanh nghiệp, API bệnh nhân trả trạng thái suất khám `USED`.
+- [x] Chỉ định vi phạm ràng buộc trong CSDL trả đúng mô tả, kể cả ở bước xem trước phiếu.
+- [x] `npm run build` trong `frontend/web-staff`, `test_visit_progress.py` và `test_doctor_service.py` đều đạt.
+
+Xem phạm vi và giới hạn kiểm chứng trong [báo cáo nghiệm thu](../bao-cao-hoan-thanh-phan-0-va-phan-viec-nhut-huy.md).

@@ -30,6 +30,11 @@ export type AccountResponse = {
   "created_at": string | null;
   "last_login_at"?: string | null;
   "assigned_service_point_id"?: string | null;
+  "acting_doctor_id"?: string | null;
+  "acting_doctor_name"?: string | null;
+  "authorization_id"?: string | null;
+  "effective_service_point_id"?: string | null;
+  "delegation_expires_at"?: string | null;
 };
 
 export type AccountUpdate = {
@@ -46,6 +51,33 @@ export type AccountUpdate = {
   "qualified_service_point_ids"?: Array<string> | null;
 };
 
+export type BusinessDay = {
+  "date": string;
+  "individual_paid_value": number;
+  "company_contract_value": number;
+  "individual_package_count": number;
+  "company_registration_count": number;
+};
+
+export type BusinessSummary = {
+  "start_date": string;
+  "end_date": string;
+  "generated_at": string;
+  "individual_paid_value": number;
+  "company_contract_value": number;
+  "estimated_company_contract_value": number;
+  "missing_company_invoice_count": number;
+  "individual_package_count": number;
+  "company_registration_count": number;
+  "company_registered_seats": number;
+  "company_used_seats": number;
+  "company_expired_unused_seats": number;
+  "company_utilization_percent": number;
+  "average_visit_minutes": number | null;
+  "days": Array<BusinessDay>;
+  "capacity": Array<ServicePointCapacity>;
+};
+
 export type CompanyAccountProfile = {
   "account": Record<string, JsonValue>;
   "company": Record<string, JsonValue>;
@@ -60,6 +92,50 @@ export type CompanyAccountWrite = {
   "phone_number": string;
   "email": string;
   "address"?: string | null;
+};
+
+export type CompanyBatchPatientItem = {
+  "id": string;
+  "patient_id": string;
+  "patient_code": string;
+  "employee_code"?: string | null;
+  "department"?: string | null;
+  "full_name": string;
+  "phone_number": string;
+  "gender": string;
+  "date_of_birth": string;
+  "status": string;
+  "assigned_at": string;
+  "is_health_share_consented": boolean;
+};
+
+export type CompanyExamBatchResponse = {
+  "id": string;
+  "company_id": string;
+  "company_name"?: string | null;
+  "company_package_registration_id": string;
+  "package_name"?: string | null;
+  "batch_code": string;
+  "name": string;
+  "start_date": string;
+  "end_date": string;
+  "max_quantity": number;
+  "overlap_reason"?: string | null;
+  "general_notes"?: string | null;
+  "status": string;
+  "is_locked"?: boolean;
+  "approval_status"?: string;
+  "approved_at"?: string | null;
+  "approved_by_id"?: string | null;
+  "locked_at"?: string | null;
+  "unlocked_at"?: string | null;
+  "unlock_reason"?: string | null;
+  "created_at": string;
+  "confirmed_at"?: string | null;
+  "total_patients"?: number;
+  "completed_patients"?: number;
+  "absent_patients"?: number;
+  "pending_patients"?: number;
 };
 
 export type CompanyOnlineReceipt = {
@@ -81,6 +157,59 @@ export type CompanyOnlineWrite = {
   "valid_to": string;
 };
 
+export type CompanyProfileChangeRejectRequest = {
+  "rejection_reason": string;
+};
+
+export type CompanyProfileChangeRequestResponse = {
+  "id": string;
+  "company_id": string;
+  "company_name": string;
+  "contact_person"?: string | null;
+  "phone_number"?: string | null;
+  "email"?: string | null;
+  "address"?: string | null;
+  "status": string;
+  "submitted_at": string;
+  "reviewed_at"?: string | null;
+  "rejection_reason"?: string | null;
+};
+
+export type CompanyRegistrationRequest = {
+  "username": string;
+  "password": string;
+  "full_name": string;
+  "phone_number": string;
+  "email": string;
+  "company_name": string;
+  "tax_code": string;
+  "company_address": string;
+};
+
+export type CompanyRegistrationResponse = {
+  "account_id": string;
+  "username": string;
+  "company_name": string;
+  "verification_required": boolean;
+  "demo_verification_code"?: string | null;
+  "email"?: string | null;
+  "expires_at": string;
+  "status": string;
+  "message": string;
+};
+
+export type CompanySummaryResponse = {
+  "id": string;
+  "code": string;
+  "name": string;
+  "tax_code": string;
+  "contact_person"?: string | null;
+  "phone_number"?: string | null;
+  "email"?: string | null;
+  "address"?: string | null;
+  "status": string;
+};
+
 export type CompanyWrite = {
   "change_reason"?: string | null;
   "code": string;
@@ -91,7 +220,7 @@ export type CompanyWrite = {
   "phone_number"?: string | null;
   "email"?: string | null;
   "address"?: string | null;
-  "status"?: "ACTIVE" | "DISABLED";
+  "status"?: "ACTIVE" | "DISABLED" | "DELETED";
   "tax_correction_confirmed"?: boolean;
   "expected_tax_code"?: string | null;
 };
@@ -103,11 +232,12 @@ export type ConstraintWrite = {
   "kind": "constraints";
   "description"?: string | null;
   "constraint_level"?: "STRICT" | "WARNING";
-  "scope": "PACKAGE" | "TIER" | "STEP" | "STEP_PACKAGE";
+  "scope": "PACKAGE" | "TIER" | "STEP" | "STEP_PACKAGE" | "SERVICE_ELIGIBILITY";
   "relation_type": "MUTEX" | "REQUIRED" | "INCLUDES" | "PRECEDES" | "ALLOWED" | "EXCLUDED";
   "source_id": string;
-  "target_id": string;
+  "target_id"?: string | null;
   "package_tier_id"?: string | null;
+  "condition_json"?: Record<string, JsonValue> | null;
   "status"?: "ACTIVE" | "DISABLED";
 };
 
@@ -170,6 +300,8 @@ export type ExamServiceWrite = {
   "description"?: string | null;
   "default_service_point_id": string;
   "has_result_waiting"?: boolean;
+  "stage_level"?: number;
+  "parallel_group"?: string | null;
   "status"?: "ACTIVE" | "DISABLED";
 };
 
@@ -206,6 +338,32 @@ export type PackageWrite = {
   "status"?: "ACTIVE" | "DISABLED";
 };
 
+export type PatientRegistrationRequest = {
+  "username": string;
+  "password": string;
+  "full_name": string;
+  "date_of_birth": string;
+  "gender": string;
+  "marital_status"?: string | null;
+  "phone_number": string;
+  "email": string;
+  "address"?: string | null;
+};
+
+export type PatientRegistrationResponse = {
+  "account_id": string;
+  "username": string;
+  "verification_required": boolean;
+  "demo_verification_code"?: string | null;
+  "email"?: string | null;
+  "expires_at": string;
+};
+
+export type PatientVerificationRequest = {
+  "username": string;
+  "code": string;
+};
+
 export type ProfessionalProfileWrite = {
   "professional_title"?: "DOCTOR" | "OTHER";
   "license_status"?: "PENDING" | "VERIFIED" | "REJECTED";
@@ -234,15 +392,6 @@ export type RecordPage = {
   "total": number;
   "page": number;
   "page_size": number;
-};
-
-export type RegisterPatientRequest = {
-  "username": string;
-  "password": string;
-  "full_name": string;
-  "date_of_birth": string;
-  "gender": "MALE" | "FEMALE" | "OTHER";
-  "phone_number": string;
 };
 
 export type RegisterStaffRequest = {
@@ -297,6 +446,16 @@ export type ScopeWrite = {
   "verification_note"?: string;
 };
 
+export type ServicePointCapacity = {
+  "service_point_id": string;
+  "code": string;
+  "name": string;
+  "scheduled_slots": number;
+  "booked_slots": number;
+  "remaining_slots": number;
+  "occupancy_percent": number;
+};
+
 export type ServicePointWrite = {
   "change_reason"?: string | null;
   "code": string;
@@ -312,6 +471,20 @@ export type ServicePointWrite = {
 
 export type SettingWrite = {
   "value": number;
+};
+
+export type SystemConstraintWrite = {
+  "change_reason"?: string | null;
+  "code": string;
+  "name": string;
+  "kind": "system-constraints";
+  "applies_to": string;
+  "source": string;
+  "relation_type": "MUST" | "MUST_NOT" | "REQUIRES" | "PRECEDES" | "LIMIT" | "ALLOWS";
+  "target": string;
+  "description": string;
+  "constraint_level"?: "STRICT" | "WARNING";
+  "status"?: "ACTIVE" | "DISABLED";
 };
 
 export type TierWrite = {

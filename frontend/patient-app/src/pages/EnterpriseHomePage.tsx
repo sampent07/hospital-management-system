@@ -73,6 +73,40 @@ function getBatchOverlapWarning(error: unknown): BatchOverlapWarning[] | null {
   return Array.isArray(batches) ? batches as BatchOverlapWarning[] : [];
 }
 
+function facilityDateInputValue(offsetDays: number, timeZone: string): string {
+  const date = new Date(Date.now() + offsetDays * 86400000);
+  const parts = new Intl.DateTimeFormat('en', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? '';
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
+function facilityDateTimeIso(value: string, timeZone: string, endOfDay = false): string {
+  const [year, month, day] = value.split('-').map(Number);
+  const hour = endOfDay ? 23 : 0;
+  const minute = endOfDay ? 59 : 0;
+  const second = endOfDay ? 59 : 0;
+  const targetUtc = Date.UTC(year, month - 1, day, hour, minute, second);
+  const parts = new Intl.DateTimeFormat('en', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(targetUtc));
+  const part = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((item) => item.type === type)?.value ?? 0);
+  const localAsUtc = Date.UTC(part('year'), part('month') - 1, part('day'), part('hour'), part('minute'), part('second'));
+  const utc = targetUtc - (localAsUtc - targetUtc) + (endOfDay ? 999 : 0);
+  return new Date(utc).toISOString();
+}
+
 export function EnterpriseHomePage({
   token,
   company,
@@ -141,6 +175,8 @@ export function EnterpriseHomePage({
   const [selectedHospitalPkg, setSelectedHospitalPkg] = useState<PackageSummary | null>(null);
   const [orderQuantity, setOrderQuantity] = useState<number>(50);
   const [orderTargetGroup, setOrderTargetGroup] = useState<string>('Toàn thể cán bộ nhân viên');
+  const [orderValidFrom, setOrderValidFrom] = useState(() => facilityDateInputValue(0, facilityTimezone));
+  const [orderValidTo, setOrderValidTo] = useState(() => facilityDateInputValue(30, facilityTimezone));
 
   // 2. MỞ ĐỢT KHÁM: Modal tạo đợt khám (ràng buộc gói)
   const [showCreateBatchModal, setShowCreateBatchModal] = useState(false);
@@ -208,7 +244,7 @@ export function EnterpriseHomePage({
       setLoadingHospitalPackages(true);
       patientApi
         .packages()
-        .then((data) => setHospitalPackages(data))
+        .then((data) => setHospitalPackages(data.filter((item) => item.package_type === 'ENTERPRISE')))
         .catch(() => undefined)
         .finally(() => setLoadingHospitalPackages(false));
     }
@@ -220,6 +256,10 @@ export function EnterpriseHomePage({
   async function handleConfirmOrderPackage(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedHospitalPkg) return;
+    if (!orderValidFrom || !orderValidTo || orderValidTo < orderValidFrom) {
+      setError('Chọn thời hạn hiệu lực hợp lệ cho gói khám.');
+      return;
+    }
     setActionBusy(true);
     setError(null);
     try {
@@ -227,6 +267,8 @@ export function EnterpriseHomePage({
         package_id: selectedHospitalPkg.id,
         quantity: Number(orderQuantity) || 1,
         target_group: orderTargetGroup,
+        valid_from: facilityDateTimeIso(orderValidFrom, facilityTimezone),
+        valid_to: facilityDateTimeIso(orderValidTo, facilityTimezone, true),
       });
       setSelectedHospitalPkg(null);
       setNotice(`Đã đặt thành công gói khám "${selectedHospitalPkg.name}" (${orderQuantity} suất)!`);
@@ -849,6 +891,15 @@ export function EnterpriseHomePage({
                       placeholder="Ví dụ: Khối văn phòng, Nam giới, Nữ giới..."
                       className="w-full rounded-xl border border-slate-200 p-2.5 outline-none focus:border-blue-500"
                     />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="block font-semibold text-slate-700">Hiệu lực từ ngày *
+                      <input type="date" required value={orderValidFrom} onChange={(event) => setOrderValidFrom(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 p-2.5 font-normal outline-none focus:border-blue-500" />
+                    </label>
+                    <label className="block font-semibold text-slate-700">Hiệu lực đến ngày *
+                      <input type="date" required min={orderValidFrom} value={orderValidTo} onChange={(event) => setOrderValidTo(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 p-2.5 font-normal outline-none focus:border-blue-500" />
+                    </label>
                   </div>
 
                   <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">

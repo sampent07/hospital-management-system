@@ -307,7 +307,7 @@ class CompanyBatchPatient(Base):
     id = Column(String(36), primary_key=True, default=generate_uuid)
     batch_id = Column(String(36), ForeignKey("company_exam_batches.id", ondelete="CASCADE"), nullable=False, index=True)
     patient_id = Column(String(36), ForeignKey("patients.id"), nullable=False, index=True)
-    status = Column(String(20), nullable=False, default="AVAILABLE")  # AVAILABLE, BOOKED, USED, EXPIRED
+    status = Column(String(20), nullable=False, default="AVAILABLE")  # AVAILABLE, ASSIGNED, BOOKED, CHECKED_IN, COMPLETED, USED, ABSENT, EXPIRED
     appointment_id = Column(String(36), ForeignKey("appointments.id"), nullable=True)
     assigned_at = Column(DateTime(timezone=True), default=get_utc_now, nullable=False)
 

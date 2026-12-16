@@ -45,6 +45,18 @@ export function AuthPage({ onAuthenticated, facilityTimezone }: AuthPageProps) {
   async function handleRegister(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const email = String(form.get('email') ?? '').trim();
+    if (!email) {
+      setError('Vui lòng nhập email để nhận mã OTP.');
+      return;
+    }
+    if (registerType === 'enterprise') {
+      const taxCode = String(form.get('tax_code') ?? '').trim();
+      if (!/^[0-9]{10}(?:-[0-9]{3})?$/.test(taxCode)) {
+        setError('Mã số thuế phải gồm 10 chữ số hoặc 10 chữ số-3 chữ số chi nhánh.');
+        return;
+      }
+    }
     setBusy(true);
     setError(null);
     try {
@@ -58,8 +70,7 @@ export function AuthPage({ onAuthenticated, facilityTimezone }: AuthPageProps) {
           tax_code: String(form.get('tax_code') ?? '').trim(),
           company_address: String(form.get('company_address') ?? '').trim(),
         };
-        const email = String(form.get('email') ?? '').trim();
-        if (email) compValues.email = email;
+        compValues.email = email;
 
         const res = await patientApi.registerCompany(compValues);
         setCompanySuccess({
@@ -90,8 +101,7 @@ export function AuthPage({ onAuthenticated, facilityTimezone }: AuthPageProps) {
           phone_number: String(form.get('phone_number') ?? ''),
           address: String(form.get('address') ?? ''),
         };
-        const email = String(form.get('email') ?? '').trim();
-        if (email) values.email = email;
+        values.email = email;
         const response = await patientApi.register(values);
         setRegistration(response);
         setUsername(response.username);
@@ -262,7 +272,7 @@ export function AuthPage({ onAuthenticated, facilityTimezone }: AuthPageProps) {
                   <FormField name="phone_number" label={vi.phone} type="tel" />
                   <SelectField name="gender" label={vi.gender} values={[["MALE", vi.male], ["FEMALE", vi.female], ["OTHER", vi.other]]} />
                   <SelectField name="marital_status" label={vi.maritalStatus} values={[["SINGLE", vi.single], ["MARRIED", vi.married], ["DIVORCED", vi.divorced]]} />
-                  <FormField name="email" label={vi.email} type="email" className="col-span-2" />
+                  <FormField name="email" label="Email nhận mã OTP" type="email" className="col-span-2" required />
                   <FormField name="address" label={vi.address} className="col-span-2" />
                 </div>
                 <p className="text-xs text-slate-500">{vi.otpDeliveryNote}</p>
@@ -275,8 +285,8 @@ export function AuthPage({ onAuthenticated, facilityTimezone }: AuthPageProps) {
                   </legend>
                   <FormField name="company_name" label="Tên doanh nghiệp" />
                   <div className="grid grid-cols-2 gap-3">
-                    <FormField name="tax_code" label="Mã số thuế" minLength={5} />
-                    <FormField name="email" label="Email doanh nghiệp" type="email" />
+                    <FormField name="tax_code" label="Mã số thuế (10 số)" minLength={10} maxLength={14} pattern="[0-9]{10}(-[0-9]{3})?" placeholder="0312345678" />
+                    <FormField name="email" label="Email nhận mã OTP" type="email" required />
                   </div>
                   <FormField name="company_address" label="Địa chỉ trụ sở" />
                 </fieldset>
@@ -322,10 +332,10 @@ function Field({ label, value, onChange, type = 'text', autoComplete }: {
   return <label className="block text-sm font-medium text-slate-700">{label}<input type={type} value={value} onChange={(event) => onChange(event.target.value)} autoComplete={autoComplete} required className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3" /></label>;
 }
 
-function FormField({ name, label, type = 'text', autoComplete, minLength, className = '' }: {
-  name: string; label: string; type?: string; autoComplete?: string; minLength?: number; className?: string;
+function FormField({ name, label, type = 'text', autoComplete, minLength, maxLength, pattern, placeholder, className = '', required }: {
+  name: string; label: string; type?: string; autoComplete?: string; minLength?: number; maxLength?: number; pattern?: string; placeholder?: string; className?: string; required?: boolean;
 }) {
-  return <label className={`block text-xs font-medium text-slate-700 ${className}`}>{label}<input name={name} type={type} autoComplete={autoComplete} minLength={minLength} required={name !== 'email' && name !== 'address'} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" /></label>;
+  return <label className={`block text-xs font-medium text-slate-700 ${className}`}>{label}<input name={name} type={type} autoComplete={autoComplete} minLength={minLength} maxLength={maxLength} pattern={pattern} placeholder={placeholder} required={required ?? (name !== 'email' && name !== 'address')} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" /></label>;
 }
 
 function SelectField({ name, label, values }: { name: string; label: string; values: [string, string][] }) {

@@ -692,11 +692,13 @@ class PatientService:
     def check_in(self, account_id: str, appointment_code: str):
         """Check-in bằng mã nhập hoặc QR payload và tạo tối đa một lượt khám."""
         patient = self.get_profile(account_id)
-        appointment = self.repo.get_appointment_by_code(appointment_code.strip().upper())
+        appointment = self.repo.lock_appointment_by_code(appointment_code.strip().upper())
         if not appointment or appointment.patient_id != patient.id:
             raise ResourceNotFound("Appointment", appointment_code)
         existing_visit = self.repo.get_visit_for_appointment(appointment.id)
         if existing_visit:
+            if appointment.status == "CHECKED_IN":
+                return existing_visit
             restored = []
             for progress in existing_visit.progress_items:
                 if progress.status == "NOT_STARTED" and progress.cancelled_at:
@@ -708,6 +710,9 @@ class PatientService:
             if restored:
                 self._log(account_id, "PATIENT_RECHECKED_IN_AFTER_CANCEL", "VISIT", existing_visit.id)
                 self.db.commit()
+                return existing_visit
+            if existing_visit.status != "CANCELLED":
+                return existing_visit
             return existing_visit
         if appointment.status != "CONFIRMED":
             raise AppException("APPOINTMENT_NOT_CHECKINABLE", "Lịch hẹn chưa ở trạng thái có thể check-in.", 409)
@@ -737,6 +742,7 @@ class PatientService:
                 400
             )
 
+        company_assignment = self._booked_company_assignment(appointment.id)
         visit_service = VisitService(self.db)
         visit = visit_service.create_visit(
             VisitCreateRequest(
@@ -748,20 +754,112 @@ class PatientService:
             ),
             creator_id=account_id,
             appointment_id=appointment.id,
+            company_registration_id=company_assignment.batch.company_package_registration_id if company_assignment else None,
             commit=False,
         )
         appointment.status = "CHECKED_IN"
-        company_assignment = (
-            self.db.query(CompanyBatchPatient)
-            .filter(CompanyBatchPatient.appointment_id == appointment.id)
-            .with_for_update()
-            .first()
-        )
         if company_assignment:
             company_assignment.status = "USED"
         self._log(account_id, "PATIENT_APPOINTMENT_CHECKED_IN", "APPOINTMENT", appointment.id)
         self.db.commit()
         return visit
+
+    def list_upcoming_company_appointments(self):
+        """Liệt kê lịch hẹn doanh nghiệp sắp tới thuộc các đợt đã được duyệt."""
+        from app.core.database import get_facility_tz
+
+        facility_now = get_utc_now().astimezone(get_facility_tz())
+        day_start = facility_now.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
+        rows = (
+            self.db.query(Appointment, Patient, CompanyBatchPatient, CompanyExamBatch)
+            .join(CompanyBatchPatient, CompanyBatchPatient.appointment_id == Appointment.id)
+            .join(CompanyExamBatch, CompanyExamBatch.id == CompanyBatchPatient.batch_id)
+            .join(Patient, Patient.id == Appointment.patient_id)
+            .filter(
+                Appointment.status == "CONFIRMED",
+                Appointment.appointment_time >= day_start,
+                CompanyBatchPatient.status == "BOOKED",
+                CompanyExamBatch.approval_status == "APPROVED",
+            )
+            .order_by(Appointment.appointment_time.asc())
+            .limit(100)
+            .all()
+        )
+        from app.schemas.patient import CompanyAppointmentReceptionItem
+
+        return [
+            CompanyAppointmentReceptionItem(
+                appointment_id=appointment.id,
+                appointment_code=appointment.appointment_code or "",
+                appointment_time=appointment.appointment_time,
+                patient_id=patient.id,
+                patient_name=patient.full_name,
+                employee_code=patient.employee_code,
+                department=patient.department,
+                company_name=batch.company.name if batch.company else "Doanh nghiệp",
+                package_name=(batch.package_registration.package.name
+                              if batch.package_registration and batch.package_registration.package
+                              else "Gói khám doanh nghiệp"),
+                status=appointment.status,
+            )
+            for appointment, patient, _, batch in rows
+        ]
+
+    def staff_check_in_appointment(self, actor_id: str, appointment_code: str):
+        """Lễ tân check-in lịch hẹn cá nhân hoặc doanh nghiệp bằng mã lịch/QR."""
+        appointment = self.repo.lock_appointment_by_code(appointment_code.strip().upper())
+        if not appointment:
+            raise ResourceNotFound("Appointment", appointment_code)
+        existing_visit = self.repo.get_visit_for_appointment(appointment.id)
+        if existing_visit and appointment.status == "CHECKED_IN":
+            return existing_visit
+        if appointment.status != "CONFIRMED":
+            raise AppException("APPOINTMENT_NOT_CHECKINABLE", "Lịch hẹn không còn ở trạng thái có thể check-in.", 409)
+        now = get_utc_now()
+        from app.core.database import get_facility_tz
+
+        appointment_time = appointment.appointment_time
+        if appointment_time.tzinfo is None:
+            appointment_time = appointment_time.replace(tzinfo=timezone.utc)
+        if appointment_time.astimezone(get_facility_tz()).date() != now.astimezone(get_facility_tz()).date():
+            raise AppException("APPOINTMENT_NOT_TODAY", "Chỉ check-in lịch hẹn trong ngày hôm nay.", 409)
+        company_assignment = self._booked_company_assignment(appointment.id)
+        registration_id = company_assignment.batch.company_package_registration_id if company_assignment else None
+        from app.schemas.visit import VisitCreateRequest
+        from app.services.visit_service import VisitService
+
+        visit = VisitService(self.db).create_visit(
+            VisitCreateRequest(
+                patient_id=appointment.patient_id,
+                package_id=appointment.package_id,
+                visit_type="PACKAGE",
+                reception_channel="COUNTER",
+            ),
+            creator_id=actor_id,
+            appointment_id=appointment.id,
+            company_registration_id=registration_id,
+            commit=False,
+        )
+        appointment.status = "CHECKED_IN"
+        if company_assignment:
+            company_assignment.status = "USED"
+        self._log(actor_id, "STAFF_APPOINTMENT_CHECKED_IN", "APPOINTMENT", appointment.id)
+        self.db.commit()
+        return visit
+
+    def _booked_company_assignment(self, appointment_id: str) -> CompanyBatchPatient | None:
+        assignment = (
+            self.db.query(CompanyBatchPatient).filter_by(appointment_id=appointment_id)
+            .with_for_update().first()
+        )
+        if not assignment:
+            return None
+        batch = assignment.batch
+        if not batch or not batch.package_registration or batch.approval_status != "APPROVED":
+            raise AppException("COMPANY_BATCH_NOT_APPROVED", "Đợt khám doanh nghiệp chưa được bệnh viện duyệt.", 409)
+        if assignment.status != "BOOKED":
+            raise AppException("COMPANY_SLOT_NOT_BOOKED", "Suất khám doanh nghiệp không còn ở trạng thái đã đặt lịch.", 409)
+        return assignment
 
     def list_visits(self, account_id: str) -> List[VisitResponse]:
         """Liệt kê các lượt khám thuộc hồ sơ của bệnh nhân hiện tại."""

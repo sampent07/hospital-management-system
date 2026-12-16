@@ -75,6 +75,9 @@ class PatientRepository(BaseRepository[Patient]):
     def get_appointment_by_code(self, appointment_code: str) -> Optional[Appointment]:
         return self.db.query(Appointment).filter(Appointment.appointment_code == appointment_code).first()
 
+    def lock_appointment_by_code(self, appointment_code: str) -> Optional[Appointment]:
+        return self.db.query(Appointment).filter_by(appointment_code=appointment_code).with_for_update().first()
+
     def get_appointment(self, appointment_id: str) -> Optional[Appointment]:
         return self.db.query(Appointment).filter(Appointment.id == appointment_id).first()
 

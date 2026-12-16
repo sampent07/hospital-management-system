@@ -1,4 +1,4 @@
-import { apiFetch as fetch } from './session';
+import { apiFetch as fetch, getAccessToken } from './session';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Header } from './components/Header';
 import { Sidebar } from './components/Sidebar';
@@ -14,6 +14,7 @@ import { NotificationDetailModal } from './components/NotificationDetailModal';
 import { FollowUpDraft, VisitSummary, Account, ServicePoint, ServicePointQueueSummary, ExamService, Package, QueuePatient } from './types';
 import { useWebSocket, WebSocketEventMessage } from './hooks/useWebSocket';
 import { useNotifications } from './hooks/useNotifications';
+import { vi } from './i18n/vi';
 
 interface QueuePatientPayload {
   progressId?: QueuePatient['progressId'];
@@ -30,6 +31,8 @@ interface QueuePatientPayload {
   queue_number: QueuePatient['queueNumber'];
   queuedAt?: QueuePatient['queuedAt'];
   queued_at: QueuePatient['queuedAt'];
+  patientArrivedAt?: QueuePatient['patientArrivedAt'];
+  patient_arrived_at?: QueuePatient['patientArrivedAt'];
   status: QueuePatient['status'];
   version: QueuePatient['version'];
 }
@@ -72,6 +75,8 @@ interface ExamServicePayload {
   category: ExamService['category'];
   hasResultWaiting?: ExamService['hasResultWaiting'];
   has_result_waiting: ExamService['hasResultWaiting'];
+  stage_level?: ExamService['stageLevel'];
+  parallel_group?: ExamService['parallelGroup'];
   defaultServicePointId?: ExamService['defaultServicePointId'];
   default_service_point_id: ExamService['defaultServicePointId'];
 }
@@ -100,6 +105,7 @@ function normalizeQueuePatient(p: QueuePatientPayload): QueuePatient {
     isPriority: p.isPriority !== undefined ? p.isPriority : p.is_priority,
     queueNumber: p.queueNumber ?? p.queue_number,
     queuedAt: p.queuedAt || p.queued_at,
+    patientArrivedAt: p.patientArrivedAt ?? p.patient_arrived_at ?? null,
     status: p.status,
     version: p.version ?? 1,
   };
@@ -131,6 +137,8 @@ function normalizeExamService(s: ExamServicePayload): ExamService {
     name: s.name,
     category: s.category,
     hasResultWaiting: s.hasResultWaiting !== undefined ? s.hasResultWaiting : s.has_result_waiting,
+    stageLevel: s.stage_level || 2,
+    parallelGroup: s.parallel_group || null,
     defaultServicePointId: s.defaultServicePointId || s.default_service_point_id,
   };
 }
@@ -146,6 +154,18 @@ function normalizePackage(p: PackagePayload): Package {
     tierName: p.tierName || p.tier_name,
     services: (p.services || []).map(normalizeExamService),
   };
+}
+
+async function loadOrderServices(): Promise<ExamService[]> {
+  const pageSize = 100;
+  const services: ExamService[] = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const response = await fetch(`/api/v1/service-orders/available-services?offset=${offset}&limit=${pageSize}`);
+    if (!response.ok) throw new Error('Không thể tải danh mục dịch vụ chỉ định.');
+    const page: ExamServicePayload[] = await response.json();
+    services.push(...page.map(normalizeExamService));
+    if (page.length < pageSize) return services;
+  }
 }
 
 export const StaffWorkspace: React.FC<{ account: Account; onLogout: () => void }> = ({ account, onLogout }) => {
@@ -246,6 +266,10 @@ export const StaffWorkspace: React.FC<{ account: Account; onLogout: () => void }
         });
       });
       setAvailableServices(Array.from(servicesMap.values()));
+      if (currentAccount.role === 'DOCTOR') {
+        const orderServices = await loadOrderServices();
+        setAvailableServices(orderServices);
+      }
     } catch {
       // API fallback
     } finally {
@@ -296,7 +320,7 @@ export const StaffWorkspace: React.FC<{ account: Account; onLogout: () => void }
     }
   }, [currentAccount, handleRealtimeNotification, refreshConsultation, refreshProfile]);
 
-  const { isConnected } = useWebSocket(handleWebSocketEvent);
+  const { isConnected } = useWebSocket(handleWebSocketEvent, getAccessToken() ?? undefined, fetchInitialData, true, 'staff');
 
 
   const [previousDoctorView, setPreviousDoctorView] = useState<boolean>();
@@ -428,8 +452,43 @@ export const StaffWorkspace: React.FC<{ account: Account; onLogout: () => void }
       throw new Error(err.message || 'Lỗi tiếp nhận bệnh nhân.');
     }
 
+    const visit = await res.json() as { id: string };
+    const route = await fetch(`/api/v1/routes/visits/${visit.id}/initial`, { method: 'POST' });
+    if (!route.ok) {
+      const err = await route.json();
+      throw new Error(err.message || 'Đã tạo lượt khám nhưng chưa thể tạo lộ trình ban đầu.');
+    }
+
     const updated = await fetch('/api/v1/queues', { headers: authHeader }).then((r) => r.json());
     setAllQueues((updated || []).map(normalizeQueueSummary));
+    return visit.id;
+  };
+
+  const initializeAppointmentRoute = async (visitId: string): Promise<string | null> => {
+    try {
+      const response = await fetch(`/api/v1/routes/visits/${visitId}/initial`, { method: 'POST' });
+      if (response.ok) return null;
+      const error = await response.json() as { message?: string };
+      return error.message || vi.receptionCheckIn.routeUnavailable;
+    } catch {
+      return vi.receptionCheckIn.routeUnavailable;
+    }
+  };
+
+  const handleCheckInAppointment = async (appointmentCode: string) => {
+    const res = await fetch('/api/v1/appointments/check-in', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ appointment_code: appointmentCode }),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.message || 'Không thể check-in lịch hẹn.');
+    }
+    const visit = await res.json() as { id: string; patient_name?: string | null };
+    const routeError = await initializeAppointmentRoute(visit.id);
+    void fetchInitialData();
+    return { id: visit.id, patientName: visit.patient_name ?? '', routeError };
   };
 
   // Chuyển đổi nhanh tài khoản mẫu
@@ -477,6 +536,8 @@ export const StaffWorkspace: React.FC<{ account: Account; onLogout: () => void }
           {currentTab === 'my-service-point' && (
             <MyServicePoint
               queueSummary={selectedQueue}
+              services={availableServices}
+              canTreat={isDoctorView}
               onUpdateStatus={handleUpdateStatus}
               onUndoStatus={handleUndoStatus}
               onCancelStatus={isDoctorView ? handleCancelStatus : undefined}
@@ -487,7 +548,10 @@ export const StaffWorkspace: React.FC<{ account: Account; onLogout: () => void }
           {currentTab === 'reception' && (
             <Reception
               packages={packages}
+              services={availableServices}
               onCreateVisit={handleCreateVisit}
+              onCheckInAppointment={handleCheckInAppointment}
+              onRetryAppointmentRoute={initializeAppointmentRoute}
               currentAccount={currentAccount}
             />
           )}
@@ -526,7 +590,7 @@ export const StaffWorkspace: React.FC<{ account: Account; onLogout: () => void }
           {(
             <Appointments
               packages={packages}
-              onDirectCheckIn={handleCreateVisit}
+              onDirectCheckIn={async (patientId, packageId) => { await handleCreateVisit(patientId, packageId); }}
               currentAccount={currentAccount}
               currentVisitId={isDoctorView ? consultation?.visit_id : undefined}
               followUpDraft={followUpDraft}

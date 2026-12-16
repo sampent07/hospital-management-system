@@ -192,6 +192,12 @@ export const patientApi = {
       method: 'POST', body: JSON.stringify({ appointment_code: code }),
     }, token),
   visits: (token: string) => request<PatientVisit[]>('/patients/me/visits', {}, token),
+  confirmArrival: (
+    token: string, visitId: string, progressId: string,
+    proof: { room_code: string } | { qr_payload: string },
+  ) => request(`/patients/me/visits/${visitId}/progress/${progressId}/confirm-arrival`, {
+    method: 'POST', body: JSON.stringify(proof),
+  }, token),
   route: (token: string, visitId: string) =>
     request<PatientRoute>(`/patients/me/visits/${visitId}/active-route`, {}, token),
   startRoute: (token: string, visitId: string) =>

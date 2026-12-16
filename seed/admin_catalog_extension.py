@@ -44,13 +44,37 @@ def extend_catalog(db, actor_id):
         if raw["code"] in existing:
             continue
         source, target = references[raw["scope"]]
+        source_type, target_type = {
+            "STEP_PACKAGE": (ExamService, Package),
+            "TIER": (Package, PackageTier),
+            "PACKAGE": (Package, Package),
+        }[raw["scope"]]
+        source_name = db.query(source_type.name).filter(source_type.id == source[raw["source"]]).scalar()
+        target_name = db.query(target_type.name).filter(target_type.id == target[raw["target"]]).scalar()
+        relation_text = {
+            "MUTEX": "không được chọn đồng thời với",
+            "REQUIRED": "bắt buộc phải đi kèm",
+            "INCLUDES": "bao gồm",
+            "PRECEDES": "phải được thực hiện trước",
+            "ALLOWED": "được phép áp dụng với",
+            "EXCLUDED": "không được phép áp dụng với",
+        }
+        scope_text = {
+            "STEP_PACKAGE": "dịch vụ trong gói khám",
+            "TIER": "cấp độ của gói khám",
+            "PACKAGE": "quan hệ giữa các gói khám",
+        }
         payload = {k: v for k, v in raw.items() if k not in {"source", "target"}}
         payload.update(
             kind="constraints",
             source_id=source[raw["source"]],
             target_id=target[raw["target"]],
             constraint_level="STRICT",
-            description="Ràng buộc danh mục mẫu; kiểm tra thành phần/cấp độ gói, không phải chỉ định y khoa.",
+            description=(
+                f"Phạm vi {scope_text[raw['scope']]}: {source_name} "
+                f"{relation_text[raw['relation_type']]} {target_name}. "
+                "Quy tắc áp dụng theo danh mục bệnh viện; không thay thế chỉ định chuyên môn của bác sĩ."
+            ),
         )
         service.save_catalog("constraints", ConstraintWrite(**payload), actor_id)
         created["constraints"] += 1

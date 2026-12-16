@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+﻿import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Clock3, MapPin, QrCode, RotateCw } from 'lucide-react';
 import { ApiError, patientApi } from '../services/api';
 import type { PatientRoute, PatientVisit, VisitProgress } from '../types/api';
@@ -118,7 +118,7 @@ export function JourneyPage({ token, facilityTimezone, selectedVisitId, onSelect
 }
 
 function ProgressCard({ item, active, onScan, disabled }: { item: VisitProgress; active: boolean; onScan: () => void; disabled: boolean }) {
-  const labels: Record<VisitProgress['status'], string> = { NOT_STARTED: vi.notStarted, WAITING: vi.waitingStatus, IN_PROGRESS: vi.inProgressStatus, COMPLETED: vi.completed };
+  const labels: Record<VisitProgress['status'], string> = { NOT_STARTED: vi.notStarted, WAITING: vi.waitingStatus, IN_PROGRESS: vi.inProgressStatus, COMPLETED: vi.completed, CANCELLED: vi.cancelled };
   const isDone = item.status === 'COMPLETED';
   const activeLabel = item.status === 'WAITING' ? 'Chờ check-in / đến lượt' : 'Bác sĩ đang khám';
   return <div className={`rounded-2xl border p-3 ${active ? 'border-blue-300 bg-blue-50/40' : 'border-slate-100'}`}><div className="flex items-start gap-3"><span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${isDone ? 'bg-emerald-100 text-emerald-700' : active ? 'bg-blue-100 text-blue-800' : 'bg-slate-100 text-slate-500'}`}>{isDone ? <CheckCircle2 size={17} /> : <Clock3 size={16} />}</span><div><p className="font-bold text-slate-900">{item.service_name ?? vi.serviceNameFallback}{active && <span className="ml-2 rounded-full bg-blue-600 px-2 py-0.5 text-[10px] text-white">{activeLabel}</span>}</p><p className="mt-1 text-xs text-slate-600">{item.service_point_name ?? vi.servicePointFallback}</p><span className="mt-2 inline-block rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700">{labels[item.status]}</span>{item.patient_arrived_at && item.status !== 'COMPLETED' && <p className="mt-2 text-xs font-semibold text-emerald-700">Đã check-in tại phòng; đang chờ đến lượt.</p>}{item.status === 'WAITING' && !item.patient_arrived_at && <button type="button" disabled={disabled} onClick={onScan} className="mt-2 inline-flex items-center gap-2 rounded-lg border border-blue-200 bg-white px-3 py-1.5 text-xs font-bold text-blue-800 disabled:opacity-50"><QrCode size={15} />Quét QR phòng để check-in</button>}{isDone && <p className="mt-2 text-xs font-semibold text-emerald-700">Bệnh viện đã hoàn tất dịch vụ.</p>}</div></div></div>;

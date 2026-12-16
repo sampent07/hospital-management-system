@@ -16,41 +16,57 @@
     "package_id": "pkg-04-enterprise",
     "target_group": "Nhân viên nhiều phòng ban; danh sách nhân sự đã được giả lập",
     "quantity_registered": 30,
-    "valid_from": "2026-09-08T00:30:00Z",
-    "valid_to": "2026-09-11T09:30:00Z"
+    "source_valid_from": "2026-09-08T00:30:00Z",
+    "source_valid_to": "2026-09-11T09:30:00Z"
   },
   "roster_file": "sample_employees.csv",
   "roster_count": 30,
   "roster_is_synthetic": true,
   "workflow_state_is_synthetic": true,
-  "workflow_state_note": "Approval and lifecycle statuses exist only to make the demo fixture usable; they were not present in the source files.",
+  "workflow_state_note": "Runtime approval and employee allocations are synthetic for demo workflows. Source rounds, dates and locations are retained only as reference; the source did not provide attendance, employee-to-round allocation, or examination results.",
   "source_notes": "Quy mô, phòng ban, lịch và địa điểm dựa trên tài liệu khảo sát đợt khám doanh nghiệp. Tên, liên hệ, giấy tờ, ngày sinh, giới tính và nội dung gắn với từng cá nhân trong tệp nguồn không được đưa vào seed. Nguồn không có dữ liệu điểm danh hoặc kết quả khám nên không tạo phân bổ nhân viên, lịch hẹn hay hồ sơ sức khỏe.",
   "batches": [
     {
       "id": "batch-business-rounds-01",
-      "batch_code": "DOT-DEMO-2026-0908",
+      "batch_code": "DOT-DEMO-REF-01",
       "name": "Đợt khám sức khỏe định kỳ tại doanh nghiệp",
-      "start_date": "2026-09-08",
-      "end_date": "2026-09-08",
-      "valid_from": "2026-09-08T00:30:00Z",
-      "valid_to": "2026-09-08T04:30:00Z",
-      "max_quantity": 30,
       "location": "Tòa nhà C-House",
-      "description": "Khám sức khỏe định kỳ tại doanh nghiệp, từ 07:30 đến 11:30 ngày 08/09/2026. Danh sách kế hoạch gồm 30 nhân viên.",
-      "status": "COMPLETED"
+      "description": "Synthetic demo round; employee allocation is split from the 30-row sample roster. No source attendance or examination result is represented.",
+      "source_start_date": "2026-09-08",
+      "source_end_date": "2026-09-08",
+      "source_valid_from": "2026-09-08T00:30:00Z",
+      "source_valid_to": "2026-09-08T04:30:00Z",
+      "source_capacity": 30,
+      "employee_range_start": 1,
+      "employee_range_end": 15,
+      "demo_day_offset": 2,
+      "demo_capacity": 15
     },
     {
       "id": "batch-business-rounds-02",
-      "batch_code": "DOT-DEMO-2026-0911",
+      "batch_code": "DOT-DEMO-REF-02",
       "name": "Đợt khám bổ sung tại phòng khám",
-      "start_date": "2026-09-09",
-      "end_date": "2026-09-11",
-      "valid_from": "2026-09-09T00:30:00Z",
-      "valid_to": "2026-09-11T09:30:00Z",
-      "max_quantity": 30,
       "location": "Phòng khám Việt Hàn, 36 Phan Chu Trinh, Nha Trang",
-      "description": "Đợt khám bổ sung cho nhân viên chưa tham gia ngày 08/09/2026; các khung giờ 07:30–11:00 và 13:30–16:30 trong các ngày 09–11/09/2026.",
-      "status": "COMPLETED"
+      "description": "Synthetic demo round; employee allocation is split from the 30-row sample roster. No source attendance or examination result is represented.",
+      "source_start_date": "2026-09-09",
+      "source_end_date": "2026-09-11",
+      "source_valid_from": "2026-09-09T00:30:00Z",
+      "source_valid_to": "2026-09-11T09:30:00Z",
+      "source_capacity": 30,
+      "employee_range_start": 16,
+      "employee_range_end": 30,
+      "demo_day_offset": 9,
+      "demo_capacity": 15
     }
-  ]
+  ],
+  "runtime_demo_schedule": {
+    "registration_start_offset_days": 14,
+    "registration_duration_days": 32,
+    "employees_per_round": 15,
+    "round_day_offsets": [
+      2,
+      9
+    ],
+    "note": "Only for demo usability. Dates and assignment split are generated for the current run; they are not historical attendance from the source."
+  }
 }

@@ -9,7 +9,7 @@ from app.core.database import get_db
 from app.core.exceptions import PermissionDenied
 from app.core.permissions import ROLE_PERMISSIONS, require_permission
 from app.core.websocket import ws_manager
-from app.models import ServicePoint
+from app.models import Company, ServicePoint
 from app.schemas.admin import (
     AccountCreate,
     AccountUpdate,
@@ -41,7 +41,6 @@ from app.schemas.patient import (
 )
 from app.services.patient_service import PatientService
 from app.services.admin_service import AdminService
-from app.services.company_account_service import CompanyAccountService
 from app.services.company_online_service import CompanyOnlineService
 from app.services.notification_service import NotificationService
 from app.services.profile_service import ProfileService
@@ -76,6 +75,33 @@ def _check_service_catalog_access(resource: str, actor: dict, *, write: bool) ->
 def _check_staff_resource_access(resource: str, actor: dict) -> None:
     if resource in {"accounts", "profile-requests"} and "staff:manage" not in ROLE_PERMISSIONS.get(actor.get("role", ""), set()):
         raise PermissionDenied("Chỉ Ban Điều Hành được quyền quản lý hồ sơ nhân sự bệnh viện.")
+
+
+def _check_role_resource_access(resource: str, actor: dict, *, write: bool) -> None:
+    role = actor.get("role")
+    permissions = ROLE_PERMISSIONS.get(role, set())
+    if resource == "constraints" and "constraint:business_manage" not in permissions:
+        raise PermissionDenied("Ràng buộc gói/dịch vụ chỉ thuộc quyền Ban Điều Hành.")
+    if resource == "system-constraints" and "constraint:system_manage" not in permissions:
+        raise PermissionDenied("Ràng buộc hệ thống chỉ thuộc quyền Quản trị Hệ thống.")
+    if resource == "companies":
+        if not permissions.intersection({"company:manage", "company:system_manage"}):
+            raise PermissionDenied("Vai trò này không được xem doanh nghiệp.")
+        if write and "company:system_manage" not in permissions:
+            raise PermissionDenied("Chỉ Quản trị Hệ thống được khóa, mở khóa hoặc xóa doanh nghiệp.")
+
+
+def _check_company_status_only(resource: str, request: CatalogWrite, record_id: str | None, db: Session, actor: dict) -> None:
+    if resource != "companies" or actor.get("role") != "SYSTEM_ADMIN":
+        return
+    if not record_id:
+        raise PermissionDenied("Doanh nghiệp phải đăng ký và xác minh OTP; Admin không tạo pháp nhân thay doanh nghiệp.")
+    row = db.get(Company, record_id)
+    if row is None:
+        return
+    for field in ("code", "name", "tax_code", "contact_person", "phone_number", "email", "address"):
+        if getattr(request, field) != getattr(row, field):
+            raise PermissionDenied("Quản trị Hệ thống chỉ được đổi trạng thái doanh nghiệp; thông tin pháp nhân được xác nhận qua OTP.")
 
 
 @router.get(
@@ -255,14 +281,18 @@ def company_report(db: Database, filters: Annotated[RecordFilters, Query()]):
 
 
 @router.get("/settings", response_model=list[dict[str, JsonValue]])
-def settings_list(db: Database):
+def settings_list(
+    db: Database, _actor: Annotated[dict, Depends(require_permission("system:config"))]
+):
     """Trả cấu hình công khai, không nhận tham số và không trả secret."""
     return AdminService(db).list_settings()
 
 
 @router.put("/settings/{key}", response_model=dict[str, JsonValue])
 def setting_update(
-    key: str, request: SettingWrite, db: Database, actor: Actor, tasks: BackgroundTasks
+    key: str, request: SettingWrite, db: Database,
+    actor: Annotated[dict, Depends(require_permission("system:config"))],
+    tasks: BackgroundTasks,
 ):
     """Nhận khóa và giá trị; trả cấu hình đã lưu, ném lỗi khi giá trị bị cấm."""
     result = AdminService(db).update_setting(key, request.value, actor["sub"])
@@ -271,7 +301,9 @@ def setting_update(
 
 
 @router.post("/constraints/validate", response_model=ValidationResponse)
-def validate_constraints(db: Database):
+def validate_constraints(
+    db: Database, _actor: Annotated[dict, Depends(require_permission("constraint:business_manage"))]
+):
     """Kiểm tra toàn bộ ràng buộc; trả kết quả và các xung đột, không ghi dữ liệu."""
     return AdminService(db).validate_constraints()
 
@@ -456,10 +488,8 @@ def review_company_account(
     actor: Actor,
     tasks: BackgroundTasks,
 ):
-    """Admin duyệt/từ chối tài khoản doanh nghiệp một lần, ghi quyết định và thời điểm."""
-    result = CompanyAccountService(db).review(request_id, request, actor["sub"])
-    tasks.add_task(ws_manager.broadcast_admin_event, "admin.updated")
-    return result
+    """Đăng ký doanh nghiệp được kích hoạt bằng OTP; không còn bước duyệt tài khoản."""
+    raise PermissionDenied("Không duyệt đăng ký doanh nghiệp. OTP hợp lệ sẽ kích hoạt tài khoản trực tiếp.")
 
 
 @router.get("/{resource}", response_model=RecordPage)
@@ -471,8 +501,15 @@ def list_records(
 ):
     """Nhận bộ lọc; trả danh sách phân trang hoặc lỗi danh mục không tồn tại."""
     _check_staff_resource_access(resource, actor)
+    _check_role_resource_access(resource, actor, write=False)
     _check_service_catalog_access(resource, actor, write=False)
-    return AdminService(db).list_records(resource, filters)
+    result = AdminService(db).list_records(resource, filters)
+    if resource == "companies" and actor.get("role") == "HOSPITAL_MANAGER":
+        result["items"] = [
+            {key: item.get(key) for key in ("id", "code", "name", "status")}
+            for item in result["items"]
+        ]
+    return result
 
 
 @router.post("/{resource}", response_model=dict[str, JsonValue], status_code=201)
@@ -485,6 +522,8 @@ def create_record(
 ):
     """Nhận danh mục mới; trả bản ghi, ném lỗi ràng buộc hoặc mã trùng."""
     _check_staff_resource_access(resource, actor)
+    _check_role_resource_access(resource, actor, write=True)
+    _check_company_status_only(resource, request, None, db, actor)
     _check_service_catalog_access(resource, actor, write=True)
     result = AdminService(db).save_catalog(resource, request, actor["sub"])
     tasks.add_task(ws_manager.broadcast_admin_event, "admin.updated")
@@ -502,6 +541,8 @@ def update_record(
 ):
     """Nhận danh mục sửa; trả bản ghi hoặc lỗi ràng buộc/tham chiếu."""
     _check_staff_resource_access(resource, actor)
+    _check_role_resource_access(resource, actor, write=True)
+    _check_company_status_only(resource, request, record_id, db, actor)
     _check_service_catalog_access(resource, actor, write=True)
     result = AdminService(db).save_catalog(resource, request, actor["sub"], record_id)
     tasks.add_task(ws_manager.broadcast_admin_event, "admin.updated")

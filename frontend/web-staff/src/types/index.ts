@@ -43,6 +43,7 @@ export interface QueuePatient {
   isPriority: boolean;
   queueNumber: number;
   queuedAt: string;
+    patientArrivedAt?: string | null;
   status: 'WAITING' | 'IN_PROGRESS' | 'COMPLETED';
   version: number;
 }
@@ -70,6 +71,8 @@ export interface ExamService {
   name: string;
   category: string;
   hasResultWaiting: boolean;
+    stageLevel?: 1 | 2 | 3;
+    parallelGroup?: string | null;
   defaultServicePointId: string;
 }
 
@@ -84,8 +87,32 @@ export interface Package {
   services: ExamService[];
 }
 
+export interface PendingCompanyExamBatch {
+  id: string;
+  company_name: string;
+  batch_code: string;
+  name: string;
+  package_name: string;
+  start_date: string;
+  end_date: string;
+  general_notes?: string | null;
+  total_patients: number;
+  locked_at?: string | null;
+  approval_status?: string;
+}
+
+export interface CompanyBatchApprovalPatient {
+  patient_id: string;
+  patient_code: string;
+  employee_code?: string | null;
+  department?: string | null;
+  full_name: string;
+}
+
 export interface RouteStep {
   id: string;
+  serviceId?: string;
+  parallelGroup?: string | null;
   stepOrder: number;
   serviceName: string;
   servicePointName: string;

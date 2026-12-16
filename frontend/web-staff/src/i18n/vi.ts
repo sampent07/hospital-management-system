@@ -1,4 +1,21 @@
-export const vi = {
+﻿export const vi = {
+  consultation: {
+    viewRoute: 'Xem lộ trình khám',
+    parallelGroup: 'Nhóm có thể thực hiện song song',
+  },
+  receptionCheckIn: {
+    scanHelp: 'Đặt con trỏ vào ô mã lịch để quét bằng đầu đọc QR hoặc nhập mã trên phiếu hẹn.',
+    success: 'Đã check-in lịch hẹn và khởi tạo lộ trình khám.',
+    checkedInWithoutRoute: 'Đã check-in lịch hẹn. Chưa tạo được lộ trình ban đầu.',
+    routeUnavailable: 'Không thể kết nối với dịch vụ lộ trình.',
+    retryRoute: 'Thử tạo lại lộ trình',
+  },
+  routeSupport: {
+    fallback: 'Nguồn lộ trình: Dự phòng',
+    recalculationTitle: 'Tính lại lộ trình khám',
+    recalculating: 'Đang tính lại lộ trình…',
+    recalculate: 'Tính lại lộ trình',
+  },
   companyBatchApprovals: {
     nav: 'Duyệt đợt khám đoàn',
     title: 'Duyệt đợt khám doanh nghiệp',
@@ -26,15 +43,9 @@ export const vi = {
     department: 'Phòng ban',
     submittedAt: 'Gửi lúc',
     patients: 'nhân viên',
+    capacity: 'nhân viên / suất tối đa',
+    overlapReason: 'Lý do mở đợt giao ngày',
     refresh: 'Làm mới',
-    loadDemo: 'Nạp dữ liệu demo',
-    exitDemo: 'Thoát chế độ demo',
-    demoBanner:
-      'Đang dùng dữ liệu demo. Các thao tác duyệt chỉ thay đổi giao diện; không gửi yêu cầu đến backend và không lưu vào cơ sở dữ liệu. Nhấn “Làm mới” để đặt lại dữ liệu mẫu.',
-    demoApproveSuccess: (batch: string) =>
-      `Đã duyệt đợt demo "${batch}". Đây chỉ là mô phỏng, không lưu vào cơ sở dữ liệu.`,
-    demoApprovedTitle: 'Đợt demo đã duyệt',
-    demoApproved: 'Đã duyệt (demo)',
     lockedPending: 'Đã khóa · Chờ duyệt',
     requestFailed: 'Yêu cầu thất bại ({status}).',
   },

@@ -71,6 +71,26 @@ class SystemSetting(Base):
     )
 
 
+class SystemConstraint(Base):
+    """Ràng buộc cấp hệ thống, tách biệt với ràng buộc gói/dịch vụ."""
+
+    __tablename__ = "system_constraints"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    code: Mapped[str] = mapped_column(String(50), unique=True, nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(150), nullable=False)
+    applies_to: Mapped[str] = mapped_column(String(150), nullable=False)
+    source: Mapped[str] = mapped_column(String(250), nullable=False)
+    relation_type: Mapped[str] = mapped_column(String(30), nullable=False)
+    target: Mapped[str] = mapped_column(String(250), nullable=False)
+    description: Mapped[str] = mapped_column(String(2000), nullable=False)
+    constraint_level: Mapped[str] = mapped_column(String(20), nullable=False, default="STRICT")
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="ACTIVE")
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=get_utc_now, onupdate=get_utc_now, nullable=False
+    )
+    updated_by_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("accounts.id"))
+
+
 class StepPackageConstraint(Base):
     __tablename__ = "step_package_constraints"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)

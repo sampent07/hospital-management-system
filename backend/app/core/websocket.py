@@ -16,7 +16,7 @@ class ConnectionManager:
     """Quản lý các kết nối WebSocket theo từng cổng người dùng."""
 
     def __init__(self):
-        self.active_connections: list[WebSocket] = []
+        self.staff_connections: dict[WebSocket, str] = {}
         self.patient_connections: dict[WebSocket, tuple[str, str]] = {}
         self.notification_connections: dict[WebSocket, str] = {}
         self.admin_connections: dict[WebSocket, str] = {}
@@ -44,9 +44,15 @@ class ConnectionManager:
 
         future.add_done_callback(log_broadcast_failure)
 
-    async def connect(self, websocket: WebSocket):
-        await websocket.accept()
-        self.active_connections.append(websocket)
+    @staticmethod
+    def require_staff_queue_access(token: str) -> None:
+        """Từ chối token không hợp lệ hoặc tài khoản không có quyền xem hàng đợi."""
+        from app.core.database import SessionLocal
+        from app.core.permissions import require_permission, validate_account_token
+
+        with SessionLocal() as db:
+            payload, _ = validate_account_token(token, db)
+            require_permission("queue:view")(payload)
 
     async def connect_patient(self, websocket: WebSocket, account_id: str, visit_id: str):
         """Đăng ký kênh chỉ nhận sự kiện tổng hợp hoặc thuộc lượt khám đã xác thực."""
@@ -59,8 +65,7 @@ class ConnectionManager:
         self.notification_connections[websocket] = account_id
 
     def disconnect(self, websocket: WebSocket):
-        if websocket in self.active_connections:
-            self.active_connections.remove(websocket)
+        self.staff_connections.pop(websocket, None)
         self.patient_connections.pop(websocket, None)
         self.notification_connections.pop(websocket, None)
         self.admin_connections.pop(websocket, None)
@@ -88,14 +93,18 @@ class ConnectionManager:
                 self.disconnect(connection)
             return
 
-        disconnected = []
-        for connection in self.active_connections:
+        for connection, token in list(self.staff_connections.items()):
             try:
+                self.require_staff_queue_access(token)
                 await connection.send_json(event_message)
+            except (HTTPException, AppException):
+                self.disconnect(connection)
+                try:
+                    await connection.close(code=1008)
+                except (RuntimeError, WebSocketDisconnect, OSError):
+                    pass
             except (RuntimeError, WebSocketDisconnect, OSError):
-                disconnected.append(connection)
-        for connection in disconnected:
-            self.disconnect(connection)
+                self.disconnect(connection)
 
         await self.broadcast_admin_event(event_type)
 

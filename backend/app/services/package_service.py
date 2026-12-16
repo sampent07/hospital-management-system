@@ -41,6 +41,8 @@ class PackageService:
                         name=es.name,
                         category=es.category,
                         has_result_waiting=es.has_result_waiting,
+                        stage_level=es.stage_level,
+                        parallel_group=es.parallel_group,
                         default_service_point_id=es.default_service_point_id,
                         service_point_name=sp.name if sp else None,
                     )

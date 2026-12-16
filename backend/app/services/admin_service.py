@@ -504,6 +504,7 @@ class AdminService:
                 "relation_type",
                 "source_id",
                 "target_id",
+                "condition_json",
                 "change_reason",
                 "tax_correction_confirmed",
                 "expected_tax_code",
@@ -513,6 +514,9 @@ class AdminService:
             for key, value in data.items():
                 if key not in special:
                     setattr(row, key, value)
+            if resource == "system-constraints":
+                row.updated_by_id = actor_id
+                row.updated_at = get_utc_now()
             self.db.add(row)
             self.db.flush()
             if resource == "packages":
@@ -524,7 +528,7 @@ class AdminService:
                 issues = self.validate_constraints()["issues"]
                 if issues:
                     raise ConstraintViolation(
-                        "Không thể lưu dữ liệu vi phạm ràng buộc.", {"issues": issues}
+                        "Kh?ng th? l?u d? li?u vi ph?m r?ng bu?c.", {"issues": issues}
                     )
             self._audit(
                 actor_id,
@@ -608,23 +612,15 @@ class AdminService:
         if not record_id:
             return None
         if row.code != data["code"]:
-            reject("code", "Mã doanh nghiệp cố định sau khi tạo.")
+            reject("code", "M? doanh nghi?p c? ??nh sau khi t?o.")
         tax_changed = row.tax_code != data["tax_code"]
         if tax_changed:
             if data["expected_tax_code"] != row.tax_code:
-                reject(
-                    "tax_code",
-                    "Mã số thuế đã thay đổi; đóng và mở lại biểu mẫu để đối chiếu.",
-                )
+                reject("tax_code", "M? s? thu? ?? thay ??i; ??ng v? m? l?i bi?u m?u ?? ??i chi?u.")
             if not data["tax_correction_confirmed"]:
-                reject(
-                    "tax_code", "Xác nhận đây là sửa sai mã số thuế của cùng pháp nhân."
-                )
+                reject("tax_code", "X?c nh?n ??y l? s?a sai m? s? thu? c?a c?ng ph?p nh?n.")
         if (tax_changed or row.status != data["status"]) and not data["change_reason"]:
-            reject(
-                "change_reason",
-                "Nhập lý do thay đổi trạng thái hoặc điều chỉnh mã số thuế.",
-            )
+            reject("change_reason", "Nh?p l? do thay ??i tr?ng th?i ho?c ?i?u ch?nh m? s? thu?.")
         return {"status": row.status, "tax_code": row.tax_code}
 
     def _validate_references(self, resource: str, data: dict, record_id: str | None):
@@ -635,7 +631,7 @@ class AdminService:
             and self.repo.active_references(resource, record_id)
         ):
             raise ConstraintViolation(
-                "Danh mục đang được dữ liệu hoạt động tham chiếu. Hãy xử lý dữ liệu liên quan trước."
+                "Danh m?c ?ang ???c d? li?u ho?t ??ng tham chi?u. H?y x? l? d? li?u li?n quan tr??c."
             )
         references = {
             "default_service_point_id": ServicePoint,
@@ -729,13 +725,36 @@ class AdminService:
                 )
 
     def _validate_rule(self, data: dict):
+        if data["scope"] == "SERVICE_ELIGIBILITY":
+            self.repo.get(ExamService, data["source_id"])
+            return
         source_model, target_model, relations = RULE_REFERENCES[data["scope"]]
         if data["relation_type"] not in relations:
             raise ConstraintViolation("Quan hệ không phù hợp loại ràng buộc.")
-        self.repo.get(source_model, data["source_id"])
-        self.repo.get(target_model, data["target_id"])
+        source = self.repo.get(source_model, data["source_id"])
+        target = self.repo.get(target_model, data["target_id"])
         if source_model == target_model and data["source_id"] == data["target_id"]:
             raise ConstraintViolation("Không tạo ràng buộc với chính đối tượng.")
+        if not data.get("description") or len(data["description"].strip()) < 10:
+            relation_text = {
+                "MUTEX": "không được chọn đồng thời với",
+                "REQUIRED": "bắt buộc phải đi kèm",
+                "INCLUDES": "bao gồm",
+                "PRECEDES": "phải được thực hiện trước",
+                "ALLOWED": "được phép áp dụng với",
+                "EXCLUDED": "không được phép áp dụng với",
+            }
+            scope_text = {
+                "PACKAGE": "quan hệ giữa các gói khám",
+                "TIER": "cấp độ áp dụng cho gói khám",
+                "STEP": "thứ tự/quan hệ giữa dịch vụ khám",
+                "STEP_PACKAGE": "thành phần dịch vụ của gói khám",
+            }
+            data["description"] = (
+                f"Phạm vi {scope_text[data['scope']]}: {source.name} "
+                f"{relation_text[data['relation_type']]} {target.name}. "
+                "Quy tắc danh mục bệnh viện; không thay thế chỉ định chuyên môn của bác sĩ."
+            )
 
     def validate_constraints(self):
         """Kiểm tra chu trình, loại trừ và thành phần gói; trả valid cùng danh sách lỗi."""

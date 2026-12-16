@@ -8,6 +8,7 @@ from app.api.v1.admin_router import router
 from app.api.v1.auth_router import router as auth_router
 from app.api.v1.company_account_router import router as company_account_router
 from app.api.v1.company_online_router import router as company_online_router
+from app.api.v1.management_router import router as management_router
 
 
 def typescript(schema: dict) -> str:
@@ -57,6 +58,7 @@ if __name__ == "__main__":
     app.include_router(auth_router)
     app.include_router(company_online_router)
     app.include_router(company_account_router)
+    app.include_router(management_router)
     schemas = app.openapi()["components"]["schemas"]
     text = "// Tự động sinh bởi backend/generate_admin_types.py. Không sửa tay.\n"
     for name, schema in schemas.items():

@@ -5,6 +5,8 @@ import { apiFetch as fetch } from '../session';
 import { useEffect, useState, useRef } from 'react';
 import { ExamService, VisitSummary, Account, Package, Patient, FollowUpDraft } from '../types';
 import { PrintVisitModal } from '../components/PrintVisitModal';
+import { RouteSupportModal } from '../components/RouteSupportModal';
+import { vi } from '../i18n/vi';
 
 interface DoctorConsultationProps {
   availableServices: ExamService[];
@@ -47,7 +49,7 @@ function normalizeVisitSummary(data: ApiVisitSummaryResponse): VisitSummary {
   };
 }
 
-export function DoctorConsultation({ availableServices, currentVisitId, currentProgressId,
+export function DoctorConsultation({ availableServices, currentAccount, currentVisitId, currentProgressId,
   consultationError, packages, onRefresh, currentVersion, followUp, onPrintingChange, onPrinted, onSheetSaved }: DoctorConsultationProps) {
   const [patient, setPatient] = useState<Patient | null>(null);
   const [summary, setSummary] = useState<VisitSummary | null>(null);
@@ -64,6 +66,7 @@ export function DoctorConsultation({ availableServices, currentVisitId, currentP
   const [advice, setAdvice] = useState('');
   const [drugs, setDrugs] = useState<{ drug_name: string; dosage: string; unit: string; quantity: number; usage_instructions: string }[]>([]);
   const [showPrint, setShowPrint] = useState(false);
+  const [showRoute, setShowRoute] = useState(false);
   const [requestId] = useState(() => crypto.randomUUID());
   const [sheet, setSheet] = useState<{ summary: VisitSummary; sheetType: 'ORDER' | 'RESULT'; followUp?: FollowUpDraft } | null>(null);
   const saved = useRef(false);
@@ -147,9 +150,16 @@ export function DoctorConsultation({ availableServices, currentVisitId, currentP
   </div>;
   if (loading) return <p className="p-8">Đang tải hồ sơ bệnh nhân…</p>;
   const selectedPackage = packages.find(p => p.id === packageId);
+  const canOrder = currentAccount?.role === 'DOCTOR';
   return <main className="p-6 max-w-5xl mx-auto space-y-5">
     <h2 className="text-2xl font-bold">Khám & Chỉ định — {summary?.visitCode}</h2>
     <button disabled={busy} onClick={() => void onRefresh()}>Đồng bộ ca đang khám</button>
+    <button type="button" className="secondary-button" onClick={() => setShowRoute(true)}>
+      {vi.consultation.viewRoute}
+    </button>
+    {showRoute && <RouteSupportModal isOpen visitId={currentVisitId}
+      onClose={() => setShowRoute(false)} patientName={summary?.patientName ?? ''}
+      services={availableServices} />}
     <p>Hồ sơ được cố định theo bệnh nhân đang khám. Kết thúc ca trước khi nhận bệnh nhân tiếp theo.</p>
     {error && <p role="alert" className="p-3 bg-red-50 text-red-800">{error}</p>}
     {notice && <p role="status" className="p-3 bg-green-50 text-green-800">{notice}</p>}
@@ -161,18 +171,23 @@ export function DoctorConsultation({ availableServices, currentVisitId, currentP
       <p className="text-red-800">Dị ứng: {patient?.medicalRecords?.map(m => m.allergies).filter(Boolean).join('; ') || 'Chưa ghi nhận'}</p>
     </section>
     <fieldset disabled={busy || !patient || Boolean(summary?.completedAt)} className="space-y-5 disabled:opacity-70">
-      <section className="bg-white rounded-xl border p-5 space-y-3">
+      {canOrder && <section className="bg-white rounded-xl border p-5 space-y-3">
         <h3 className="font-bold">Chỉ định gói khám và dịch vụ lẻ</h3>
         <label className="block">Gói khám<select className="block w-full border rounded p-2" value={packageId} onChange={e => setPackageId(e.target.value)}>
           <option value="">Không chọn gói</option>{packages.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select></label>
         {selectedPackage && <ul>{selectedPackage.services.map(s => <li key={s.id}>• {s.name}</li>)}</ul>}
-        <div className="grid sm:grid-cols-2 gap-2">{availableServices.map(s => <label key={s.id} className="border rounded p-3 flex gap-2">
-          <input type="checkbox" checked={selectedServices.includes(s.id)} onChange={e => setSelectedServices(previous => e.target.checked ? [...previous, s.id] : previous.filter(id => id !== s.id))} />{s.name}
-        </label>)}</div>
-        <p className="text-sm text-slate-600">Dịch vụ đã có trong lượt khám sẽ không tạo trùng.</p>
+        {[1, 2, 3].map(level => {
+          const services = availableServices.filter(service => (service.stageLevel || 2) === level);
+          if (!services.length) return null;
+          const title = level === 1 ? 'Mức 1 — Đầu vào & nhịn ăn' : level === 2 ? 'Mức 2 — Cận lâm sàng & chuyên khoa' : 'Mức 3 — Tổng hợp & kết luận';
+          return <section key={level} className="space-y-2"><h4 className="font-semibold">{title}</h4><div className="grid sm:grid-cols-2 gap-2">{services.map(service => <label key={service.id} className="border rounded p-3 flex gap-2">
+            <input type="checkbox" checked={selectedServices.includes(service.id)} onChange={event => setSelectedServices(previous => event.target.checked ? [...previous, service.id] : previous.filter(id => id !== service.id))} /><span>{service.name}{service.parallelGroup && <small className="block text-xs text-slate-500">Nhóm có thể hoán đổi: {service.parallelGroup}</small>}</span>
+          </label>)}</div></section>;
+        })}
+        <p className="text-sm text-slate-600">Dịch vụ trong cùng nhóm có thể được điều phối linh hoạt. Ràng buộc gói và thứ tự được backend kiểm tra từ dữ liệu hiện hành; nếu không hợp lệ, nội dung mô tả ràng buộc sẽ hiện cùng lỗi.</p>
 
-      </section>
+      </section>}
       <section className="bg-white rounded-xl border p-5 space-y-3">
         <h3 className="font-bold">Kết quả dịch vụ đã ghi nhận</h3>
         <button onClick={() => act(async () => { await loadSummary(); })}>Tải lại kết quả</button>
