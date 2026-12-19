@@ -13,6 +13,7 @@ export type PatientPage =
   | 'features'
   | 'appointments'
   | 'journey'
+  | 'hospitalMap'
   | 'queues'
   | 'guide'
   | 'hospitalFees'

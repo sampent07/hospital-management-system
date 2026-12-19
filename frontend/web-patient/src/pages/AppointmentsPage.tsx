@@ -4,6 +4,7 @@ import { patientApi } from '../services/api';
 import type { PatientAppointment, PatientPackageRegistration, PatientVisit, PatientCompanyBatchSummary } from '../types/api';
 import { vi } from '../i18n/vi';
 import { EmptyState, ErrorState, LoadingState } from '../components/PageState';
+import { FeedbackModal } from '../components/FeedbackModal';
 import { PageTitle } from './ProfilePage';
 import { QrScanner } from '../components/QrScanner';
 import { AppointmentQr } from '../components/AppointmentQr';
@@ -17,7 +18,7 @@ export function AppointmentsPage({ token, facilityTimezone, onCheckIn, onNavigat
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [code, setCode] = useState('');
+  const [codesByAppointment, setCodesByAppointment] = useState<Record<string, string>>({});
   const [showScanner, setShowScanner] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -69,7 +70,7 @@ export function AppointmentsPage({ token, facilityTimezone, onCheckIn, onNavigat
     finally { setBusy(false); }
   }
 
-  const checkIn = useCallback(async (appointmentCode: string) => {
+  const checkIn = useCallback(async (appointmentCode: string, appointmentId?: string) => {
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -77,15 +78,22 @@ export function AppointmentsPage({ token, facilityTimezone, onCheckIn, onNavigat
     try {
       const visit = await patientApi.checkIn(token, appointmentCode.trim());
       setNotice(vi.checkInSuccess);
+      if (appointmentId) {
+        setCodesByAppointment((prev) => {
+          const next = { ...prev };
+          delete next[appointmentId];
+          return next;
+        });
+      }
       onCheckIn(visit);
       await load();
     } catch (reason) { setError(reason instanceof Error ? reason.message : vi.networkIssue); }
     finally { setBusy(false); }
   }, [load, onCheckIn, token]);
 
-  function submitCode(event: FormEvent<HTMLFormElement>) {
+  function submitCode(event: FormEvent<HTMLFormElement>, appointmentId: string) {
     event.preventDefault();
-    void checkIn(code);
+    void checkIn(codesByAppointment[appointmentId] ?? '', appointmentId);
   }
 
   const handleScan = useCallback((value: string) => { void checkIn(value); }, [checkIn]);
@@ -97,8 +105,13 @@ export function AppointmentsPage({ token, facilityTimezone, onCheckIn, onNavigat
       {registrations.length === 0 && <div className="surface-card p-4"><p className="text-sm font-semibold text-slate-800">{vi.bookingChoosePackage}</p><button onClick={() => onNavigate('packages')} className="secondary-button mt-3 w-full">{vi.openPackages}</button></div>}
       {availableRegistrations.length === 0 && registrations.some((registration) => registration.status === 'PENDING_APPROVAL') && <p className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-relaxed text-amber-900">{vi.bookingWaitingApproval}</p>}
       {availableRegistrations.length === 0 && registrations.some((registration) => registration.status === 'APPROVED') && <div className="rounded-2xl border border-blue-200 bg-blue-50 p-4 text-sm leading-relaxed text-blue-900">{vi.bookingWaitingPayment}<button onClick={() => onNavigate('packages')} className="secondary-button mt-3 w-full">{vi.packageCatalog}</button></div>}
-      {error && (appointments.length === 0 && registrations.length === 0 ? <ErrorState message={error} onRetry={() => void load()} /> : <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>)}
-      {notice && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
+      {error && appointments.length === 0 && registrations.length === 0 && <ErrorState message={error} onRetry={() => void load()} />}
+      <FeedbackModal
+        error={appointments.length === 0 && registrations.length === 0 ? null : error}
+        notice={notice}
+        onClearError={() => setError(null)}
+        onClearNotice={() => setNotice(null)}
+      />
 
       {availableRegistrations.length > 0 && <form onSubmit={createAppointment} className="surface-card space-y-4 border-blue-100 bg-gradient-to-br from-white to-blue-50 p-5">
         <div><p className="section-eyebrow">{vi.bookingStepDate}</p><h3 className="mt-1 text-lg font-extrabold text-slate-900">{vi.appointmentCreate}</h3><p className="mt-1 text-xs leading-relaxed text-slate-600">{vi.bookingDateNote}</p></div>
@@ -112,16 +125,19 @@ export function AppointmentsPage({ token, facilityTimezone, onCheckIn, onNavigat
 
       <div className="flex items-center justify-between"><h3 className="text-lg font-extrabold text-slate-900">{vi.appointmentList}</h3><button onClick={() => void load()} aria-label={vi.refresh} className="rounded-lg p-2 text-slate-600"><RotateCw size={17} /></button></div>
       {loading ? <LoadingState /> : personalAppointments.length === 0 ? <EmptyState message={vi.noAppointments} /> : <div className="space-y-3">
-        {personalAppointments.map((appointment) => (
-          <article key={appointment.id} className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-start justify-between gap-3"><div><p className="section-eyebrow">{vi.appointmentDay}</p><p className="mt-1 text-xl font-black text-slate-900">{formatFacilityDate(appointment.appointment_time, facilityTimezone)}</p><h4 className="mt-1 text-sm font-semibold text-slate-600">{appointment.package_id ? vi.packageAppointment : vi.generalAppointment}</h4>{appointment.patient_name && <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700"><User size={11} />Hồ sơ: {appointment.patient_name}</p>}</div><AppointmentStatus status={appointment.status} /></div>
-            <div className="mt-4 flex flex-col items-center gap-3 rounded-2xl bg-slate-50 p-4 sm:flex-row"><AppointmentQr value={appointment.qr_payload} /><div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{vi.appointmentCode}</p><p className="mt-1 break-all font-mono text-lg font-black tracking-wider text-slate-900">{appointment.appointment_code}</p><p className="mt-2 text-xs leading-relaxed text-slate-600">{vi.qrNote}</p></div></div>
-            {appointment.status === 'CONFIRMED' && <div className="mt-3 grid gap-2 sm:grid-cols-2">
-              <button onClick={() => setShowScanner(true)} disabled={busy} className="flex items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-3 text-sm font-bold text-blue-800"><QrCode size={17} />{vi.scanQr}</button>
-              <form onSubmit={submitCode} className="flex gap-2"><input value={code} onChange={(event) => setCode(event.target.value)} aria-label={vi.enterCode} placeholder={vi.enterCode} className="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 text-sm" /><button disabled={busy || !code.trim()} className="rounded-xl bg-blue-600 px-4 text-sm font-bold text-white disabled:opacity-50">{vi.checkIn}</button></form>
-            </div>}
-          </article>
-        ))}
+        {personalAppointments.map((appointment) => {
+          const inputCode = codesByAppointment[appointment.id] ?? '';
+          return (
+            <article key={appointment.id} className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="flex items-start justify-between gap-3"><div><p className="section-eyebrow">{vi.appointmentDay}</p><p className="mt-1 text-xl font-black text-slate-900">{formatFacilityDate(appointment.appointment_time, facilityTimezone)}</p><h4 className="mt-1 text-sm font-semibold text-slate-600">{appointment.package_id ? vi.packageAppointment : vi.generalAppointment}</h4>{appointment.patient_name && <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700"><User size={11} />Hồ sơ: {appointment.patient_name}</p>}</div><AppointmentStatus status={appointment.status} /></div>
+              <div className="mt-4 flex flex-col items-center gap-3 rounded-2xl bg-slate-50 p-4 sm:flex-row"><AppointmentQr value={appointment.qr_payload} /><div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{vi.appointmentCode}</p><p className="mt-1 break-all font-mono text-lg font-black tracking-wider text-slate-900">{appointment.appointment_code}</p><p className="mt-2 text-xs leading-relaxed text-slate-600">{vi.qrNote}</p></div></div>
+              {appointment.status === 'CONFIRMED' && <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                <button onClick={() => setShowScanner(true)} disabled={busy} className="flex items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-3 text-sm font-bold text-blue-800"><QrCode size={17} />{vi.scanQr}</button>
+                <form onSubmit={(event) => submitCode(event, appointment.id)} className="flex gap-2"><input value={inputCode} onChange={(event) => setCodesByAppointment((prev) => ({ ...prev, [appointment.id]: event.target.value }))} aria-label={vi.enterCode} placeholder={vi.enterCode} className="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 text-sm" /><button disabled={busy || !inputCode.trim()} className="rounded-xl bg-blue-600 px-4 text-sm font-bold text-white disabled:opacity-50">{vi.checkIn}</button></form>
+              </div>}
+            </article>
+          );
+        })}
       </div>}
       {showScanner && <QrScanner onScan={handleScan} onClose={() => setShowScanner(false)} />}
       <p className="text-xs leading-relaxed text-slate-500">{vi.demoQrSource}</p>

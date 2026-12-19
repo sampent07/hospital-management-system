@@ -21,9 +21,10 @@ import type {
 } from '../types/api';
 import type { PatientPage } from '../types/navigation';
 import { EmptyState, ErrorState, LoadingState } from '../components/PageState';
+import { FeedbackModal } from '../components/FeedbackModal';
 import { AddNewProfileModal } from '../components/AddNewProfileModal';
 import { ScheduleCalendar } from '../components/ScheduleCalendar';
-import { facilityLocalInputToUtc } from '../utils/facilityTime';
+import { facilityLocalInputToUtc, isFacilitySlotExpired } from '../utils/facilityTime';
 
 interface BookingPageProps {
   token: string;
@@ -115,49 +116,61 @@ export function BookingPage({ token, facilityTimezone, onNavigate, onRegisterBac
 
       setProfiles(profilesRes);
       setPackages(packagesRes);
-      if (profilesRes.length > 0 && !selectedProfileId) {
-        setSelectedProfileId(profilesRes[0].id);
+      if (profilesRes.length > 0) {
+        setSelectedProfileId((prev) => prev ?? profilesRes[0].id);
       }
-      if (packagesRes.length > 0 && !selectedPackageId) {
-        setSelectedPackageId(packagesRes[0].id);
+      if (packagesRes.length > 0) {
+        setSelectedPackageId((prev) => prev ?? packagesRes[0].id);
       }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : vi.networkIssue);
     } finally {
       setLoading(false);
     }
-  }, [selectedPackageId, selectedProfileId, token]);
+  }, [token]);
 
   useEffect(() => {
     void loadData();
   }, [loadData]);
 
   // Tải lịch khám khả dụng của bác sĩ theo gói đã chọn và tháng
-  const loadSchedules = useCallback(async (pkgId: string, monthStr: string) => {
-    setLoadingSchedules(true);
-    try {
-      const data = await patientApi.packageSchedules(pkgId, monthStr);
-      setSchedulesData(data);
-      // Tìm ngày đầu tiên có trạng thái AVAILABLE
-      const firstAvail = data.days.find((d) => d.status === 'AVAILABLE');
-      if (firstAvail) {
-        setSelectedDate(firstAvail.date);
-        if (firstAvail.slots.length > 0) {
-          const firstSlot = firstAvail.slots.find((s) => s.remaining_slots > 0) || firstAvail.slots[0];
+  const loadSchedules = useCallback(
+    async (pkgId: string, monthStr: string) => {
+      setLoadingSchedules(true);
+      try {
+        const data = await patientApi.packageSchedules(pkgId, monthStr);
+        setSchedulesData(data);
+        // Tìm ngày đầu tiên còn ít nhất 1 khung giờ chưa qua hạn và còn chỗ
+        const firstAvail = data.days.find(
+          (d) =>
+            d.status === 'AVAILABLE' &&
+            d.slots.some(
+              (s) =>
+                s.remaining_slots > 0 &&
+                !isFacilitySlotExpired(d.date, s.start_time, facilityTimezone),
+            ),
+        );
+        if (firstAvail) {
+          setSelectedDate(firstAvail.date);
+          const firstSlot =
+            firstAvail.slots.find(
+              (s) =>
+                s.remaining_slots > 0 &&
+                !isFacilitySlotExpired(firstAvail.date, s.start_time, facilityTimezone),
+            ) ?? null;
           setSelectedSlot(firstSlot);
         } else {
+          setSelectedDate('');
           setSelectedSlot(null);
         }
-      } else {
-        setSelectedDate('');
-        setSelectedSlot(null);
+      } catch (err) {
+        console.warn('Lỗi tải lịch khám khả dụng:', err);
+      } finally {
+        setLoadingSchedules(false);
       }
-    } catch (err) {
-      console.warn('Lỗi tải lịch khám khả dụng:', err);
-    } finally {
-      setLoadingSchedules(false);
-    }
-  }, []);
+    },
+    [facilityTimezone],
+  );
 
   useEffect(() => {
     if (selectedPackageId) {
@@ -176,7 +189,12 @@ export function BookingPage({ token, facilityTimezone, onNavigate, onRegisterBac
     setSelectedDate(dateStr);
     const dayData = schedulesData?.days.find((d) => d.date === dateStr);
     if (dayData && dayData.slots.length > 0) {
-      const firstSlot = dayData.slots.find((s) => s.remaining_slots > 0) || dayData.slots[0];
+      const firstSlot =
+        dayData.slots.find(
+          (s) =>
+            s.remaining_slots > 0 &&
+            !isFacilitySlotExpired(dateStr, s.start_time, facilityTimezone),
+        ) ?? null;
       setSelectedSlot(firstSlot);
     } else {
       setSelectedSlot(null);
@@ -196,6 +214,11 @@ export function BookingPage({ token, facilityTimezone, onNavigate, onRegisterBac
   async function handleConfirmBooking() {
     if (!selectedProfile || !selectedPackage || !selectedDate || !selectedSlot) {
       setError('Vui lòng chọn ngày khám và khung giờ khả dụng');
+      return;
+    }
+    if (isFacilitySlotExpired(selectedDate, selectedSlot.start_time, facilityTimezone)) {
+      setError('Khung giờ khám đã qua thời gian. Vui lòng chọn khung giờ khác.');
+      setSelectedSlot(null);
       return;
     }
     setBusy(true);
@@ -272,11 +295,7 @@ export function BookingPage({ token, facilityTimezone, onNavigate, onRegisterBac
         </div>
       )}
 
-      {error && (
-        <p role="alert" className="rounded-xl bg-rose-50 p-3 text-xs font-semibold text-rose-700">
-          {error}
-        </p>
-      )}
+      <FeedbackModal error={error} onClearError={() => setError(null)} />
 
       {/* ========================================================================= */}
       {/* BƯỚC 1: HỒ SƠ NGƯỜI BỆNH */}
@@ -495,6 +514,7 @@ export function BookingPage({ token, facilityTimezone, onNavigate, onRegisterBac
                   days={schedulesData.days}
                   selectedDate={selectedDate}
                   selectedSlotId={selectedSlot?.id || null}
+                  facilityTimezone={facilityTimezone}
                   onSelectDate={handleSelectDate}
                   onSelectSlot={(slot) => setSelectedSlot(slot)}
                   onChangeMonth={handleChangeMonth}

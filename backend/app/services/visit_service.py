@@ -150,7 +150,11 @@ class VisitService:
         if progress.status != "WAITING":
             raise ConstraintViolation("Chỉ có thể xác nhận đã đến khi dịch vụ đang chờ.")
         point = self.db.query(ServicePoint).filter(ServicePoint.id == progress.service_point_id).first()
-        if not point or not verify_arrival_code(point.code, req.room_code, req.qr_payload):
+        if req.demo_confirm:
+            # Khi chưa có mã QR vật lý dán tại phòng, chỉ cho phép xác nhận trực tiếp ở môi trường DEMO_MODE
+            if not settings.DEMO_MODE or not point:
+                raise ConstraintViolation("Môi trường hiện tại yêu cầu quét mã QR phòng để xác nhận đã đến.")
+        elif not point or not verify_arrival_code(point.code, req.room_code, req.qr_payload):
             raise ConstraintViolation("Mã QR hoặc mã phòng không đúng, đã hết hạn hoặc không thuộc điểm dịch vụ này.")
         if progress.patient_arrived_at is not None:
             return progress

@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, Clock, AlertCircle, CheckCircle2, User } from 'lucide-react';
 import type { DayAvailability, DoctorScheduleSlot } from '../types/api';
+import { DEFAULT_FACILITY_TIMEZONE, isFacilitySlotExpired } from '../utils/facilityTime';
 
 interface ScheduleCalendarProps {
   packageId: string;
@@ -7,6 +8,7 @@ interface ScheduleCalendarProps {
   days: DayAvailability[];
   selectedDate: string; // YYYY-MM-DD
   selectedSlotId: string | null;
+  facilityTimezone?: string;
   onSelectDate: (date: string) => void;
   onSelectSlot: (slot: DoctorScheduleSlot) => void;
   onChangeMonth: (offset: number) => void;
@@ -17,6 +19,7 @@ export function ScheduleCalendar({
   days,
   selectedDate,
   selectedSlotId,
+  facilityTimezone = DEFAULT_FACILITY_TIMEZONE,
   onSelectDate,
   onSelectSlot,
   onChangeMonth,
@@ -98,8 +101,22 @@ export function ScheduleCalendar({
           {days.map((dayItem) => {
             const dayNum = parseInt(dayItem.date.split('-')[2], 10);
             const isSelected = dayItem.date === selectedDate;
-            const isAvailable = dayItem.status === 'AVAILABLE';
-            const isFull = dayItem.status === 'FULL';
+            const activeSlots = dayItem.slots.filter(
+              (s) => !isFacilitySlotExpired(dayItem.date, s.start_time, facilityTimezone),
+            );
+            const activeRemaining = activeSlots.reduce(
+              (sum, s) => sum + Math.max(0, s.remaining_slots),
+              0,
+            );
+            const isAllExpired =
+              dayItem.status === 'AVAILABLE' &&
+              dayItem.slots.length > 0 &&
+              activeSlots.length === 0;
+            const isAvailable =
+              dayItem.status === 'AVAILABLE' && !isAllExpired && activeRemaining > 0;
+            const isFull =
+              dayItem.status === 'FULL' ||
+              (dayItem.status === 'AVAILABLE' && !isAllExpired && activeRemaining <= 0);
 
             // Định dạng class cho 3 trạng thái chuẩn màu
             let colorClasses = 'bg-slate-100/70 text-slate-400 cursor-not-allowed border-transparent'; // Xám
@@ -110,7 +127,7 @@ export function ScheduleCalendar({
               colorClasses = isSelected
                 ? 'bg-emerald-600 text-white border-emerald-700 shadow-md font-bold'
                 : 'bg-emerald-50 text-emerald-900 border-emerald-200 hover:bg-emerald-100 hover:border-emerald-300 cursor-pointer font-semibold';
-              badgeText = `${dayItem.remaining_slots} chỗ`;
+              badgeText = `${activeRemaining} chỗ`;
             } else if (isFull) {
               // Vàng hết chỗ
               colorClasses = 'bg-amber-50 text-amber-900 border-amber-200 opacity-90 cursor-not-allowed font-medium';
@@ -167,17 +184,27 @@ export function ScheduleCalendar({
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {availableSlots.map((slot) => {
-              const isSlotSelected = slot.id === selectedSlotId;
+              const isSlotExpired = isFacilitySlotExpired(
+                selectedDate,
+                slot.start_time,
+                facilityTimezone,
+              );
               const isSlotFull = slot.remaining_slots <= 0;
+              const isSlotDisabled = isSlotExpired || isSlotFull;
+              const isSlotSelected = !isSlotDisabled && slot.id === selectedSlotId;
 
               return (
-                <div
+                <button
                   key={slot.id}
+                  type="button"
+                  disabled={isSlotDisabled}
                   onClick={() => {
-                    if (!isSlotFull) onSelectSlot(slot);
+                    if (!isSlotDisabled) onSelectSlot(slot);
                   }}
-                  className={`rounded-2xl border-2 p-3 transition flex items-start justify-between gap-2 ${
-                    isSlotFull
+                  className={`w-full rounded-2xl border-2 p-3 text-left transition flex items-start justify-between gap-2 ${
+                    isSlotExpired
+                      ? 'border-slate-200 bg-slate-100 text-slate-400 opacity-80 cursor-not-allowed'
+                      : isSlotFull
                       ? 'border-amber-200 bg-amber-50/50 opacity-75 cursor-not-allowed'
                       : isSlotSelected
                       ? 'border-emerald-600 bg-emerald-50/60 shadow-sm cursor-pointer'
@@ -186,29 +213,48 @@ export function ScheduleCalendar({
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <span className="font-mono text-xs font-black text-blue-950">
+                      <span
+                        className={`font-mono text-xs font-black ${
+                          isSlotExpired ? 'text-slate-400' : 'text-blue-950'
+                        }`}
+                      >
                         {slot.start_time} - {slot.end_time}
                       </span>
-                      {isSlotFull ? (
-                        <span className="rounded bg-amber-200 px-1.5 py-0.2 text-[9px] font-bold text-amber-900">
+                      {isSlotExpired ? (
+                        <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[9px] font-bold text-slate-600">
+                          Đã qua giờ
+                        </span>
+                      ) : isSlotFull ? (
+                        <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[9px] font-bold text-amber-900">
                           Hết chỗ
                         </span>
                       ) : (
-                        <span className="rounded bg-emerald-100 px-1.5 py-0.2 text-[9px] font-bold text-emerald-800">
+                        <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-800">
                           Còn {slot.remaining_slots} chỗ
                         </span>
                       )}
                     </div>
 
                     {/* Bác sĩ phụ trách */}
-                    <div className="mt-1 flex items-center gap-1 text-[11px] text-slate-700">
-                      <User size={12} className="text-blue-600 shrink-0" />
+                    <div
+                      className={`mt-1 flex items-center gap-1 text-[11px] ${
+                        isSlotExpired ? 'text-slate-400' : 'text-slate-700'
+                      }`}
+                    >
+                      <User
+                        size={12}
+                        className={`shrink-0 ${isSlotExpired ? 'text-slate-400' : 'text-blue-600'}`}
+                      />
                       <span className="font-semibold truncate">{slot.doctor_name}</span>
                     </div>
 
                     {/* Phòng khám */}
                     {slot.room_number && (
-                      <p className="text-[10px] text-slate-500 truncate mt-0.5">
+                      <p
+                        className={`text-[10px] truncate mt-0.5 ${
+                          isSlotExpired ? 'text-slate-400' : 'text-slate-500'
+                        }`}
+                      >
                         {slot.room_name} ({slot.room_number})
                       </p>
                     )}
@@ -218,6 +264,8 @@ export function ScheduleCalendar({
                     className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 mt-0.5 ${
                       isSlotSelected
                         ? 'border-emerald-600 bg-emerald-600 text-white'
+                        : isSlotExpired
+                        ? 'border-slate-300 bg-slate-200'
                         : isSlotFull
                         ? 'border-amber-300 bg-amber-100'
                         : 'border-slate-300'
@@ -225,7 +273,7 @@ export function ScheduleCalendar({
                   >
                     {isSlotSelected && <CheckCircle2 size={13} />}
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>

@@ -2,9 +2,15 @@ import { useMemo, useState } from 'react';
 import { Building2, CalendarDays, CheckCircle2, RotateCw, XCircle } from 'lucide-react';
 import { patientApi } from '../services/api';
 import { AppointmentQr } from './AppointmentQr';
+import { FeedbackModal } from './FeedbackModal';
 import { vi } from '../i18n/vi';
 import type { DoctorScheduleSlot, PackageAvailableSchedules, PatientCompanyBatchSummary } from '../types/api';
-import { facilityLocalInputToUtc, formatFacilityDate, formatFacilityDateTime } from '../utils/facilityTime';
+import {
+  facilityLocalInputToUtc,
+  formatFacilityDate,
+  formatFacilityDateTime,
+  isFacilitySlotExpired,
+} from '../utils/facilityTime';
 
 type CompanyPackageTab = 'AVAILABLE' | 'BOOKED' | 'USED' | 'EXPIRED';
 
@@ -57,12 +63,32 @@ function Card({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const availableDays = useMemo(() => (scheduleData?.days ?? []).filter((day) =>
-    day.status === 'AVAILABLE' && day.date >= item.start_date && day.date <= item.end_date,
-  ), [item.end_date, item.start_date, scheduleData]);
+  const availableDays = useMemo(
+    () =>
+      (scheduleData?.days ?? []).filter(
+        (day) =>
+          day.status === 'AVAILABLE' &&
+          day.date >= item.start_date &&
+          day.date <= item.end_date &&
+          day.slots.some(
+            (slot) =>
+              slot.remaining_slots > 0 &&
+              slot.status !== 'FULL' &&
+              slot.status !== 'CANCELLED' &&
+              slot.status !== 'OFF' &&
+              !isFacilitySlotExpired(day.date, slot.start_time, timezone),
+          ),
+      ),
+    [item.end_date, item.start_date, scheduleData, timezone],
+  );
   const selectedDay = availableDays.find((day) => day.date === selectedDate) ?? availableDays[0];
-  const availableSlots = (selectedDay?.slots ?? []).filter((slot) =>
-    slot.remaining_slots > 0 && slot.status !== 'FULL' && slot.status !== 'CANCELLED' && slot.status !== 'OFF',
+  const availableSlots = (selectedDay?.slots ?? []).filter(
+    (slot) =>
+      slot.remaining_slots > 0 &&
+      slot.status !== 'FULL' &&
+      slot.status !== 'CANCELLED' &&
+      slot.status !== 'OFF' &&
+      (!selectedDay || !isFacilitySlotExpired(selectedDay.date, slot.start_time, timezone)),
   );
 
   async function loadSchedules() {
@@ -72,8 +98,19 @@ function Card({
     try {
       const result = await patientApi.packageSchedules(item.package_id, month);
       setScheduleData(result);
-      const firstDay = result.days.find((day) =>
-        day.status === 'AVAILABLE' && day.date >= item.start_date && day.date <= item.end_date,
+      const firstDay = result.days.find(
+        (day) =>
+          day.status === 'AVAILABLE' &&
+          day.date >= item.start_date &&
+          day.date <= item.end_date &&
+          day.slots.some(
+            (slot) =>
+              slot.remaining_slots > 0 &&
+              slot.status !== 'FULL' &&
+              slot.status !== 'CANCELLED' &&
+              slot.status !== 'OFF' &&
+              !isFacilitySlotExpired(day.date, slot.start_time, timezone),
+          ),
       );
       setSelectedDate(firstDay?.date ?? '');
       setSelectedSlotId('');
@@ -224,8 +261,12 @@ function Card({
 
       {tab === 'USED' && <p className="rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-800">{vi.companyPackagesUsedNote}</p>}
       {tab === 'EXPIRED' && <p className="rounded-xl bg-slate-100 p-3 text-sm text-slate-700">{vi.companyPackagesExpiredNote}</p>}
-      {notice && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
-      {error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+      <FeedbackModal
+        error={error}
+        notice={notice}
+        onClearError={() => setError(null)}
+        onClearNotice={() => setNotice(null)}
+      />
     </article>
   );
 }

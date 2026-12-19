@@ -13,11 +13,13 @@ class StatusTransitionRequest(BaseModel):
 class ArrivalConfirmationRequest(BaseModel):
     room_code: Optional[str] = Field(None, min_length=4, max_length=4)
     qr_payload: Optional[str] = Field(None, min_length=8, max_length=40)
+    demo_confirm: bool = False
 
     @model_validator(mode="after")
     def require_one_proof(self):
-        if bool(self.room_code) == bool(self.qr_payload):
-            raise ValueError("Cần gửi đúng một trong room_code hoặc qr_payload.")
+        proof_count = int(bool(self.room_code)) + int(bool(self.qr_payload)) + int(bool(self.demo_confirm))
+        if proof_count != 1:
+            raise ValueError("Cần gửi đúng một trong room_code, qr_payload hoặc demo_confirm.")
         return self
 
 

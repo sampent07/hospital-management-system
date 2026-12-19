@@ -4,6 +4,7 @@ import { patientApi } from '../services/api';
 import type { PackageSummary, PatientPackageRegistration } from '../types/api';
 import { vi } from '../i18n/vi';
 import { EmptyState, ErrorState, LoadingState } from '../components/PageState';
+import { FeedbackModal } from '../components/FeedbackModal';
 import { PageTitle } from './ProfilePage';
 import { formatFacilityDateTime } from '../utils/facilityTime';
 
@@ -60,8 +61,13 @@ export function PackagesPage({ token, facilityTimezone, onNavigate }: { token: s
       <PageTitle title={vi.packageCatalog} subtitle={vi.packageDescription} />
       <div role="note" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-relaxed text-amber-900">{vi.packageWarning}</div>
       <p className="rounded-xl bg-blue-50 p-3 text-xs leading-relaxed text-blue-900">{vi.coordinatorApprovalNote}</p>
-      {error && (packages.length === 0 && registrations.length === 0 ? <ErrorState message={error} onRetry={() => void load()} /> : <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>)}
-      {notice && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
+      {error && packages.length === 0 && registrations.length === 0 && <ErrorState message={error} onRetry={() => void load()} />}
+      <FeedbackModal
+        error={packages.length === 0 && registrations.length === 0 ? null : error}
+        notice={notice}
+        onClearError={() => setError(null)}
+        onClearNotice={() => setNotice(null)}
+      />
       {loading ? <LoadingState /> : packages.length === 0 ? <EmptyState message={vi.noPackages} /> : (
         <div className="grid gap-3 lg:grid-cols-2">
           {packages.map((item) => (

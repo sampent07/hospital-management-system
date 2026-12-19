@@ -194,7 +194,7 @@ export const patientApi = {
   visits: (token: string) => request<PatientVisit[]>('/patients/me/visits', {}, token),
   confirmArrival: (
     token: string, visitId: string, progressId: string,
-    proof: { room_code: string } | { qr_payload: string },
+    proof: { room_code: string } | { qr_payload: string } | { demo_confirm: true },
   ) => request(`/patients/me/visits/${visitId}/progress/${progressId}/confirm-arrival`, {
     method: 'POST', body: JSON.stringify(proof),
   }, token),

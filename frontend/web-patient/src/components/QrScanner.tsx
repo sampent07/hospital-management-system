@@ -13,8 +13,16 @@ declare global {
   }
 }
 
-export function QrScanner({ onScan, onClose, title = vi.scanQr, note = vi.qrNote }: {
-  onScan: (value: string) => void; onClose: () => void; title?: string; note?: string;
+export function QrScanner({
+  onScan,
+  onClose,
+  title = vi.scanQr,
+  note = vi.qrNote,
+}: {
+  onScan: (value: string) => void;
+  onClose: () => void;
+  title?: string;
+  note?: string;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [message, setMessage] = useState<string | null>(null);

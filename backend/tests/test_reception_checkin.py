@@ -16,6 +16,7 @@ from app.models.package import Constraint, Package, PackageServiceItem, PackageT
 from app.models.service import ExamService
 from app.models.visit import Visit, VisitProgress
 from app.schemas.route import RouteDecisionRequest
+from app.schemas.visit import ArrivalConfirmationRequest
 from app.services.patient_service import PatientService
 from app.services.route_service import RouteService
 from app.services.visit_service import VisitService
@@ -208,3 +209,55 @@ def test_doctor_cancel_keeps_history_and_releases_enterprise_slot(db_session):
     assert visit.status == "CANCELLED"
     assert appointment.status == "CANCELLED"
     assert assignment.status == "AVAILABLE"
+
+
+def test_demo_confirm_arrival_allowed_only_in_demo_mode(db_session, monkeypatch):
+    import pytest
+    from app.core.config import settings
+    from app.core.exceptions import ConstraintViolation
+
+    patient = db_session.get(Patient, "pat-01")
+    account = Account(
+        id="acc-demo-arrival",
+        username="patient-demo-arrival",
+        hashed_password="x",
+        full_name="Bệnh nhân mẫu",
+        role="PATIENT",
+        status="ACTIVE",
+    )
+    patient.account_id = account.id
+    patient.is_account_owner = True
+    visit = Visit(
+        id="visit-demo-arrival",
+        visit_code="VK-DEMO-ARR",
+        display_code="LK-DEMO-ARR",
+        patient_id=patient.id,
+        queue_number=21,
+        status="IN_PROGRESS",
+    )
+    progress = VisitProgress(
+        id="progress-demo-arrival",
+        visit_id=visit.id,
+        exam_service_id="es-kham-noi",
+        service_point_id="sp-internal",
+        status="WAITING",
+    )
+    db_session.add_all([account, visit, progress])
+    db_session.commit()
+
+    monkeypatch.setattr(settings, "DEMO_MODE", False)
+    with pytest.raises(ConstraintViolation):
+        asyncio.run(
+            VisitService(db_session).confirm_patient_arrival(
+                progress.id, account.id, ArrivalConfirmationRequest(demo_confirm=True), expected_visit_id=visit.id
+            )
+        )
+
+    monkeypatch.setattr(settings, "DEMO_MODE", True)
+    confirmed = asyncio.run(
+        VisitService(db_session).confirm_patient_arrival(
+            progress.id, account.id, ArrivalConfirmationRequest(demo_confirm=True), expected_visit_id=visit.id
+        )
+    )
+    assert confirmed.patient_arrived_at is not None
+    assert db_session.query(SystemLog).filter_by(action_type="PATIENT_CONFIRMED_ARRIVAL", target_id=progress.id).count() == 1

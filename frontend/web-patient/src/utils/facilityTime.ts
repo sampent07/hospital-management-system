@@ -55,3 +55,17 @@ export function facilityLocalInputToUtc(value: string, timeZone: string): string
   }
   return new Date(candidate).toISOString();
 }
+
+export function isFacilitySlotExpired(
+  dateStr: string,
+  startTime: string,
+  timeZone: string = DEFAULT_FACILITY_TIMEZONE,
+): boolean {
+  if (!dateStr || !startTime) return false;
+  try {
+    const slotUtcMs = Date.parse(facilityLocalInputToUtc(`${dateStr}T${startTime}`, timeZone));
+    return !Number.isNaN(slotUtcMs) && slotUtcMs <= Date.now();
+  } catch {
+    return false;
+  }
+}

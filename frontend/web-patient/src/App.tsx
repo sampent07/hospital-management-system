@@ -4,6 +4,7 @@ import {
   Bell,
   Building2,
   CircleUserRound,
+  Compass,
   Home,
   KeyRound,
   LogOut,
@@ -22,6 +23,7 @@ import { DemoPaymentPage } from './pages/DemoPaymentPage';
 import { FeaturePreviewPage } from './pages/FeaturePreviewPage';
 import { GuidePage } from './pages/GuidePage';
 import { HomePage } from './pages/HomePage';
+import { HospitalMapPage } from './pages/HospitalMapPage';
 import { JourneyPage } from './pages/JourneyPage';
 import { PackagesPage } from './pages/PackagesPage';
 import { ProfilePage } from './pages/ProfilePage';
@@ -53,13 +55,14 @@ import { DEFAULT_FACILITY_TIMEZONE } from './utils/facilityTime';
 import { useNotificationWebSocket } from './hooks/useNotificationWebSocket';
 
 /** Các trang gốc của cổng bệnh nhân cá nhân */
-const ROOT_PATIENT_PAGES: ReadonlySet<PatientPage> = new Set(['home', 'features', 'notifications', 'profile', 'appGuide']);
+const ROOT_PATIENT_PAGES: ReadonlySet<PatientPage> = new Set(['home', 'features', 'notifications', 'profile', 'appGuide', 'hospitalMap']);
 
 export function App() {
   const [session, setSession] = useState<AuthSession | null>(() => readSession());
   const [page, setPage] = useState<PatientPage>('home');
   const [previewFeature, setPreviewFeature] = useState<PreviewFeature>('results');
   const [activeVisitId, setActiveVisitId] = useState<string | null>(null);
+  const [mapTargetServicePointCode, setMapTargetServicePointCode] = useState<string | null>(null);
   const [homeSubView, setHomeSubView] = useState<HomeView>('menu');
   const [signedOut, setSignedOut] = useState(false);
   const [facilityTimezone, setFacilityTimezone] = useState(DEFAULT_FACILITY_TIMEZONE);
@@ -581,6 +584,7 @@ export function App() {
   const activePatientTab: PatientPage =
     page === 'profile' ? 'profile' :
     page === 'appGuide' ? 'appGuide' :
+    page === 'hospitalMap' ? 'hospitalMap' :
     page === 'home' ? 'home' :
     'features';
 
@@ -627,7 +631,19 @@ export function App() {
             <AppointmentsPage token={session.access_token} facilityTimezone={facilityTimezone} onCheckIn={checkedIn} onNavigate={navigateTo} />
           )}
           {page === 'journey' && (
-            <JourneyPage token={session.access_token} facilityTimezone={facilityTimezone} selectedVisitId={activeVisitId} onSelectVisit={selectVisit} />
+            <JourneyPage
+              token={session.access_token}
+              facilityTimezone={facilityTimezone}
+              selectedVisitId={activeVisitId}
+              onSelectVisit={selectVisit}
+              onOpenMap={(servicePointCode) => {
+                setMapTargetServicePointCode(servicePointCode ?? null);
+                navigateTo('hospitalMap');
+              }}
+            />
+          )}
+          {page === 'hospitalMap' && (
+            <HospitalMapPage initialTargetCode={mapTargetServicePointCode} />
           )}
           {page === 'queues' && (
             <QueuePage token={session.access_token} visitId={activeVisitId} />
@@ -711,6 +727,13 @@ export function App() {
             onClick={navigateTo}
             icon={<CircleUserRound size={20} />}
             label="Hồ sơ"
+          />
+          <NavItem
+            page="hospitalMap"
+            active={activePatientTab}
+            onClick={navigateTo}
+            icon={<Compass size={20} />}
+            label={vi.menuHospitalMap}
           />
         </nav>
       </div>

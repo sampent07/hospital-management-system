@@ -4,7 +4,7 @@ import { vi } from '../i18n/vi';
 export function HospitalWebFooter({ onOpenGuide }: { onOpenGuide?: () => void }) {
   return (
     <footer className="web-footer">
-      <div className="mx-auto grid max-w-[100rem] gap-8 px-6 py-10 sm:grid-cols-2 sm:px-8 lg:grid-cols-[1.1fr_.8fr_1.2fr] lg:px-10 lg:py-12">
+      <div className="grid w-full gap-8 px-6 py-10 sm:grid-cols-2 sm:px-8 lg:grid-cols-[1.1fr_.8fr_1.2fr] lg:px-10 lg:py-12">
         <section>
           <div className="flex items-center gap-3">
             <span className="grid h-11 w-11 place-items-center rounded-2xl bg-blue-600 text-white"><Building2 size={23} /></span>

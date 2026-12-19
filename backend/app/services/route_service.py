@@ -56,7 +56,7 @@ class RouteService:
         - Nếu không tốt hơn, trả thông báo 'Lộ trình hiện tại đã tối ưu'.
         - Tự động dùng fallback khi AI quá hạn / lỗi.
         """
-        visit = self.route_repo.lock_visit(visit_id)
+        visit = self.db.query(Visit).filter_by(id=visit_id).first()
         if not visit:
             raise ResourceNotFound("Visit", visit_id)
 
@@ -97,13 +97,20 @@ class RouteService:
         progress_by_service = {item.exam_service_id: item for item in uncompleted_items}
         dependencies = self._get_route_dependencies(set(progress_by_service))
 
-        # Gọi AI Service (hoặc tự động dùng heuristic fallback nếu lỗi/timeout)
+        # Gọi AI Service trước khi khóa bản ghi visits để không giữ lock Postgres qua lệnh await
         ai_result = await ai_client.infer_next_step_or_route(
             patient_state={"visit_id": visit_id, "is_priority": visit.is_priority},
             valid_activities=valid_activities,
             queue_metrics=queue_metrics
         )
         ordered_steps = self._rank_route_steps(ai_result.get("steps", []), dependencies)
+
+        visit = self.route_repo.lock_visit(visit_id)
+        if not visit:
+            raise ResourceNotFound("Visit", visit_id)
+        active_route = self.route_repo.get_active_route_for_visit(visit_id)
+        if is_initial and active_route:
+            return self._build_route_response(active_route)
 
         current_est_seconds = active_route.estimated_total_duration_seconds if active_route else 999999
         new_est_seconds = ai_result.get("estimated_total_duration_seconds", 0)

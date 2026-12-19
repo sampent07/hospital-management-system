@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowRight, CreditCard, RotateCw } from 'lucide-react';
 import { EmptyState, ErrorState, LoadingState } from '../components/PageState';
+import { FeedbackModal } from '../components/FeedbackModal';
 import { patientApi } from '../services/api';
 import type { PatientPackageRegistration } from '../types/api';
 import { vi } from '../i18n/vi';
@@ -44,8 +45,13 @@ export function DemoPaymentPage({ token, facilityTimezone, onNavigate }: {
     <section className="space-y-5">
       <header><p className="section-eyebrow">{vi.demo}</p><h1 className="page-heading mt-1">{vi.menuHospitalFees}</h1><p className="page-subtitle mt-1">{vi.demoPaymentDescription}</p></header>
       <div role="note" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-relaxed text-amber-900">{vi.demoPaymentDisclaimer}</div>
-      {error && (registrations.length === 0 ? <ErrorState message={error} onRetry={() => { setLoading(true); void load(); }} /> : <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>)}
-      {notice && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
+      {error && registrations.length === 0 && <ErrorState message={error} onRetry={() => { setLoading(true); void load(); }} />}
+      <FeedbackModal
+        error={registrations.length === 0 ? null : error}
+        notice={notice}
+        onClearError={() => setError(null)}
+        onClearNotice={() => setNotice(null)}
+      />
       <div className="flex items-center justify-between"><h2 className="text-base font-extrabold text-slate-900">{vi.demoPaymentDue}</h2><button onClick={() => { setLoading(true); void load(); }} aria-label={vi.refresh} className="icon-button"><RotateCw size={16} /></button></div>
       {loading ? <LoadingState /> : payable.length === 0 ? <div className="space-y-3"><EmptyState message={vi.demoNoPaymentDue} /><button onClick={() => onNavigate('packages')} className="secondary-button w-full">{vi.openPackages}<ArrowRight size={16} /></button></div> : <div className="space-y-3">{payable.map((registration) => <article key={registration.id} className="surface-card p-4">
         <div className="flex items-start justify-between gap-3"><div><h3 className="font-extrabold text-slate-900">{registration.package_name}</h3><p className="mt-1 text-xs text-slate-500">{vi.demoRegistrationId}: {registration.id.slice(0, 8).toUpperCase()}</p></div><span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-800">{vi.approved}</span></div>

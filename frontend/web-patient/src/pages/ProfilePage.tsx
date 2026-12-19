@@ -4,6 +4,7 @@ import { patientApi } from '../services/api';
 import type { PatientProfile, CompanySummary } from '../types/api';
 import { vi } from '../i18n/vi';
 import { ErrorState, LoadingState } from '../components/PageState';
+import { FeedbackModal } from '../components/FeedbackModal';
 import { CompanyMembershipCard } from '../components/CompanyMembershipCard';
 import { CompanyManagementPortal } from '../components/CompanyManagementPortal';
 
@@ -76,8 +77,12 @@ export function ProfilePage({ token }: { token: string }) {
       {/* TIÊU ĐỀ TRANG HỒ SƠ CHÍNH CHỦ */}
       <PageTitle title={vi.navProfile} subtitle="Thông tin cá nhân và hồ sơ gốc của chủ tài khoản" />
 
-      {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
-      {notice && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
+      <FeedbackModal
+        error={error}
+        notice={notice}
+        onClearError={() => setError(null)}
+        onClearNotice={() => setNotice(null)}
+      />
 
       {/* CARD TÓM TẮT ĐỊNH DANH HỒ SƠ GỐC CỦA CHỦ TÀI KHOẢN */}
       <div className="surface-card p-5 space-y-4 border border-blue-100 bg-gradient-to-br from-white to-blue-50/40 shadow-xs">
@@ -188,12 +193,12 @@ function Select({ name, label, defaultValue, options }: { name: string; label: s
   );
 }
 
-export function PageTitle({ title, subtitle }: { title: string; subtitle: string }) {
+export function PageTitle({ title, subtitle }: { title: string; subtitle?: string }) {
   return (
     <div>
       <p className="section-eyebrow">{vi.patientPortal}</p>
       <h2 className="page-heading mt-1">{title}</h2>
-      <p className="page-subtitle mt-1">{subtitle}</p>
+      {subtitle && <p className="page-subtitle mt-1">{subtitle}</p>}
     </div>
   );
 }
